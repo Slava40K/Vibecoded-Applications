@@ -79,11 +79,15 @@ func visibility_between(from: Vector3, to: Vector3, near_from: float, near_to: f
 	var visibility := 1.0
 	var start := from
 	var exclude: Array[RID] = []
-	for i in VisionConfig.MAX_OBSTACLES:
+	# Ein Durchlauf mehr als die Höchstzahl: Nach dem letzten erlaubten Hindernis
+	# wird noch geprüft, ob die Linie dahinter frei ist.
+	for i in VisionConfig.MAX_OBSTACLES + 1:
 		var query := PhysicsRayQueryParameters3D.create(start, to, BLOCKING_MASK, exclude)
 		var hit := RayHit.new(_space.intersect_ray(query), (to - start).normalized())
 		if not hit.is_hit or hit.position.distance_to(to) < near_to:
 			return visibility
+		if i == VisionConfig.MAX_OBSTACLES:
+			break  # ein weiteres Hindernis über der Höchstzahl
 		var obstacle := hit.collider as Destructible
 		if obstacle:
 			# Bewuchs dämpft nur; dasselbe Objekt nicht doppelt zählen.

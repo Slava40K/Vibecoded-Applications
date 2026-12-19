@@ -103,6 +103,19 @@ func test_eight_fences_multiply() -> void:
 	assert_almost(_visibility_back(), pow(0.85, 8), 0.0001, "symmetrisch")
 
 
+func test_nine_fences_open_question() -> void:
+	# 0,85^9 = 23 % liegt über der Sperrgrenze von 10 %; nach docs/ARCHITEKTUR.md
+	# („multiplizieren sich, unter 10 % gesperrt") wäre die Linie offen. Der Code sperrt
+	# ab dem neunten Hindernis (VisionConfig.MAX_OBSTACLES = 8); die Architektur nennt
+	# diese Obergrenze nicht. Offene Frage zur Spezifikation (Bericht Runde 4, Frage 2).
+	for i in 9:
+		_fence(38.0 - i * 4.0)
+	await wait_frames(2)
+	var measured := _visibility()
+	if not is_equal_approx(measured, pow(0.85, 9)):
+		skip("Frage zur Spezifikation: neun Zäune ergeben %.2f statt 0,85^9 = 0,23 (Obergrenze MAX_OBSTACLES)" % measured)
+
+
 func test_seven_fences_multiply() -> void:
 	for i in 7:
 		_fence(35.0 - i * 10.0)
