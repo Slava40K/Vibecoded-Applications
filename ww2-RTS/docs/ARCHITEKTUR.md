@@ -1,0 +1,97 @@
+# Architektur der Spiellogik
+
+Stand: 19.12.2026 (Schritt 3: Kampf). Zuständig: Agent „Gameplay-Logic“.
+
+Der Code folgt den OOP-Prinzipien Kapselung (private Felder mit `_`, Zugriff nur über Methoden oder schreibgeschützte Eigenschaften), Einzelverantwortung (eine Aufgabe pro Klasse), Offen-Geschlossen (neue Verhaltensweisen als neue Unterklassen statt als Änderung) und Programmieren gegen Schnittstellen (abstrakte Basisklassen mit `@abstract`, ab Godot 4.5). Jede Klasse, Methode, Eigenschaft und jedes Signal hat einen `##`-Dokumentationskommentar; im Godot-Editor erscheint er in der Hilfe (F1 → Klassenname) und als Tooltip.
+
+## Entwurfsmuster (GoF) im Überblick
+
+| Muster | Wo | Wozu |
+|---|---|---|
+| **State** | `SoldierState` mit `SoldierIdleState`, `SoldierMovingState`, `SoldierInCoverState`, `SoldierDeadState`; `SoldierStateMachine` | Verhalten des Soldaten hängt vom Zustand ab. |
+| **Strategy** | `FormationStrategy` → `LineFormation`; `CoverSelectionStrategy` → `ScoredCoverSelection`; `HitChanceModel` → `RealisticHitChance`; `TargetSelector` → `NearestVisibleTargetSelector`; `DetectionModel` → `RealisticDetection` | Aufstellung, Deckungsbewertung, Trefferchance, Zielwahl und Entdecken austauschbar. |
+| **Command** | `UnitCommand` → `MoveCommand` (gehen/rennen), `StanceCommand`, `AttackCommand`, `FireModeCommand`, `StopCommand`, `RejoinCommand`; Invoker `CommandInvoker`; Receiver `OrderReceiver` | Spieler und (ab Schritt 4) KI nutzen dieselben Befehle; Protokoll, später Warteschlangen. |
+| **Composite** | `OrderReceiver` (Component), `SquadOrderAdapter` und `SoldierOrderAdapter` (Leaf), `OrderGroup` (Composite, verschachtelt: Trupps und eine enger gefächerte Gruppe einzelner Soldaten) | Ein Befehl an einen Soldaten, einen oder mehrere Trupps funktioniert gleich. |
+| **Adapter** | `SquadOrderAdapter`, `SoldierOrderAdapter` | `Squad` ist ein `Node3D` und kann nicht zusätzlich von `OrderReceiver` erben. |
+| **Abstract Factory** | `FactionFactory` → `GermanFactory`, `SovietFactory` | Soldaten mit passender Partei und Bewaffnung je Rolle. |
+| **Template Method** | `FactionFactory.create_soldier`, `Destructible.knock_down` (Hooks `_play_fall`, `_on_fallen`) | Fester Ablauf, anpassbare Einzelschritte. |
+| **Builder** | `SquadBuilder` (Director: `GameSetup`) | Trupps Schritt für Schritt mit Standardwerten bauen. |
+| **Flyweight** | `WeaponData`, verwaltet von `Weapons`; extrinsischer Zustand im `WeaponHandler` je Soldat | Jeder Waffentyp existiert einmal und wird von allen Soldaten geteilt. |
+| **Prototype** | `OrderMarker.create_prototype` / `spawn_copy`; Vorlagen in `CombatEffects` | Markierung und Effekte einmal bauen, für jede Verwendung kopieren. |
+| **Mediator** | `PlayerController` | Verbindet Auswahl, Picking, Strahltests, Auswahlrahmen, Befehle, Markierung, Befehlsleiste (`CommandBar`) und Trupp-Icons (`SquadIconLayer`). |
+| **Observer** | Signale: `GameEvents`, `SquadRegistry`, `SelectionModel.changed`, `Squad.roster_changed`, `SoldierMotor.arrived` u. a. | Lose Kopplung; Oberfläche aktualisiert sich nur bei Änderungen. |
+| **Singleton** | Autoloads `InputSetup`, `GameEvents`, `SquadRegistry`, `CombatEffects`, `VisionService` (`VisionSystem`) | Genau eine globale Instanz je Dienst. |
+
+## Ablauf eines Bewegungsbefehls
+
+1. `PlayerController` erkennt Rechtsklick (über `DragGesture` und `ScreenRaycaster`).
+2. Er erzeugt ein `MoveCommand` und übergibt es mit `SelectionModel.as_order_receiver()` (ein `OrderGroup`) an den `CommandInvoker`.
+3. `OrderGroup` fächert das Ziel je Trupp seitlich auf und ruft `SquadOrderAdapter.receive_move` auf.
+4. `Squad.execute_move` fragt `ScoredCoverSelection` nach Deckung und `LineFormation` nach Formationsplätzen, ordnet über `SlotAssignment` die Soldaten zu.
+5. `Soldier.move_to` reserviert die Deckung (`CoverReservation`) und wechselt in `SoldierMovingState`.
+6. `SoldierMotor` meldet `arrived`; der Zustand wechselt zu `SoldierInCoverState` oder `SoldierIdleState`.
+
+## Kampf (Schritt 3)
+
+Jeder Soldat hat ein `SoldierCombat`. Alle 0,5 s wählt der `NearestVisibleTargetSelector` den nächsten Gegner, den der eigene Trupp gerade sieht (siehe „Sicht“), der in Waffenreichweite ist und zu dem der Schütze selbst eine Sichtlinie hat; der befohlene Zieltrupp hat Vorrang. Danach zielt der Soldat kurz und feuert, sobald der `WeaponHandler` es erlaubt (Schussabstand, Feuerstöße, Nachladen). Der `ShotResolver` würfelt mit der Chance aus `RealisticHitChance`:
+
+- Grundgenauigkeit der Waffe × Entfernungsfaktor. Jede Waffe hat eine wirksame Reichweite (`effective_range`) und eine größte Reichweite (`max_range`). Bis zur wirksamen Reichweite sinkt der Faktor sanft von 1,0 auf 0,5, danach exponentiell bis 0,04 bei der größten Reichweite, darüber 0. Werte: Kar98k/Mosin 225/500 m, MP40/PPSh-41 50/120 m, MG34 300/800 m, DP-28 275/800 m (`scripts/data/weapons.gd`). Grundgenauigkeit: Gewehre 0,18, MP40 0,17, PPSh-41 0,15, MGs 0,06 je Kugel.
+- Schütze: liegend 1,2, hockend 1,0, stehend 0,8; im Laufen × 0,3; verwundet × 0,6; niedergehalten bis × 0,4
+- Ziel: stehend 1,0, hockend 0,7, liegend 0,4; laufend × 0,9
+- Deckung, die zum Schützen zeigt: × (1 − protection)
+
+Ein Treffer tötet mit 50 % Wahrscheinlichkeit, sonst ist der Soldat verwundet (langsamer, ungenauer); der zweite Treffer tötet. Ein Fehlschuss fliegt seitlich vorbei, schlägt im Gelände ein und hält das Ziel und Soldaten im Umkreis von 3 m nieder (`Suppression`). Niedergehaltene gehen eine Haltung tiefer, ab 0,9 (festgenagelt) schießen sie nicht mehr und gehen auch gegen einen Haltungsbefehl des Spielers eine Stufe tiefer. Bäume fangen Kugeln zu 70 %, Zäune zu 30 % ab. Zäune fallen nach 10 Treffern, Bäume nach 60, Zäune auch beim Dagegenlaufen.
+
+Deckung wird nicht geometrisch, sondern über `CoverPoint.protection` berechnet: Hindernisse im Umkreis von 2,5 m um Soldaten in Deckung ignoriert der Strahltest. So schießen Soldaten über Grabenwand und Sandsäcke, sind aber trotzdem geschützt.
+
+## Sicht (Sichtsystem)
+
+Alle Werte stehen in `scripts/data/vision_config.gd` (`VisionConfig`), der Code in `scripts/vision/`.
+
+1. **Sichtlinie** (`LineOfSight.visibility_between`): Strahl vom Auge des Betrachters zum Auge (Kopf) des Ziels, also symmetrisch: Wer über die Brustwehr schaut, ist auch zu sehen. Gelände (Hügel, Grabenwände) und Gebäude sperren ganz. Jeder Baum lässt 50 % Sicht durch, jeder Zaun 85 %, mehrere multiplizieren sich; unter 10 % gilt die Linie als gesperrt. Harte Obergrenze 500 m.
+2. **Entdecken** (`RealisticDetection`): Reichweite = Haltung des Ziels (stehend 400 m, hockend 200 m, liegend 80 m) × 1,25 wenn es läuft × 0,6 in Deckung × Restsicht der Linie. Bis 30 % dieser Reichweite wird sicher entdeckt, danach sinkt die Chance je Prüfung linear auf 10 % an der Grenze. Mündungsfeuer verrät den Schützen 4 s lang bis 500 m (× Restsicht).
+3. **Verfolgen**: Ein entdecktes Ziel bleibt bekannt, solange die Sichtlinie besteht und es näher als das 1,5-Fache der Reichweite ist. Ohne neue Sichtung verfällt der Kontakt nach 1 s; die letzte Position merkt sich der Trupp 30 s (`SquadKnowledge.last_known_positions`, für Schritt 4 und spätere Marker).
+4. **Lagebild je Trupp** (`SquadKnowledge`, `Squad.get_knowledge()`): Was ein Soldat sieht, weiß der ganze Trupp. Neue Sichtungen meldet `GameEvents.enemy_spotted(spotter_squad, enemy, position)`.
+5. **Ablauf und Leistung** (`VisionSystem`, Autoload `VisionService`): Alle lebenden Soldaten stehen in einer Runde, pro Physikschritt kommt nur der Anteil dran, der 4 Prüfungen je Soldat und Sekunde ergibt. Strahlen nur für Ziele, die nach Entfernung überhaupt entdeckbar wären. Die Zeit (`VisionService.now()`) zählt Physikschritte.
+6. **Nebel des Krieges** (`FogOfWar`, von `GameSetup` angelegt): Gegner, die gerade kein Spieler-Trupp sieht, werden ausgeblendet und lassen sich nicht anklicken (`UnitPicker.enemy_squad_at`). Im Debug-Build schaltet F8 den Nebel aus und ein.
+
+Startaufstellung (`GameSetup`): Spieler-Trupps beginnen hockend, die Gegner sitzen sofort auf ihren Grabenplätzen (`Soldier.settle_at_destination`). So sehen sich beide Seiten auf rund 255 m beim Start noch nicht.
+
+Weitere Regeln (seit den QA-Korrekturen): Kugeln und Sicht werden ab Augenhöhe geprüft, nicht ab der Mündung. Nie wird auf die eigene Partei geschossen, auch nicht per Angriffsbefehl. Ein festhängender Soldat bezieht seine Deckung nur aus höchstens 1 m Abstand. Bewegungsbefehle vor dem Ende der Wegfindung warten, bis das Netz da ist. Wirkungslose Befehle (Angriff auf einen verschwundenen Trupp) werden weder ausgeführt noch gemeldet.
+
+Alle Ereignisse laufen über `GameEvents` (Audio und Effekte hören zu, die Spiellogik kennt beide nicht).
+
+## Steuerung, Auswahl und HUD
+
+- **Auswahl** (`SelectionModel`): ganze Trupps und/oder einzelne Soldaten. Linksklick auf einen Soldaten wählt seinen Trupp, Doppelklick nur diesen Soldaten (Shift: hinzufügen/entfernen; ist der ganze Trupp gewählt, wird er dabei in Einzelsoldaten aufgelöst). Befehle gehen über `as_order_receiver()` an ein verschachteltes `OrderGroup`.
+- **Einzelbefehle und eigenständige Soldaten** (`SoldierOrderAdapter`): Jeder Einzelbefehl setzt den Soldaten eigenständig (`Squad.set_member_detached`, hellblauer Ring). Truppbefehle (`Squad.execute_move/stance/stop/fire_mode/attack`) gehen dann nur an `attached_soldiers()`; ein eigenständiger Soldat behält Position, Haltung, Feuerbefehl und Ziel, bis er wieder eingegliedert wird (`RejoinCommand`, Taste R oder Knopf „Eingliedern“). Bewegen läuft über `Squad.execute_member_move` (Deckungssuche für einen Platz). Klick auf einen eigenständigen Soldaten wählt nur ihn. Der Auswahlrahmen wählt genau die Soldaten darin: Liegen alle nicht eigenständigen Soldaten eines Trupps im Rahmen, den Trupp, sonst die Soldaten einzeln; eigenständige Soldaten immer einzeln. Wird ein eigenständiger Soldat zusammen mit seinem Trupp ausgewählt und befehligt, gliedert er sich automatisch wieder ein (`SelectionModel.rejoin_members_of_selected_squads`). Trupp-Icon und `Squad.get_center()` beziehen sich auf die nicht eigenständigen Soldaten.
+- **Rennen**: Doppel-Rechtsklick wiederholt den letzten Marschbefehl mit `run = true` (`MoveCommand.get_order_kind()` = `run`). Rennende sind aufrecht, 4,5 m/s schnell (`Soldier.RUN_SPEED`, Gehen stehend 3,0 m/s) und schießen unterwegs nicht. Das Modell bekommt `set_running`, `set_aiming` (solange ein Ziel bekämpft wird) und `play_reload` (beim Nachladen), falls es sie anbietet. Bei Ankunft endet das Rennen.
+- **Halt** (`StopCommand`, `Soldier.halt`): Marsch abbrechen, nur reservierte Deckung freigeben.
+- **Befehlsleiste** (`CommandBar`, unten rechts): Bewegen, Rennen, Angreifen (warten auf Linksklick, Rechtsklick oder Esc bricht ab), Halt, Feuer halten, Stehen, Hocken, Liegen, Auto, Eingliedern. Meldet Wünsche an `PlayerController.request_*`.
+- **Trupp-Icons** (`SquadIconLayer`, `SquadIcon`): Rechteck mit Infanteriekreuz über eigenen Trupps, Raute über entdeckten Feinden; grau und halb durchsichtig, hervorgehoben bei Auswahl (halb, wenn nur einzelne Soldaten gewählt sind). Feind-Icons nur über gesehenen Soldaten. Klick auf eigenes Icon wählt den Trupp, Rechtsklick auf Feind-Icon greift an. Grafiken optional unter `assets/ui/icons/squad_friendly.png` und `squad_hostile.png`.
+- Beide Ansichten legt der `PlayerController` beim Start im HUD an (keine Szenenknoten nötig).
+
+## Ordner (nur Code)
+
+- `scripts/core/` Grundtypen (`Faction`, `Stance`, `SoldierRole`, `PhysicsLayers`), Autoloads (`InputSetup`, `GameEvents`, `SquadRegistry`), `GameSetup`, `ScreenRaycaster`, `RayHit`
+- `scripts/data/` `Weapons`, `WeaponData`, `VisionConfig` (zentrale Werte)
+- `scripts/commands/` Befehle und Empfänger
+- `scripts/combat/` Trefferchance, Zielwahl, Sichtlinie, Schussausführung, Oberflächen; `effects/` Platzhalter-Effekte (Autoload `CombatEffects`)
+- `scripts/vision/` Sichtsystem: `VisionSystem` (Autoload `VisionService`), `DetectionModel`/`RealisticDetection`, `SquadKnowledge`, `Contact`, `FogOfWar`
+- `scripts/units/` `Soldier` und Bausteine (`SoldierMotor`, `SoldierPosture`, `CoverReservation`, `SelectionRing`, `SoldierHealth`, `SoldierCombat`, `WeaponHandler`, `Suppression`), `Squad`, `SquadBuilder`, `SlotAssignment`
+- `scripts/units/states/` Zustände des Soldaten
+- `scripts/units/formation/`, `scripts/units/cover/` Strategien
+- `scripts/units/factions/` Fabriken der Parteien
+- `scripts/units/soldier_model.gd` Modell und Animation (gehört „Graphics-Modelling“)
+- `scripts/player/` `PlayerController`, `SelectionModel`, `UnitPicker`, `DragGesture`, `OrderMarker`
+- `scripts/ui/` `CommandBar`, `SquadIcon`, `SquadIconLayer`, `SelectionBox`, `SquadPanel`, `SquadButton`, `HelpPanel`
+- `scripts/world/` `CoverPoint`, `Destructible`, `NavRegion`
+- `scripts/camera/` `RTSCamera`, `EdgeScroller`
+- `scripts/debug/` `DebugTools`
+
+## Erweitern (Beispiele für Schritt 3 und 4)
+
+- Neuer Soldatenzustand: Unterklasse von `SoldierState` anlegen, `physics_update`, `get_automatic_stance`, `get_state_name` umsetzen, mit `Soldier.change_state` betreten.
+- Neuer Befehl (z. B. Rückzug): Unterklasse von `UnitCommand`, passende Methode in `OrderReceiver`, `SquadOrderAdapter`, `OrderGroup`.
+- Neue Partei: Unterklasse von `FactionFactory`, Eintrag in `Faction.Id` und `FactionFactory._create_for`.
+- Gegner-KI: erzeugt dieselben `UnitCommand`-Objekte und führt sie über einen eigenen `CommandInvoker` aus.

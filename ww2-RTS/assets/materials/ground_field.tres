@@ -1,0 +1,20 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/ground.gdshader" id="1"]
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/color_base = Color(0.4, 0.35, 0.22, 1)
+shader_parameter/color_alt = Color(0.33, 0.3, 0.19, 1)
+shader_parameter/color_patch = Color(0.2, 0.17, 0.12, 1)
+shader_parameter/noise_scale = 0.05
+shader_parameter/patch_scale = 0.06
+shader_parameter/patch_amount = 0.35
+shader_parameter/detail_scale = 1.2
+shader_parameter/detail_strength = 0.15
+shader_parameter/stripe_mode = 1
+shader_parameter/stripe_spacing = 0.9
+shader_parameter/stripe_strength = 0.14
+shader_parameter/edge_width = 1.5
+shader_parameter/edge_noise = 2.5
+shader_parameter/patch_roughness = 0.6

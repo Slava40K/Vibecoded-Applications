@@ -1,0 +1,118 @@
+class_name SquadBuilder
+extends RefCounted
+## Baut einen [Squad] Schritt für Schritt auf.
+##
+## Entwurfsmuster: [b]Builder[/b]. Der Aufrufer (Director, hier [GameSetup])
+## setzt nur die Teile, die er braucht, über verkettbare Methoden; alle
+## anderen haben sinnvolle Standardwerte. [method build] erzeugt dann Trupp
+## und Soldaten in der richtigen Reihenfolge. Die Soldaten selbst liefert
+## die [FactionFactory] der Partei (Muster [b]Abstract Factory[/b]).
+##
+## Beispiel:
+## [codeblock]
+## var squad := SquadBuilder.new() \
+##     .named("1. Trupp").of_faction(Faction.Id.GERMAN).player_controlled(true) \
+##     .facing(Vector3.FORWARD).with_size(10).at(Vector3(0, 0, 100)) \
+##     .build(units_root)
+## [/codeblock]
+
+## Kleinste erlaubte Truppstärke.
+const MIN_SIZE: int = 8
+## Größte erlaubte Truppstärke.
+const MAX_SIZE: int = 12
+
+var _name: String = "Trupp"
+var _faction: Faction.Id = Faction.Id.GERMAN
+var _player_controlled: bool = false
+var _enemy_direction: Vector3 = Vector3.FORWARD
+var _size: int = 10
+var _position: Vector3 = Vector3.ZERO
+var _formation: FormationStrategy = null
+var _cover_selection: CoverSelectionStrategy = null
+
+
+## Setzt den Anzeigenamen.
+func named(display_name: String) -> SquadBuilder:
+	_name = display_name
+	return self
+
+
+## Setzt die Partei.
+func of_faction(faction: Faction.Id) -> SquadBuilder:
+	_faction = faction
+	return self
+
+
+## Legt fest, ob der Spieler den Trupp steuert.
+func player_controlled(value: bool) -> SquadBuilder:
+	_player_controlled = value
+	return self
+
+
+## Setzt die Richtung zum Feind; danach richten sich Aufstellung und Blick.
+func facing(enemy_direction: Vector3) -> SquadBuilder:
+	_enemy_direction = enemy_direction
+	return self
+
+
+## Setzt die Truppstärke (wird auf [constant MIN_SIZE] bis [constant MAX_SIZE] begrenzt).
+func with_size(size: int) -> SquadBuilder:
+	_size = clampi(size, MIN_SIZE, MAX_SIZE)
+	return self
+
+
+## Setzt den Mittelpunkt der Startaufstellung.
+func at(position: Vector3) -> SquadBuilder:
+	_position = position
+	return self
+
+
+## Setzt eine eigene Formationsstrategie (sonst [LineFormation]).
+func with_formation(strategy: FormationStrategy) -> SquadBuilder:
+	_formation = strategy
+	return self
+
+
+## Setzt eine eigene Strategie der Deckungsauswahl (sonst [ScoredCoverSelection]).
+func with_cover_selection(strategy: CoverSelectionStrategy) -> SquadBuilder:
+	_cover_selection = strategy
+	return self
+
+
+## Erzeugt den Trupp unter [param parent], stellt die Soldaten in Formation
+## auf und liefert den fertigen Trupp.
+func build(parent: Node) -> Squad:
+	var squad := Squad.new()
+	squad.configure(_name, _faction, _player_controlled, _enemy_direction)
+	if _formation:
+		squad.set_formation(_formation)
+	if _cover_selection:
+		squad.set_cover_selection(_cover_selection)
+	parent.add_child(squad)
+	_spawn_soldiers(squad)
+	return squad
+
+
+## Erzeugt die Soldaten über die Fabrik der Partei und stellt sie auf.
+func _spawn_soldiers(squad: Squad) -> void:
+	var factory := FactionFactory.for_faction(_faction)
+	var facing_dir := squad.get_enemy_direction()
+	var slots := squad.compute_formation(_position, facing_dir, _size, false)
+	for i in _size:
+		var soldier := factory.create_soldier(role_for_index(i), squad)
+		soldier.name = "Soldat%d" % (i + 1)
+		soldier.position = slots[i]
+		soldier.rotation.y = atan2(-facing_dir.x, -facing_dir.z)
+		squad.add_soldier(soldier)
+
+
+## Liefert die Rolle des [param index]-ten Soldaten:
+## 1. Truppführer, 2. MG-Schütze, alle weiteren Schützen.
+static func role_for_index(index: int) -> SoldierRole.Id:
+	match index:
+		0:
+			return SoldierRole.Id.LEADER
+		1:
+			return SoldierRole.Id.MACHINE_GUNNER
+		_:
+			return SoldierRole.Id.RIFLEMAN

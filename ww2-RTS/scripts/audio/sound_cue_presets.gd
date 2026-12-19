@@ -1,0 +1,62 @@
+class_name SoundCuePresets
+extends Object
+## Voreinstellungen (Prototypen) je Klangart für den [SoundLibraryBuilder].
+##
+## Entwurfsmuster: Director des [b]Builder[/b]s. Hier stehen alle Zahlen,
+## die die Abmischung bestimmen: Reichweite, Vorrang, Lautstärke. Beim
+## Feinschliff wird vor allem diese Datei angepasst.
+##
+## Reichweiten-Faustregel bei [member SoundCue.unit_size]: Lautstärke halbiert
+## sich ungefähr bei jeder Verdopplung der Entfernung über unit_size hinaus.
+
+
+## Lautstärke des Umgebungsteppichs in dB. -14 dB = 20 % der Amplitude
+## (Wunsch des Nutzers vom 19.12.2026: Wind um 80 % leiser).
+const AMBIENCE_VOLUME_DB: float = -14.0
+
+
+## Trägt alle Voreinstellungen in [param builder] ein und liefert ihn zurück.
+static func configure(builder: SoundLibraryBuilder) -> SoundLibraryBuilder:
+	return builder \
+		.set_default_preset(_cue(AudioBuses.AMBIENCE, 0.0, 8.0, 0, 0.0, 20500.0)) \
+		.add_preset("weapons", _cue(AudioBuses.WEAPONS, 0.0, 30.0, 10, 0.0, 8000.0)) \
+		.add_preset("*/far", _cue(AudioBuses.WEAPONS, -2.0, 150.0, 8, 0.0, 20500.0)) \
+		.add_preset("impacts", _cue(AudioBuses.WEAPONS, -6.0, 6.0, 4, 0.03, 9000.0)) \
+		.add_preset("flyby", _cue(AudioBuses.WEAPONS, -3.0, 4.0, 3, 0.05, 20500.0)) \
+		.add_preset("voices", _voice_cue()) \
+		.add_preset("foley", _cue(AudioBuses.AMBIENCE, -10.0, 3.0, 1, 0.0, 6000.0)) \
+		.add_preset("world", _cue(AudioBuses.AMBIENCE, 0.0, 15.0, 6, 0.0, 7000.0)) \
+		.add_preset("ambience", _flat_cue(AudioBuses.AMBIENCE, AMBIENCE_VOLUME_DB)) \
+		.add_preset("music", _flat_cue(AudioBuses.MUSIC)) \
+		.add_preset("ui", _flat_cue(AudioBuses.UI))
+
+
+## Baut einen 3D-Cue mit den wichtigsten Werten.
+static func _cue(bus: StringName, volume_db: float, unit_size: float, priority: int, min_interval: float, cutoff_hz: float) -> SoundCue:
+	var cue := SoundCue.new()
+	cue.bus = bus
+	cue.volume_db = volume_db
+	cue.unit_size = unit_size
+	cue.priority = priority
+	cue.min_interval = min_interval
+	cue.distance_cutoff_hz = cutoff_hz
+	return cue
+
+
+## Stimmen: gut hörbar, aber begrenzt, damit nicht zehn Soldaten gleichzeitig rufen.
+static func _voice_cue() -> SoundCue:
+	var cue := _cue(AudioBuses.VOICES, 0.0, 20.0, 7, 0.6, 12000.0)
+	cue.random_pitch = 1.06
+	return cue
+
+
+## Klang ohne Position (Oberfläche, Musik, Umgebungsteppich).
+## [param volume_db] ist die Grundlautstärke in Dezibel.
+static func _flat_cue(bus: StringName, volume_db: float = 0.0) -> SoundCue:
+	var cue := SoundCue.new()
+	cue.bus = bus
+	cue.volume_db = volume_db
+	cue.positional = false
+	cue.random_pitch = 1.0
+	cue.random_volume_db = 0.0
+	return cue

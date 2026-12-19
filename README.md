@@ -5,3 +5,4 @@ Kleine Anwendungen, die im Dialog mit einer KI (Claude) entworfen und programmie
 | Projekt | Beschreibung |
 |---|---|
 | [Finanz-Übersicht](Finanz-Übersicht/) | Lokale Web-App, die Kontoauszüge als PDF einliest und Einnahmen und Ausgaben nach Kategorien, Monaten und Jahren auswertet, als Liste oder Diagramm. |
+| [ww2-RTS](ww2-RTS/) | Echtzeit-Strategiespiel im Zweiten-Weltkrieg-Setting, gebaut mit Godot 4 (GDScript), inklusive Tests und Werkzeugen. |

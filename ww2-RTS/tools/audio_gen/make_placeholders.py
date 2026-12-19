@@ -1,0 +1,438 @@
+"""Erzeugt Platzhalter-Sounds fuer das Audio-System (Version 2, 19.12.2026).
+
+Zustaendig: Agent "Audio-Design". Aufruf aus dem Projektordner:
+
+    python3 tools/audio_gen/make_placeholders.py
+
+Version 2 nach Rueckmeldung des Nutzers ("unangenehm, tut in den Ohren weh"):
+- Jede Klangart hat einen eigenen, deutlich niedrigeren Zielpegel statt alles
+  auf -1 dBFS zu normalisieren (siehe ``PEAK``).
+- Weiche Saettigung (tanh) statt harter Spitzen, sanfter Tiefpass gegen
+  schrille Hoehen, Hochpass gegen Rumpeln.
+- Schuesse mit Koerper, Raumhall und Echo statt reinem Rauschknall.
+- Stimmen sprechen echte Woerter (espeak-ng, deutsch mit MBROLA-Stimme de6,
+  russisch mit der eingebauten Stimme). Fehlt espeak-ng, bleiben die
+  vorhandenen Stimmdateien unveraendert.
+
+Alle Dateien heissen ``ph_*.wav``; echte Aufnahmen ersetzen sie spaeter, ohne
+dass Code geaendert werden muss. Mono, 16 Bit, 44,1 kHz.
+"""
+
+import math
+import os
+import shutil
+import subprocess
+import tempfile
+import wave
+
+import numpy as np
+
+RATE = 44100
+ROOT = os.path.join("assets", "audio")
+
+# Zielspitze je Klangart (linear, 1.0 = 0 dBFS). Laute Waffen bleiben unter
+# -3 dBFS, alles andere deutlich darunter, damit die Mischung angenehm bleibt.
+PEAK = {
+    "near": 0.70,     # -3 dBFS
+    "far": 0.45,      # -7 dBFS
+    "impact": 0.30,   # -10 dBFS
+    "flyby": 0.25,    # -12 dBFS
+    "voice": 0.45,    # -7 dBFS
+    "grunt": 0.30,    # -10 dBFS
+    "step": 0.16,     # -16 dBFS
+    "world": 0.45,    # -7 dBFS
+    "ui": 0.18,       # -15 dBFS
+}
+
+
+# --------------------------------------------------------------------------
+# Grundbausteine
+# --------------------------------------------------------------------------
+
+def t_axis(seconds):
+    """Zeitachse in Sekunden."""
+    return np.arange(int(seconds * RATE)) / RATE
+
+
+def noise(seconds, rng):
+    """Weisses Rauschen."""
+    return rng.uniform(-1.0, 1.0, int(seconds * RATE))
+
+
+def biquad(x, kind, freq, q=0.707):
+    """RBJ-Biquad-Filter: kind = 'lp', 'hp' oder 'bp' (Bandpass, konstante Spitze)."""
+    w0 = 2 * math.pi * freq / RATE
+    alpha = math.sin(w0) / (2 * q)
+    cw = math.cos(w0)
+    if kind == "lp":
+        b = [(1 - cw) / 2, 1 - cw, (1 - cw) / 2]
+    elif kind == "hp":
+        b = [(1 + cw) / 2, -(1 + cw), (1 + cw) / 2]
+    else:
+        b = [alpha, 0.0, -alpha]
+    a = [1 + alpha, -2 * cw, 1 - alpha]
+    b0, b1, b2 = (v / a[0] for v in b)
+    a1, a2 = a[1] / a[0], a[2] / a[0]
+    y = np.empty_like(x)
+    x1 = x2 = y1 = y2 = 0.0
+    for i, v in enumerate(x):
+        out = b0 * v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+        x2, x1, y2, y1 = x1, v, y1, out
+        y[i] = out
+    return y
+
+
+def lp(x, f, q=0.707):
+    """Tiefpass."""
+    return biquad(x, "lp", f, q)
+
+
+def hp(x, f, q=0.707):
+    """Hochpass."""
+    return biquad(x, "hp", f, q)
+
+
+def bp(x, f, q=1.0):
+    """Bandpass."""
+    return biquad(x, "bp", f, q)
+
+
+def env(seconds, decay, attack=0.001):
+    """Huellkurve: linearer Anstieg in ``attack`` s, exponentieller Abfall mit Zeitkonstante ``decay``."""
+    t = t_axis(seconds)
+    return np.clip(t / max(attack, 1e-6), 0.0, 1.0) * np.exp(-t / decay)
+
+
+def pad(x, seconds):
+    """Kuerzt oder verlaengert ``x`` auf ``seconds`` Sekunden."""
+    n = int(seconds * RATE)
+    return x[:n] if len(x) >= n else np.concatenate([x, np.zeros(n - len(x))])
+
+
+def mix(*parts):
+    """Addiert Signale unterschiedlicher Laenge."""
+    out = np.zeros(max(len(p) for p in parts))
+    for p in parts:
+        out[: len(p)] += p
+    return out
+
+
+def delayed(x, seconds, gain=1.0):
+    """Verzoegerte Kopie."""
+    return np.concatenate([np.zeros(int(seconds * RATE)), x * gain])
+
+
+def soft_clip(x, drive=1.5):
+    """Weiche Saettigung: rundet Spitzen ab, statt sie hart zu kappen."""
+    return np.tanh(x * drive) / math.tanh(drive)
+
+
+def reverb(x, seconds, room=0.6, damp_hz=3000.0):
+    """Einfacher Schroeder-Hall (4 Kammfilter, 2 Allpaesse), nur Hallanteil.
+
+    ``room`` 0..1 bestimmt die Nachhallzeit, ``damp_hz`` daempft die Hoehen im Hall.
+    """
+    n = len(x) + int(seconds * RATE)
+    src = lp(np.concatenate([x, np.zeros(n - len(x))]), damp_hz)
+    out = np.zeros(n)
+    fb = 0.70 + 0.25 * room
+    for ms in (29.7, 37.1, 41.1, 43.7):
+        d = int(ms * (1.0 + room) * RATE / 1000)
+        y = src.copy()
+        for i in range(d, n):
+            y[i] += fb * y[i - d]
+        out += y
+    for ms, g in ((5.0, 0.7), (1.7, 0.7)):
+        d = int(ms * RATE / 1000)
+        y = np.zeros(n)
+        for i in range(n):
+            xd = out[i - d] if i >= d else 0.0
+            yd = y[i - d] if i >= d else 0.0
+            y[i] = -g * out[i] + xd + g * yd
+        out = y
+    return out / 4.0
+
+
+def finish(x, peak):
+    """Gleichanteil entfernen, auf ``peak`` bringen, Anfang und Ende weich blenden."""
+    x = x - np.mean(x)
+    m = np.max(np.abs(x)) or 1.0
+    x = x / m * peak
+    fade_in = min(len(x) // 8, int(0.001 * RATE))
+    fade_out = min(len(x) // 4, int(0.02 * RATE))
+    if fade_in:
+        x[:fade_in] *= np.linspace(0.0, 1.0, fade_in)
+    if fade_out:
+        x[-fade_out:] *= np.linspace(1.0, 0.0, fade_out)
+    return x
+
+
+def write(rel_dir, name, x, peak):
+    """Schreibt ``x`` als 16-Bit-Mono-WAV nach ``assets/audio/<rel_dir>/<name>``."""
+    folder = os.path.join(ROOT, rel_dir)
+    os.makedirs(folder, exist_ok=True)
+    data = (finish(x, peak) * 32767).astype("<i2").tobytes()
+    with wave.open(os.path.join(folder, name), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes(data)
+
+
+# --------------------------------------------------------------------------
+# Waffen
+# --------------------------------------------------------------------------
+
+# Klasse -> (Koerper-Abfall s, Druckwelle Hz, Koerper-Tiefpass Hz, Hall-Raum, Laenge s)
+WEAPON_CLASS = {
+    "rifle": (0.060, 65.0, 2000.0, 0.75, 1.6),
+    "smg": (0.030, 95.0, 2600.0, 0.55, 0.9),
+    "mg": (0.045, 75.0, 2300.0, 0.65, 1.2),
+}
+WEAPONS = {
+    "kar98k": "rifle", "mosin": "rifle",
+    "mp40": "smg", "ppsh41": "smg",
+    "mg34": "mg", "dp28": "mg",
+}
+
+
+def gunshot_near(kind, rng):
+    """Naher Schuss: kurzer Knall, kraeftiger Koerper, Druckwelle, Hall und Echo."""
+    decay, thump_hz, body_hz, room, length = WEAPON_CLASS[kind]
+    decay *= rng.uniform(0.85, 1.15)
+    transient = lp(noise(0.01, rng), 5000) * env(0.01, 0.002, 0.0002)
+    body = lp(noise(0.4, rng), body_hz * rng.uniform(0.9, 1.1)) * env(0.4, decay, 0.0005) * 2.2
+    t = t_axis(0.3)
+    sweep = thump_hz * (1.0 + 1.5 * np.exp(-t / 0.01))  # Tonhoehe faellt schnell ab
+    thump = np.sin(2 * math.pi * np.cumsum(sweep) / RATE) * env(0.3, 0.05, 0.001) * 0.9
+    crack = bp(noise(0.05, rng), 1800, 1.0) * env(0.05, 0.008, 0.0003) * 0.6
+    dry = soft_clip(mix(transient, body, thump, crack), 1.8)
+    wet = reverb(dry, length, room, 2500.0)
+    echo = lp(delayed(dry, rng.uniform(0.14, 0.22), 0.18), 1500)
+    out = mix(dry, wet * 0.35, echo)
+    return pad(hp(lp(out, 7000), 40), length)
+
+
+def gunshot_far(kind, rng):
+    """Ferner Schuss: dumpfer Schlag, der ueber das Gelaende rollt."""
+    decay, thump_hz, _, room, length = WEAPON_CLASS[kind]
+    boom = lp(noise(0.6, rng), 700) * env(0.6, decay * 2.5, 0.008) * 2.0
+    t = t_axis(0.6)
+    low = np.sin(2 * math.pi * thump_hz * 0.8 * t) * env(0.6, 0.12, 0.01) * 0.7
+    core = soft_clip(mix(boom, low), 1.2)
+    rolls = mix(core, delayed(core, rng.uniform(0.3, 0.45), 0.35), delayed(core, rng.uniform(0.7, 1.0), 0.2))
+    wet = reverb(core, length + 0.6, min(room + 0.2, 1.0), 900.0)
+    return pad(hp(lp(mix(rolls, wet * 0.5), 2000), 35), length + 0.6)
+
+
+# --------------------------------------------------------------------------
+# Einschlaege, Vorbeiflug
+# --------------------------------------------------------------------------
+
+def debris(seconds, rng, density=40, tone=3000.0):
+    """Herabrieselnde Erdkruemel: viele kleine, gedaempfte Koernchen."""
+    out = np.zeros(int(seconds * RATE))
+    grain = lp(noise(0.006, rng), tone) * env(0.006, 0.0015)
+    for _ in range(density):
+        start = int(rng.beta(1.2, 3.0) * (len(out) - len(grain)))
+        out[start:start + len(grain)] += grain * rng.uniform(0.1, 0.5)
+    return out
+
+
+def impact(surface, rng):
+    """Einschlag einer Kugel je nach Oberflaeche, ohne schrilles Klingeln."""
+    t = t_axis(0.5)
+    if surface in ("ground", "earth"):
+        thud = lp(noise(0.2, rng), 450) * env(0.2, 0.03, 0.001) * 2.0
+        x = mix(thud, delayed(debris(0.35, rng), 0.01))
+    elif surface == "wood":
+        f = rng.uniform(220, 380)
+        knock = bp(noise(0.25, rng), f, 4.0) * env(0.25, 0.04, 0.0005) * 3.0
+        x = mix(knock, lp(noise(0.02, rng), 4000) * env(0.02, 0.003) * 0.5, delayed(debris(0.2, rng, 12, 2500), 0.01, 0.5))
+    elif surface == "stone":
+        chip = lp(noise(0.05, rng), 4500) * env(0.05, 0.006, 0.0003)
+        x = mix(chip, delayed(debris(0.3, rng, 25, 4000), 0.005), lp(noise(0.15, rng), 800) * env(0.15, 0.025) * 0.5)
+    elif surface == "metal":
+        f = rng.uniform(1100, 1500)
+        tink = (np.sin(2 * math.pi * f * t) + 0.3 * np.sin(2 * math.pi * f * 2.41 * t)) * env(0.5, 0.05, 0.0005)
+        x = mix(lp(tink, 3500) * 0.6, lp(noise(0.02, rng), 3500) * env(0.02, 0.003) * 0.6)
+    elif surface == "water":
+        f = 600.0 * np.exp(-t / 0.03) + 180.0
+        plop = np.sin(2 * math.pi * np.cumsum(f) / RATE) * env(0.5, 0.04, 0.002)
+        x = mix(plop * 0.7, lp(hp(noise(0.3, rng), 400), 2500) * env(0.3, 0.07, 0.005) * 0.6)
+    else:  # flesh
+        x = lp(noise(0.15, rng), 300) * env(0.15, 0.02, 0.001) * 2.0
+    return pad(hp(x, 60), 0.5)
+
+
+def flyby(rng):
+    """Vorbeiflug: kurzes, an- und abschwellendes Zischen mit leisem Schnalzen."""
+    length = 0.22
+    hiss = bp(noise(length, rng), rng.uniform(1500, 2200), 0.9)
+    shape = np.exp(-((t_axis(length) - 0.08) / 0.035) ** 2)
+    snap = lp(noise(0.01, rng), 4000) * env(0.01, 0.0015, 0.0002) * 0.6
+    return pad(mix(hiss * shape, delayed(snap, 0.075)), 0.3)
+
+
+# --------------------------------------------------------------------------
+# Schritte, Welt, Oberflaeche
+# --------------------------------------------------------------------------
+
+def footstep(rng):
+    """Schritt auf Erde: Ferse und Ballen, leises Knirschen."""
+    heel = lp(noise(0.08, rng), 700) * env(0.08, 0.015, 0.002) * 1.5
+    toe = lp(noise(0.08, rng), 1200) * env(0.08, 0.012, 0.002) * 0.6
+    crunch = debris(0.12, rng, 15, 2500) * 0.6
+    return pad(hp(mix(heel, delayed(toe, rng.uniform(0.04, 0.07)), crunch), 80), 0.2)
+
+
+def crawl(rng):
+    """Kriechen: Stoff- und Grasrascheln."""
+    x = lp(hp(noise(0.45, rng), 300), 2500)
+    swell = np.sin(np.linspace(0, math.pi, len(x))) ** 1.5
+    return mix(x * swell * 0.5, debris(0.45, rng, 20, 2000))
+
+
+def wood_crack(rng):
+    """Einzelner Holzknacks (fuer Baum und Zaun)."""
+    f = rng.uniform(180, 420)
+    return mix(bp(noise(0.2, rng), f, 3.0) * env(0.2, 0.03, 0.0005) * 2.5,
+               lp(noise(0.03, rng), 3500) * env(0.03, 0.004) * 0.6)
+
+
+def tree_fall(rng):
+    """Baum faellt: Knarren, Brechen der Aeste, dumpfer Aufprall mit Hall."""
+    creak_len = 0.9
+    t = t_axis(creak_len)
+    pulses = (np.sin(2 * math.pi * (35 + 15 * t) * t) > 0.95).astype(float)
+    creak = bp(pulses + noise(creak_len, rng) * 0.05, 420, 3.0) * np.linspace(0.3, 1.0, len(t)) * 1.5
+    breaks = np.zeros(int(0.8 * RATE))
+    for _ in range(10):
+        s = int(rng.uniform(0.0, 0.6) * RATE)
+        c = wood_crack(rng) * rng.uniform(0.2, 0.7)
+        breaks[s:s + len(c)] += c[: len(breaks) - s]
+    thud = lp(noise(0.8, rng), 250) * env(0.8, 0.15, 0.01) * 2.0
+    crash = mix(breaks, thud, delayed(debris(0.8, rng, 80, 2500), 0.05))
+    out = np.concatenate([creak, crash])
+    return mix(out, reverb(out, 0.8, 0.5, 2000.0) * 0.3)
+
+
+def fence_break(rng):
+    """Zaun bricht: mehrere Holzknackse und Klappern."""
+    out = np.zeros(int(0.8 * RATE))
+    for _ in range(6):
+        s = int(rng.uniform(0.0, 0.45) * RATE)
+        c = wood_crack(rng) * rng.uniform(0.4, 1.0)
+        out[s:s + len(c)] += c[: len(out) - s]
+    return mix(out, reverb(out, 0.4, 0.3, 2500.0) * 0.25)
+
+
+def ui_click(rng):
+    """Weicher, kurzer Klick fuer die Oberflaeche."""
+    t = t_axis(0.04)
+    return lp(np.sin(2 * math.pi * rng.uniform(850, 1000) * t) * env(0.04, 0.006, 0.0005), 3000)
+
+
+# --------------------------------------------------------------------------
+# Stimmen
+# --------------------------------------------------------------------------
+
+PHRASES = {
+    "de": {
+        "move": ["Jawohl!", "Los, vorwärts!"],
+        "stance": ["Runter!", "In Deckung!"],
+        "attack": ["Angriff!", "Feuer!"],
+        "retreat": ["Rückzug!", "Zurück!"],
+        "hold_fire": ["Feuer einstellen!", "Nicht schießen!"],
+        "fire_at_will": ["Feuer frei!", "Freies Feuer!"],
+        "suppressed": ["Kopf runter!", "Deckung!"],
+    },
+    "ru": {
+        "move": ["Есть!", "Вперёд!"],
+        "stance": ["Ложись!", "В укрытие!"],
+        "attack": ["В атаку!", "Огонь!"],
+        "retreat": ["Отходим!", "Назад!"],
+        "hold_fire": ["Не стрелять!", "Прекратить огонь!"],
+        "fire_at_will": ["Огонь по готовности!", "Стреляй!"],
+        "suppressed": ["Ложись!", "Голову ниже!"],
+    },
+}
+ESPEAK_VOICE = {"de": "mb-de6", "ru": "ru"}
+
+
+def speak(lang, text, rng):
+    """Spricht ``text`` mit espeak-ng und bearbeitet es wie einen Ruf im Feld.
+
+    Liefert ``None``, wenn espeak-ng fehlt.
+    """
+    exe = shutil.which("espeak-ng")
+    if exe is None:
+        return None
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "v.wav")
+        pitch = str(int(rng.uniform(28, 42)))
+        speed = str(int(rng.uniform(150, 175)))
+        subprocess.run([exe, "-v", ESPEAK_VOICE[lang], "-p", pitch, "-s", speed, "-a", "150", "-w", path, text],
+                       check=True, capture_output=True)
+        with wave.open(path, "rb") as w:
+            sr = w.getframerate()
+            raw = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(float) / 32768.0
+    src_t = np.arange(len(raw)) / sr
+    x = np.interp(np.arange(int(len(raw) * RATE / sr)) / RATE, src_t, raw)
+    x = soft_clip(hp(lp(x, 3800), 180) * 2.0, 1.4)  # etwas angestrengt, keine Zischlaute
+    return mix(x, reverb(x, 0.4, 0.2, 2000.0) * 0.15)
+
+
+def grunt(kind, rng):
+    """Schmerzenslaut ohne Worte: Stimmpulse durch Vokal-Formanten, gedaempft."""
+    length = 0.35 if kind == "hit" else 0.8
+    t = t_axis(length)
+    f0 = rng.uniform(110, 150) * (1.0 - (0.35 if kind == "death" else 0.15) * t / length)
+    phase = np.cumsum(f0) / RATE
+    pulses = lp(np.maximum(0.0, np.sin(2 * math.pi * phase)) ** 3, 2000)
+    source = pulses + lp(noise(length, rng), 2000) * 0.08  # Hauch
+    vowel = mix(bp(source, 650, 5.0), bp(source, 1100, 6.0) * 0.6, bp(source, 2500, 8.0) * 0.15)
+    shape = np.clip(t / 0.03, 0, 1) * np.exp(-t / (length * 0.45))
+    return lp(vowel * shape, 3000)
+
+
+# --------------------------------------------------------------------------
+# Ausgabe
+# --------------------------------------------------------------------------
+
+def main():
+    rng = np.random.default_rng(1944)
+    for wid, kind in WEAPONS.items():
+        for i in range(4):
+            write(f"weapons/{wid}/near", f"ph_near_{i + 1:02d}.wav", gunshot_near(kind, rng), PEAK["near"])
+        for i in range(2):
+            write(f"weapons/{wid}/far", f"ph_far_{i + 1:02d}.wav", gunshot_far(kind, rng), PEAK["far"])
+    for surface in ("ground", "earth", "wood", "stone", "metal", "water", "flesh"):
+        for i in range(3):
+            write(f"impacts/{surface}", f"ph_impact_{i + 1:02d}.wav", impact(surface, rng), PEAK["impact"])
+    for i in range(4):
+        write("flyby", f"ph_flyby_{i + 1:02d}.wav", flyby(rng), PEAK["flyby"])
+    for i in range(4):
+        write("foley/footstep", f"ph_step_{i + 1:02d}.wav", footstep(rng), PEAK["step"])
+    for i in range(2):
+        write("foley/crawl", f"ph_crawl_{i + 1:02d}.wav", crawl(rng), PEAK["step"])
+        write("world/tree_fall", f"ph_tree_{i + 1:02d}.wav", tree_fall(rng), PEAK["world"])
+        write("world/fence_break", f"ph_fence_{i + 1:02d}.wav", fence_break(rng), PEAK["world"])
+    write("ui/click", "ph_click_01.wav", ui_click(rng), PEAK["ui"])
+    for lang, kinds in PHRASES.items():
+        for kind, texts in kinds.items():
+            for i, text in enumerate(texts):
+                x = speak(lang, text, rng)
+                if x is None:
+                    print("espeak-ng fehlt: Stimmdateien bleiben unveraendert")
+                    break
+                write(f"voices/{lang}/{kind}", f"ph_{kind}_{i + 1:02d}.wav", x, PEAK["voice"])
+        for kind in ("hit", "death"):
+            for i in range(2):
+                write(f"voices/{lang}/{kind}", f"ph_{kind}_{i + 1:02d}.wav", grunt(kind, rng), PEAK["grunt"])
+    # Wind am 19.12.2026 auf Wunsch des Nutzers entfernt.
+    print("Platzhalter erzeugt in", ROOT)
+
+
+if __name__ == "__main__":
+    main()

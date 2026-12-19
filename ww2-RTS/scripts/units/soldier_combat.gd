@@ -1,0 +1,148 @@
+class_name SoldierCombat
+extends RefCounted
+## Kampfverhalten eines Soldaten: Ziel suchen, zielen, feuern, nachladen,
+## Niederhaltung verarbeiten.
+##
+## Läuft parallel zum Verhaltenszustand: Ob gekämpft werden darf, sagt der
+## Zustand ([method SoldierState.can_engage]); ob der Trupp Feuer hält und
+## welchen Zieltrupp er bevorzugt, sagt der [Squad].
+##
+## Zusammenarbeit: [TargetSelector] (Strategy) wählt Ziele, [WeaponHandler]
+## verwaltet die Waffe, [ShotResolver] führt Schüsse aus, [Suppression]
+## hält den Soldaten nieder.
+
+## Das Ziel hat gewechselt ([code]null[/code] = kein Ziel).
+signal target_changed(target: Soldier)
+## Ein Schuss wurde abgegeben (für Animation).
+signal fired
+
+## Abstand der Zielsuche in Sekunden.
+const SCAN_INTERVAL: float = 0.5
+## Grundzeit zum Anvisieren eines neuen Ziels (s).
+const AIM_TIME_BASE: float = 0.7
+## Zufälliger Zuschlag zur Zielzeit (s).
+const AIM_TIME_RANDOM: float = 0.6
+
+## Der Soldat, der kämpft.
+var _soldier: Soldier
+## Waffenzustand (extrinsischer Flyweight-Zustand).
+var _weapon: WeaponHandler
+## Niederhaltung.
+var _suppression: Suppression = Suppression.new()
+## Zielwahl-Strategie.
+var _selector: TargetSelector
+## Schussausführung.
+var _resolver: ShotResolver
+## Zufallsgenerator.
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## Aktuelles Ziel oder [code]null[/code]. Untypisiert, weil das Ziel
+## jederzeit gelöscht werden kann (siehe [method _is_valid_target]).
+var _target: Variant = null
+## Restzeit bis zur nächsten Zielsuche (s).
+var _scan_left: float
+## Restzeit des Anvisierens (s).
+var _aim_left: float = 0.0
+## Zeit seit dem letzten eigenen Schuss (s).
+var _since_fired: float = INF
+
+
+## Erzeugt das Kampfverhalten für [param soldier] mit den Diensten
+## [param selector] und [param resolver].
+func _init(soldier: Soldier, selector: TargetSelector, resolver: ShotResolver) -> void:
+	_soldier = soldier
+	_selector = selector
+	_resolver = resolver
+	_rng.randomize()
+	_weapon = WeaponHandler.new(soldier.get_weapon(), _rng)
+	_scan_left = _rng.randf_range(0.0, SCAN_INTERVAL)  # Suchen über die Soldaten verteilen
+
+
+## Ein Schritt der Kampflogik. [param may_engage] = Zustand und Trupp erlauben Feuer.
+func update(delta: float, may_engage: bool) -> void:
+	_since_fired += delta
+	_suppression.update(delta)
+	_weapon.update(delta)
+	if not may_engage:
+		_set_target(null)
+		return
+	_scan_left -= delta
+	if _scan_left <= 0.0 or not _is_valid_target(_target):
+		_scan_left = SCAN_INTERVAL
+		_set_target(_selector.select(_soldier, _soldier.get_focus_target()))
+	if _target == null or _suppression.is_pinned():
+		return
+	_aim_left -= delta
+	if _aim_left <= 0.0 and _weapon.can_fire():
+		var shot_index := _weapon.consume_round()
+		_since_fired = 0.0
+		_resolver.fire(_soldier, _target as Soldier, shot_index)
+		fired.emit()
+
+
+## Erhöht die Niederhaltung um [param amount].
+func add_suppression(amount: float) -> void:
+	_suppression.add(amount)
+
+
+## Liefert die Niederhaltung (0–1).
+func get_suppression() -> float:
+	return _suppression.get_value()
+
+
+## Liefert [code]true[/code], wenn der Soldat niedergehalten ist.
+func is_suppressed() -> bool:
+	return _suppression.is_suppressed()
+
+
+## Liefert [code]true[/code], wenn der Soldat festgenagelt ist.
+func is_pinned() -> bool:
+	return _suppression.is_pinned()
+
+
+## Liefert das Niederhaltungs-Objekt (für Signale).
+func get_suppression_state() -> Suppression:
+	return _suppression
+
+
+## Liefert das aktuelle Ziel oder [code]null[/code].
+func get_target() -> Soldier:
+	return _target as Soldier if _is_valid_target(_target) else null
+
+
+## Liefert die Sekunden seit dem letzten eigenen Schuss.
+func get_seconds_since_fired() -> float:
+	return _since_fired
+
+
+## Liefert den Waffenzustand.
+func get_weapon_handler() -> WeaponHandler:
+	return _weapon
+
+
+## Beendet den Kampf endgültig (Tod).
+func stop() -> void:
+	_set_target(null)
+	_suppression.reset()
+
+
+## Liefert [code]true[/code], wenn [param target] noch beschossen werden kann.
+## Absichtlich untypisiert: Ein bereits gelöschtes Objekt darf erst nach
+## [method @GlobalScope.is_instance_valid] als [Soldier] behandelt werden.
+func _is_valid_target(target: Variant) -> bool:
+	if target == null or not is_instance_valid(target):
+		return false
+	var soldier := target as Soldier
+	return soldier != null and soldier.is_alive()
+
+
+## Setzt ein neues Ziel; bei einem Wechsel wird neu angevisiert.
+func _set_target(target: Soldier) -> void:
+	if _is_valid_target(_target) and target == _target:
+		return
+	if target == null and _target == null:
+		return
+	_target = target
+	_weapon.interrupt_burst()
+	var slowdown := 1.0 + _suppression.get_value()
+	_aim_left = (AIM_TIME_BASE + _rng.randf() * AIM_TIME_RANDOM) * slowdown
+	target_changed.emit(target)

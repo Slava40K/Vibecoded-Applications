@@ -1,0 +1,61 @@
+extends "res://tests/framework/test_case.gd"
+## Basisklasse für Integrationstests: baut vor jedem Test eine frische [Sandbox]
+## und räumt sie danach wieder ab (Trupps melden sich dabei im SquadRegistry ab).
+
+const Sandbox := preload("res://tests/framework/sandbox.gd")
+
+var sandbox: Sandbox
+
+
+func before_each() -> void:
+	assert_eq(SquadRegistry.get_all().size(), 0, "Vorbedingung: keine Trupps aus anderen Tests übrig")
+	sandbox = Sandbox.new()
+	add_child(sandbox)
+	await sandbox.ready_for_tests()
+
+
+func after_each() -> void:
+	if is_instance_valid(sandbox):
+		sandbox.free()
+	await get_tree().physics_frame
+
+
+## Erster Soldat eines neuen Einzel-Trupps an genau dieser Stelle; übrige Soldaten des
+## Trupps werden weit weg geparkt und getötet, damit sie nicht stören.
+func lone_soldier(faction: Faction.Id, position: Vector3, enemy_dir: Vector3 = Vector3.FORWARD,
+		role_index: int = 2, hold_fire: bool = true) -> Soldier:
+	var squad := sandbox.spawn_squad("Einzel%d" % randi(), faction, position, enemy_dir, 8, false, hold_fire)
+	var chosen: Soldier = squad._soldiers[role_index]
+	for s in squad._soldiers:
+		if s != chosen:
+			sandbox.place(s, Vector3(150, 0, 150 + randf() * 10))
+			s.receive_hit(Vector3.FORWARD)
+			s.receive_hit(Vector3.FORWARD)
+	sandbox.place(chosen, position)
+	return chosen
+
+
+## Tötet einen Soldaten sicher (zwei Treffer).
+func kill(soldier: Soldier) -> void:
+	soldier.receive_hit(Vector3.FORWARD)
+	soldier.receive_hit(Vector3.FORWARD)
+
+
+## Verwundet einen Soldaten deterministisch.
+func wound(soldier: Soldier) -> void:
+	soldier._health.apply_hit(0.99)
+	soldier.wounded.emit()
+
+
+## Setzt eine Haltung per Befehl und wartet, bis sie wirkt.
+func set_stance(soldier: Soldier, stance: int) -> void:
+	soldier.set_stance_override(stance)
+	await wait_frames(2)
+
+
+## Setzt einen Soldaten in einen Deckungspunkt (Reservierung + Besetzung + Zustand).
+func put_in_cover(soldier: Soldier, cover: CoverPoint) -> void:
+	sandbox.place(soldier, cover.global_position)
+	soldier.get_cover_reservation().reserve(cover)
+	soldier.get_cover_reservation().occupy()
+	soldier.change_state(SoldierInCoverState.new(soldier, cover))

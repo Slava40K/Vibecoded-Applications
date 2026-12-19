@@ -1,0 +1,90 @@
+class_name RealisticHitChance
+extends HitChanceModel
+## Konkretes Trefferchance-Modell nach Distanz, Haltung, Bewegung und Deckung.
+##
+## Chance = Grundgenauigkeit der Waffe
+##        × Distanzfaktor  (siehe [method distance_factor])
+##        × Schützenfaktor (Haltung, Bewegung, Verwundung, Niederhalten)
+##        × Zielfaktor     (Haltung, Bewegung)
+##        × Deckungsfaktor (1 − protection, wenn die Deckung zum Schützen zeigt)
+
+## Genauigkeit des Schützen je Haltung (liegend am ruhigsten).
+const SHOOTER_STANCE: Dictionary = { Stance.Id.STAND: 0.8, Stance.Id.CROUCH: 1.0, Stance.Id.PRONE: 1.2 }
+## Größe des Ziels je Haltung (liegend am kleinsten).
+const TARGET_STANCE: Dictionary = { Stance.Id.STAND: 1.0, Stance.Id.CROUCH: 0.7, Stance.Id.PRONE: 0.4 }
+## Faktor, wenn der Schütze läuft.
+const SHOOTER_MOVING: float = 0.3
+## Faktor, wenn das Ziel läuft (ein laufender Mensch ist größer, aber schwerer zu treffen).
+const TARGET_MOVING: float = 0.9
+## Faktor für verwundete Schützen.
+const SHOOTER_WOUNDED: float = 0.6
+## Größter Abzug durch Niederhalten (bei voller Niederhaltung).
+const SUPPRESSION_PENALTY: float = 0.6
+## Mindestausrichtung der Deckung zum Schützen, damit sie schützt (Skalarprodukt).
+const COVER_MIN_ALIGNMENT: float = 0.3
+## Obergrenze der Chance je Schuss.
+const MAX_CHANCE: float = 0.95
+## Distanzfaktor an der wirksamen Reichweite.
+const FACTOR_AT_EFFECTIVE: float = 0.5
+## Distanzfaktor an der größten Reichweite.
+const FACTOR_AT_MAX: float = 0.04
+
+
+## Berechnet die Trefferchance (siehe Klassenbeschreibung).
+func chance(shooter: Soldier, target: Soldier) -> float:
+	var weapon := shooter.get_weapon()
+	var distance := shooter.global_position.distance_to(target.global_position)
+	var result := weapon.accuracy * distance_factor(distance, weapon)
+	result *= _shooter_factor(shooter)
+	result *= _target_factor(target)
+	result *= _cover_factor(shooter, target)
+	return clampf(result, 0.0, MAX_CHANCE)
+
+
+## Liefert den Distanzfaktor (0–1) für einen Schuss über [param distance]
+## Meter mit [param weapon]:
+## - bis zur wirksamen Reichweite sanft (quadratisch) von 1 auf
+##   [constant FACTOR_AT_EFFECTIVE],
+## - danach steil (exponentiell) bis [constant FACTOR_AT_MAX] an der größten
+##   Reichweite,
+## - darüber 0.
+static func distance_factor(distance: float, weapon: WeaponData) -> float:
+	var effective := weapon.effective_range
+	if distance <= effective:
+		var t := distance / effective
+		return 1.0 - (1.0 - FACTOR_AT_EFFECTIVE) * t * t
+	if distance > weapon.max_range:
+		return 0.0
+	var t := (distance - effective) / (weapon.max_range - effective)
+	return FACTOR_AT_EFFECTIVE * pow(FACTOR_AT_MAX / FACTOR_AT_EFFECTIVE, t)
+
+
+## Faktor aus Haltung, Bewegung, Verwundung und Niederhaltung des Schützen.
+func _shooter_factor(shooter: Soldier) -> float:
+	var factor: float = SHOOTER_STANCE[shooter.get_stance()]
+	if shooter.is_moving():
+		factor *= SHOOTER_MOVING
+	if shooter.is_wounded():
+		factor *= SHOOTER_WOUNDED
+	factor *= 1.0 - SUPPRESSION_PENALTY * shooter.get_suppression()
+	return factor
+
+
+## Faktor aus Haltung und Bewegung des Ziels.
+func _target_factor(target: Soldier) -> float:
+	var factor: float = TARGET_STANCE[target.get_stance()]
+	if target.is_moving():
+		factor *= TARGET_MOVING
+	return factor
+
+
+## Faktor der Deckung: schützt nur, wenn sie ungefähr zum Schützen zeigt.
+func _cover_factor(shooter: Soldier, target: Soldier) -> float:
+	var cover := target.get_current_cover()
+	if cover == null:
+		return 1.0
+	var to_shooter := shooter.global_position - target.global_position
+	to_shooter.y = 0.0
+	if cover.get_facing().dot(to_shooter.normalized()) < COVER_MIN_ALIGNMENT:
+		return 1.0
+	return 1.0 - cover.protection

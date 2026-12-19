@@ -1,0 +1,51 @@
+# WW2-RTS (Prototyp)
+
+Echtzeitstrategie im 2. Weltkrieg, Low-Poly-3D, Godot 4.8, GDScript.
+
+## Starten
+Projekt in Godot öffnen und F5 drücken (Hauptszene: `scenes/maps/test_map.tscn`).
+
+## Steuerung
+- WASD / Pfeiltasten: Kamera verschieben (Shift = schneller), Maus an den Bildschirmrand ebenso
+- Q / E oder mittlere Maustaste gedrückt halten: drehen und neigen
+- Mausrad: zoomen
+- Linksklick auf Soldat oder Rahmen ziehen: Trupp wählen (Shift = hinzufügen), 1/2 wählt Trupp direkt
+- Doppelklick auf Soldat: nur diesen Soldaten wählen und einzeln befehligen (Shift = dazu/weg). Einzeln befehligte Soldaten werden eigenständig (hellblauer Ring) und folgen Truppbefehlen nicht mehr, bis sie mit R oder „Eingliedern“ zurückkehren
+- Rechtsklick: hingehen; freie Deckungspunkte in ca. 14 m Umkreis werden automatisch besetzt
+- Doppel-Rechtsklick: hinrennen (aufrecht, schneller, schießt unterwegs nicht)
+- Befehlsleiste unten rechts: Bewegen, Rennen, Angreifen, Halt, Feuer halten, Stehen/Hocken/Liegen/Auto; Esc bricht einen wartenden Befehl ab
+- Icons über den Trupps: grau, hervorgehoben bei Auswahl; Raute über entdeckten Feinden
+- Rechte Maustaste ziehen: Blickrichtung festlegen; Alt + Rechtsklick: nur Formation, keine Deckung
+- V / C / X: stehen / hocken / liegen (gilt bis zum nächsten Deckungsbefehl)
+- Soldaten schießen selbst auf entdeckte Gegner in Reichweite; Sichtsystem mit höchstens 500 m Sichtweite, Gelände sperrt die Sicht, Bäume dämpfen sie; Nebel des Krieges blendet unentdeckte Gegner aus (Debug: F8)
+- Rechtsklick auf einen Gegner: Feuer auf diesen Trupp konzentrieren
+- H: Feuer halten ein/aus (zum Anschleichen)
+- Strg + Linksklick auf Baum oder Zaun: umwerfen (Testfunktion)
+- F1: Hilfe ein-/ausblenden
+
+## Ordner
+- `scenes/maps/` Karten
+- `assets/` Grafik (Graphics-Modelling): `terrain/test_map_terrain.tres` (Geländehöhen und Farbmasken, erzeugt von `tools/scene_gen/map.py`), `shaders/terrain.gdshader` (Gelände im Pixel-Look), `shaders/grime.gdshader` (Pixel-Look mit Schmutz für alle Modelle), `shaders/pixel_common.gdshaderinc` (Dithering, Rauschen), `shaders/post_grade.gdshader` (Farbkorrektur, Vignette, Filmkorn; Knoten `PostFX`), `environment/world_environment.tres` (Himmel, Dunst). Rauchsäulen: `scenes/environment/smoke_column.tscn`. Nicht mehr benutzt: `shaders/ground.gdshader`, `materials/ground_*.tres`
+- `scripts/graphics/` `Terrain` (baut Gelände-Mesh und Kollision, `height_at(x, z)`) und `TerrainData`
+- `scenes/environment/` Bausteine: Haus, Baum, Zaun, Schützengraben, Sandsäcke
+- `scenes/camera/` RTS-Kamera
+- `scripts/core/` Grundtypen, Autoloads (`InputSetup`, `GameEvents`, `SquadRegistry`), `GameSetup`
+- `scripts/commands/` Befehle (Command-Muster)
+- `scripts/combat/` Kampf: Trefferchance, Zielwahl, Sichtlinie, Schüsse; Platzhalter-Effekte
+- `scripts/units/` `Soldier` mit Zuständen, `Squad`, `SquadBuilder`, Strategien, Fabriken der Parteien, `SoldierModel` (Platzhalter-Modell)
+- `scripts/player/` `PlayerController` (Auswahl und Befehle)
+- `scripts/ui/` Auswahlrahmen, Trupp-Leiste, Hilfe
+- `scripts/world/` `CoverPoint` (Deckungsplätze), `Destructible` (umwerfbare Objekte), `NavRegion` (Wegfindung)
+- `scripts/data/` Waffendaten
+- `scripts/debug/` Testwerkzeuge
+- `docs/ARCHITEKTUR.md` Aufbau der Spiellogik und verwendete Entwurfsmuster
+- `_backup_vor_refactoring/` Stand vor dem Refactoring (wird von Godot ignoriert, kann gelöscht werden, sobald alles läuft)
+
+## Ebenen (Collision Layers)
+- 1 Welt (Boden, Gebäude, Gräben), 2 Soldaten, 3 zerstörbare Objekte (Bäume, Zäune)
+
+## Konventionen
+- 1 Einheit = 1 Meter.
+- Spielerseite im Süden (+Z), Gegner im Norden (-Z). Spielerfraktion im Knoten `GameSetup` umstellbar.
+- Deckungspunkte: lokale -Z-Achse zeigt zum Feind.
+- Platzhalter-Grafik aus einfachen Formen; echte Low-Poly-Modelle (CC0) folgen.
