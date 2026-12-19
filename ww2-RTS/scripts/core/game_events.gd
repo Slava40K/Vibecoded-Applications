@@ -54,8 +54,9 @@ signal soldier_suppressed(soldier: Soldier, position: Vector3)
 @warning_ignore("unused_signal")
 signal enemy_spotted(spotter_squad: Squad, enemy: Soldier, position: Vector3)
 
-## Ein Befehl wurde erteilt. [param order_kind]: move, stance, attack, hold_fire, fire_at_will
-## (später retreat). [param position]: Ziel oder Mittelpunkt der Einheit.
+## Ein Befehl wurde erteilt. [param order_kind]: move, run (Rennen), stop (Halt),
+## stance, attack, hold_fire, fire_at_will, rejoin (eigenständige Soldaten wieder
+## eingliedern); später retreat. [param position]: Ziel oder Mittelpunkt der Einheit.
 @warning_ignore("unused_signal")
 signal order_issued(order_kind: StringName, faction: Faction.Id, position: Vector3)
 

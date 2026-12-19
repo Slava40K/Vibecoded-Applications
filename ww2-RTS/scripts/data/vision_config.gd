@@ -7,10 +7,11 @@ extends Object
 ## Zeiten in Sekunden, Faktoren 0–1.
 ##
 ## Prinzip in zwei Stufen:
-## 1. Sichtlinie: Strahl vom Auge des Betrachters zur Körpermitte des Ziels.
+## 1. Sichtlinie: Strahl vom Auge des Betrachters zum Auge des Ziels.
 ##    Gelände (Hügel, Grabenwände) und Gebäude sperren sie ganz. Bäume und
-##    Zäune senken die Sicht nur anteilig, mehrere hintereinander summieren
-##    sich ([constant FOLIAGE_VISIBILITY], [constant FENCE_VISIBILITY]).
+##    Zäune senken die Sicht nur anteilig, mehrere hintereinander
+##    multiplizieren sich ([constant FOLIAGE_VISIBILITY],
+##    [constant FENCE_VISIBILITY]; zwei Bäume = 0,5 · 0,5 = 25 %).
 ## 2. Entdecken: Pro Prüfung entdeckt der Betrachter ein Ziel in Sicht mit
 ##    einer Wahrscheinlichkeit, die mit der Entfernung sinkt. Die Reichweite
 ##    hängt von Haltung, Bewegung, Deckung und Bewuchs des Ziels ab.
@@ -35,7 +36,10 @@ const FOLIAGE_VISIBILITY: float = 0.5
 const FENCE_VISIBILITY: float = 0.85
 ## Unter dieser Restsicht gilt die Sichtlinie als gesperrt.
 const MIN_VISIBILITY: float = 0.1
-## Höchstzahl Hindernisse, die ein Sichtstrahl durchläuft.
+## Höchstzahl Hindernisse, die ein Sichtstrahl durchläuft: dämpfende Bäume
+## und Zäune sowie übersprungene eigene Deckung zusammengezählt. Genau so
+## viele sind noch erlaubt (die Restsicht ist dann das Produkt der
+## Dämpfungsfaktoren); liegt ein weiteres auf der Linie, ist sie gesperrt.
 const MAX_OBSTACLES: int = 8
 
 ## Bis zu diesem Anteil der Entdeckungsreichweite wird ein Ziel bei der

@@ -23,9 +23,16 @@ func test_lethal_roll_kills_healthy() -> void:
 	assert_eq(wounded["count"], 0, "wounded nie")
 
 
+func test_lethal_chance_contract_value() -> void:
+	# Spezifikation seit dem Balancing vom 19.12.2026 („insgesamt weniger tödlich“): 50 % statt 70 %
+	# (Doc-Kommentar in soldier_health.gd, docs/ARCHITEKTUR.md Abschnitt Kampf).
+	assert_eq(SoldierHealth.LETHAL_CHANCE, 0.5, "erster Treffer zu 50 % tödlich")
+
+
 func test_lethal_boundary() -> void:
-	assert_eq(SoldierHealth.new().apply_hit(0.6999), SoldierHealth.Condition.DEAD, "knapp unter 0.7 tödlich")
-	assert_eq(SoldierHealth.new().apply_hit(0.7), SoldierHealth.Condition.WOUNDED, "genau 0.7 verwundet")
+	assert_eq(SoldierHealth.new().apply_hit(0.4999), SoldierHealth.Condition.DEAD, "knapp unter 0.5 tödlich")
+	assert_eq(SoldierHealth.new().apply_hit(0.5), SoldierHealth.Condition.WOUNDED, "genau 0.5 verwundet")
+	assert_eq(SoldierHealth.new().apply_hit(0.6999), SoldierHealth.Condition.WOUNDED, "0.6999 verwundet (früher tödlich)")
 	assert_eq(SoldierHealth.new().apply_hit(1.0), SoldierHealth.Condition.WOUNDED, "1.0 verwundet")
 
 
@@ -55,4 +62,4 @@ func test_lethal_ratio_statistics() -> void:
 	for i in 2000:
 		if SoldierHealth.new().apply_hit(rng.randf()) == SoldierHealth.Condition.DEAD:
 			dead += 1
-	assert_between(dead / 2000.0, 0.66, 0.74, "Anteil tödlicher Ersttreffer ≈ 70 %")
+	assert_between(dead / 2000.0, 0.46, 0.54, "Anteil tödlicher Ersttreffer ≈ 50 %")

@@ -37,6 +37,13 @@ const MAX_STEP_HEIGHT: float = 0.35
 ## runde Unterseite ganz auf der Stufe landet und nicht auf der Kante sitzen bleibt
 ## (sonst kämen langsame, kriechende Verwundete nie hinauf).
 const STEP_FORWARD: float = BODY_RADIUS + 0.05
+## Kleinster Winkel zwischen Laufrichtung und Wand, ab dem der Soldat an der
+## Wand entlanggleitet (Bogenmaß). 0 = immer gleiten. Der Vorgabewert von
+## [CharacterBody3D] (15°) hält den Körper an, sobald er fast senkrecht auf eine
+## Wand trifft; schneidet die Wegfindung eine Ecke (z. B. am Fuß einer
+## Grabenrampe), blieb der Soldat deshalb vor der Wand stehen, statt zur
+## Öffnung zu gleiten, und der [SoldierMotor] meldete "festhängend".
+const WALL_MIN_SLIDE_ANGLE: float = 0.0
 ## Ab dieser waagerechten Geschwindigkeit gilt der Soldat als laufend (m/s).
 const MOVING_THRESHOLD: float = 0.05
 ## Radius der Kollisionskapsel in Metern.
@@ -111,6 +118,7 @@ func _ready() -> void:
 	add_to_group(&"soldiers")
 	collision_layer = PhysicsLayers.UNITS
 	collision_mask = PhysicsLayers.SOLDIER_COLLISION
+	wall_min_slide_angle = WALL_MIN_SLIDE_ANGLE
 
 	_build_collision()
 	_motor = SoldierMotor.new(self, _build_navigation_agent())

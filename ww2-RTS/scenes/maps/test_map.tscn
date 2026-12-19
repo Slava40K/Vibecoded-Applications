@@ -108,10 +108,10 @@ transform = Transform3D(0.0273, 0, 0.9996, 0, 1, 0, -0.9996, 0, 0.0273, -5.5, 0,
 transform = Transform3D(0.0314, 0, 0.9995, 0, 1, 0, -0.9995, 0, 0.0314, -5.5, 0, -33)
 
 [node name="Fence4" parent="Navigation/Fences" instance=ExtResource("3")]
-transform = Transform3D(-0.0471, 0, 0.9989, 0, 1, 0, -0.9989, 0, -0.0471, -5.5, 0.0003, -27)
+transform = Transform3D(-0.0471, 0, 0.9989, 0, 1, 0, -0.9989, 0, -0.0471, -5.5, 0, -27)
 
 [node name="Fence5" parent="Navigation/Fences" instance=ExtResource("3")]
-transform = Transform3D(0.028, 0, 0.9996, 0, 1, 0, -0.9996, 0, 0.028, -5.5, 0.0434, -24)
+transform = Transform3D(0.028, 0, 0.9996, 0, 1, 0, -0.9996, 0, 0.028, -5.5, 0, -24)
 
 [node name="Fence6" parent="Navigation/Fences" instance=ExtResource("3")]
 transform = Transform3D(-0.03, 0, 0.9996, 0, 1, 0, -0.9996, 0, -0.03, -5.5, 0, -21)
@@ -219,10 +219,10 @@ transform = Transform3D(-0.0075, 0, 1, 0, 1, 0, -1, 0, -0.0075, 5.5, 0, 6)
 transform = Transform3D(-0.0367, 0, 0.9993, 0, 1, 0, -0.9993, 0, -0.0367, 5.5, 0, 9)
 
 [node name="Fence41" parent="Navigation/Fences" instance=ExtResource("3")]
-transform = Transform3D(-0.0143, 0, 0.9999, 0, 1, 0, -0.9999, 0, -0.0143, 5.5, 0.0701, 12)
+transform = Transform3D(-0.0143, 0, 0.9999, 0, 1, 0, -0.9999, 0, -0.0143, 5.5, 0, 12)
 
 [node name="Fence42" parent="Navigation/Fences" instance=ExtResource("3")]
-transform = Transform3D(-0.0201, 0, 0.9998, 0, 1, 0, -0.9998, 0, -0.0201, 5.5, 0.008, 15)
+transform = Transform3D(-0.0201, 0, 0.9998, 0, 1, 0, -0.9998, 0, -0.0201, 5.5, 0, 15)
 
 [node name="Fence43" parent="Navigation/Fences" instance=ExtResource("3")]
 transform = Transform3D(0.0462, 0, 0.9989, 0, 1, 0, -0.9989, 0, 0.0462, 5.5, 0, 18)
@@ -347,7 +347,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0, 28)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0, 30)
 
 [node name="Sandbags2" parent="Navigation/Fortifications" instance=ExtResource("5")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -25, 0.0996, -30)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -25, 0, -30)
 
 [node name="Sandbags3" parent="Navigation/Fortifications" instance=ExtResource("5")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 25, 0.0153, -32)
@@ -589,7 +589,7 @@ transform = Transform3D(1.0497, 0, -0.5629, 0, 1.2036, 0, 0.5629, 0, 1.0497, -10
 transform = Transform3D(1.0915, 0, -0.1274, 0, 1.184, 0, 0.1274, 0, 1.0915, -144.0305, 3.4624, -32.497)
 
 [node name="Tree77" parent="Navigation/Trees" instance=ExtResource("2")]
-transform = Transform3D(0.8634, 0, 0.5084, 0, 1.1514, 0, -0.5084, 0, 0.8634, -98.5803, -0.2606, 33.8337)
+transform = Transform3D(0.8634, 0, 0.5084, 0, 1.1514, 0, -0.5084, 0, 0.8634, -98.5803, -0.223, 33.8337)
 
 [node name="Tree78" parent="Navigation/Trees" instance=ExtResource("2")]
 transform = Transform3D(0.8497, 0, -0.0142, 0, 0.8184, 0, 0.0142, 0, 0.8497, -132.1621, -0.3107, -110.093)
@@ -781,7 +781,7 @@ transform = Transform3D(-0.8048, 0, 0.9831, 0, 1.1495, 0, -0.9831, 0, -0.8048, 8
 transform = Transform3D(0.8208, 0, -0.5955, 0, 1.1287, 0, 0.5955, 0, 0.8208, 96.975, 1.8452, -79.583)
 
 [node name="Tree141" parent="Navigation/Trees" instance=ExtResource("2")]
-transform = Transform3D(0.8911, 0, -0.0642, 0, 0.9493, 0, 0.0642, 0, 0.8911, 79.8203, 2.4023, -55.0906)
+transform = Transform3D(0.8911, 0, -0.0642, 0, 0.9493, 0, 0.0642, 0, 0.8911, 79.8203, 2.4022, -55.0906)
 
 [node name="Tree142" parent="Navigation/Trees" instance=ExtResource("2")]
 transform = Transform3D(0.7579, 0, 0.3024, 0, 0.8707, 0, -0.3024, 0, 0.7579, 120.5772, 1.7712, -33.1388)
@@ -862,10 +862,10 @@ transform = Transform3D(-0.3632, 0, -0.7461, 0, 0.8124, 0, 0.7461, 0, -0.3632, 1
 transform = Transform3D(0.8614, 0, -0.2864, 0, 0.8562, 0, 0.2864, 0, 0.8614, 108.5161, 1.3524, -63.2546)
 
 [node name="Tree168" parent="Navigation/Trees" instance=ExtResource("2")]
-transform = Transform3D(-0.1103, 0, -1.03, 0, 1.1813, 0, 1.03, 0, -0.1103, 76.5519, 2.4621, -54.5625)
+transform = Transform3D(-0.2081, 0, 1.2639, 0, 1.2944, 0, -1.2639, 0, -0.2081, 103.0211, 1.6134, -44.0287)
 
 [node name="Tree169" parent="Navigation/Trees" instance=ExtResource("2")]
-transform = Transform3D(0.6268, 0, -1.0969, 0, 1.4227, 0, 1.0969, 0, 0.6268, 89.3181, 2.4791, -70.1876)
+transform = Transform3D(1.0687, 0, -0.6526, 0, 1.3431, 0, 0.6526, 0, 1.0687, 134.8745, 1.5872, -35.064)
 
 [node name="Tree170" parent="Navigation/Trees" instance=ExtResource("2")]
 transform = Transform3D(0.7092, 0, -0.3866, 0, 0.7697, 0, 0.3866, 0, 0.7092, 86.3229, 2.1211, -30.1264)
@@ -949,19 +949,19 @@ transform = Transform3D(-1.2094, 0, -0.146, 0, 1.2127, 0, 0.146, 0, -1.2094, 60.
 transform = Transform3D(-0.9543, 0, -0.5556, 0, 1.2635, 0, 0.5556, 0, -0.9543, 66.7476, -0.1364, 8.624)
 
 [node name="Tree197" parent="Navigation/Trees" instance=ExtResource("2")]
-transform = Transform3D(-0.4571, 0, 0.9298, 0, 1.1614, 0, -0.9298, 0, -0.4571, 77.9362, -0.059, 9.5245)
+transform = Transform3D(0.0795, 0, -1.031, 0, 1.0527, 0, 1.031, 0, 0.0795, 72.206, -0.0932, 9.3079)
 
 [node name="Tree198" parent="Navigation/Trees" instance=ExtResource("2")]
-transform = Transform3D(0.9095, 0, -0.6495, 0, 1.2314, 0, 0.6495, 0, 0.9095, 84.0049, -0.0868, 8.5464)
+transform = Transform3D(-0.1528, 0, 1.0401, 0, 1.1131, 0, -1.0401, 0, -0.1528, 77.6454, -0.0497, 9.7679)
 
 [node name="Tree199" parent="Navigation/Trees" instance=ExtResource("2")]
-transform = Transform3D(-0.1814, 0, -0.8176, 0, 0.8309, 0, 0.8176, 0, -0.1814, -44.4452, -1.7939, 49.8601)
+transform = Transform3D(-0.5051, 0, -0.6653, 0, 0.7675, 0, 0.6653, 0, -0.5051, 84.8026, -0.0272, 9.6144)
 
 [node name="Tree200" parent="Navigation/Trees" instance=ExtResource("2")]
-transform = Transform3D(0.8725, 0, 0.4085, 0, 1.1005, 0, -0.4085, 0, 0.8725, -30.2691, -0.0105, -111.2994)
+transform = Transform3D(0.4052, 0, 0.7671, 0, 0.8517, 0, -0.7671, 0, 0.4052, 97.3548, 1.7609, -44.6265)
 
 [node name="Tree201" parent="Navigation/Trees" instance=ExtResource("2")]
-transform = Transform3D(0.2203, 0, 1.1856, 0, 1.1613, 0, -1.1856, 0, 0.2203, 154.5888, 0.4585, -123.2564)
+transform = Transform3D(0.8364, 0, 0.9791, 0, 1.4203, 0, -0.9791, 0, 0.8364, -44.6671, 0.2166, 159.522)
 
 [node name="Tree202" parent="Navigation/Trees" instance=ExtResource("2")]
 transform = Transform3D(0.1255, 0, 0.9551, 0, 1.0907, 0, -0.9551, 0, 0.1255, 91.2775, 0.8834, 31.4498)
@@ -976,7 +976,7 @@ transform = Transform3D(0.3319, 0, -1.0509, 0, 1.1191, 0, 1.0509, 0, 0.3319, 39.
 transform = Transform3D(0.3458, 0, -0.7723, 0, 0.8654, 0, 0.7723, 0, 0.3458, 13.2585, 1.2567, -118.8415)
 
 [node name="Tree206" parent="Navigation/Trees" instance=ExtResource("2")]
-transform = Transform3D(0.6683, 0, -0.7219, 0, 1.0013, 0, 0.7219, 0, 0.6683, 64.54, 2.535, -46.2393)
+transform = Transform3D(1.0109, 0, 0.2252, 0, 1.0478, 0, -0.2252, 0, 1.0109, 20.8562, 3.5627, 125.413)
 
 [node name="Atmosphere" type="Node3D" parent="."]
 
@@ -1016,217 +1016,217 @@ cast_shadow = 0
 [node name="Craters" type="Node3D" parent="."]
 
 [node name="Cover0" type="Marker3D" parent="Craters"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -52.5793, -0.4123, -20.1726)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.1587, -1.2043, 49.8203)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover1" type="Marker3D" parent="Craters"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -52.5793, -0.4078, -14.5124)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -14.1587, -1.0292, 54.4658)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover2" type="Marker3D" parent="Craters"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28.2463, 0.3406, -40.5244)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 40.972, -1.2197, 43.1238)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover3" type="Marker3D" parent="Craters"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 28.2463, -0.1613, -35.5885)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 40.972, -0.9433, 48.6882)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover4" type="Marker3D" parent="Craters"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 66.8222, 0.4011, 55.0279)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -49.7109, -1.7473, 51.0473)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover5" type="Marker3D" parent="Craters"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 66.8222, 0.9223, 61.1649)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -49.7109, -1.7793, 56.5503)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover6" type="Marker3D" parent="Craters"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.9558, -0.3876, -66.2406)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 63.2814, 2.1498, -50.0801)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover7" type="Marker3D" parent="Craters"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -13.9558, 0.4698, -60.6141)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 63.2814, 2.1704, -44.7407)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover8" type="Marker3D" parent="Craters"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -33.9755, -0.5373, -29.8467)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.6563, -0.9903, 40.7097)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover9" type="Marker3D" parent="Craters"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -33.9755, -0.5258, -23.894)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 24.6563, -1.0877, 45.1176)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover10" type="Marker3D" parent="Craters"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 53.5258, -0.4439, 14.7311)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 50.6489, 1.6166, -65.7809)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover11" type="Marker3D" parent="Craters"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 53.5258, -0.4564, 20.5621)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 50.6489, 1.7368, -61.4038)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover12" type="Marker3D" parent="Craters"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 61.6051, 2.0461, -43.2031)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -38.657, -0.2049, -58.9952)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover13" type="Marker3D" parent="Craters"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 61.6051, 1.365, -38.8369)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -38.657, -0.1462, -53.2637)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover14" type="Marker3D" parent="Craters"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -41.9949, -0.4776, 31.0791)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 64.9498, 1.0872, -31.7346)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover15" type="Marker3D" parent="Craters"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -41.9949, -1.0403, 37.2706)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 64.9498, 0.907, -27.3752)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover16" type="Marker3D" parent="Craters"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 46.8248, 1.1582, -59.2343)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -36.3383, -0.2561, -45.269)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover17" type="Marker3D" parent="Craters"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 46.8248, 1.5689, -53.3747)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -36.3383, -0.4728, -40.651)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover18" type="Marker3D" parent="Craters"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -25.4703, 0.9867, -54.1103)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 65.1738, -0.8676, 31.8657)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover19" type="Marker3D" parent="Craters"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -25.4703, 0.7739, -48.9603)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 65.1738, -0.782, 37.333)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover20" type="Marker3D" parent="Craters"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -26.1556, -2.7404, 49.3367)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 66.053, -0.4517, 12.3888)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover21" type="Marker3D" parent="Craters"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -26.1556, -1.6407, 55.2014)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 66.053, -0.6315, 17.9867)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover22" type="Marker3D" parent="Craters"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 69.4987, 0.7789, -16.7769)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 67.4503, -0.6128, 23.6472)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover23" type="Marker3D" parent="Craters"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 69.4987, 0.1067, -12.1157)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 67.4503, -0.725, 28.5692)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover24" type="Marker3D" parent="Craters"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.6531, -0.2443, -147.1907)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 81.7067, 1.1772, -120.1898)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover25" type="Marker3D" parent="Craters"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -9.6531, -0.2282, -142.777)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 81.7067, 1.3439, -114.7005)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover26" type="Marker3D" parent="Craters"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -124.1212, 2.079, 1.4119)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -159.5389, 6.5598, 46.9457)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover27" type="Marker3D" parent="Craters"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -124.1212, 2.1199, 6.2223)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -159.5389, 6.6668, 50.659)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover28" type="Marker3D" parent="Craters"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -135.312, 3.1776, 114.1399)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 145.8836, -0.8208, 97.8865)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover29" type="Marker3D" parent="Craters"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -135.312, 3.0154, 118.6776)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 145.8836, -0.9769, 102.1941)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover30" type="Marker3D" parent="Craters"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -105.8458, -3.4261, -114.0283)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -95.2712, -0.6374, 34.1675)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover31" type="Marker3D" parent="Craters"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -105.8458, -3.4958, -110.1103)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -95.2712, -0.6264, 37.7618)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover32" type="Marker3D" parent="Craters"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 57.6572, 2.6332, -145.3435)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 122.7756, -3.4337, 133.9974)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover33" type="Marker3D" parent="Craters"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 57.6572, 2.6733, -140.9961)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 122.7756, -3.234, 138.4036)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover34" type="Marker3D" parent="Craters"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 135.734, 0.5269, -110.2373)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -138.8269, 2.9367, -31.0104)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5
 
 [node name="Cover35" type="Marker3D" parent="Craters"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 135.734, 0.6982, -106.3927)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -138.8269, 3.1124, -26.2719)
 script = ExtResource("17")
 cover_type = 0
 protection = 0.5

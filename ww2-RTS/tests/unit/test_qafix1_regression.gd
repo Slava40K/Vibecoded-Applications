@@ -54,6 +54,9 @@ func test_is_executable_defaults() -> void:
 	assert_true(MoveCommand.new(Vector3.ZERO).is_executable(), "Bewegen")
 	assert_true(StanceCommand.new(Stance.Id.PRONE).is_executable(), "Haltung")
 	assert_true(FireModeCommand.new(true).is_executable(), "Feuermodus")
+	assert_true(MoveCommand.new(Vector3.ZERO, Vector3.ZERO, true, true).is_executable(), "Rennen")
+	assert_true(StopCommand.new().is_executable(), "Halt")
+	assert_true(RejoinCommand.new().is_executable(), "Eingliedern")
 
 
 func test_attack_is_executable() -> void:
@@ -84,8 +87,9 @@ func test_group_all_members_empty() -> void:
 	a.center = Vector3(10, 0, 0)
 	b.center = Vector3(20, 0, 0)
 	g.add(a); g.add(b)
-	g.receive_move(Vector3.ZERO, Vector3.FORWARD, true)
-	assert_eq(a.calls.size() + b.calls.size(), 0, "keine Bewegung an leere Trupps")
+	g.receive_move(Vector3.ZERO, Vector3.FORWARD, true, false)
+	g.receive_move(Vector3.ZERO, Vector3.FORWARD, true, true)
+	assert_eq(a.calls.size() + b.calls.size(), 0, "keine Bewegung (gehen oder rennen) an leere Trupps")
 	assert_eq(g.get_center(), Vector3(15, 0, 0), "Mitte fällt auf alle Mitglieder zurück")
 	assert_true(g.is_empty(), "leer")
 
@@ -99,7 +103,7 @@ func test_group_zero_facing_uses_living_default() -> void:
 	a.facing = Vector3(0, 0, 1)
 	var b := FakeReceiver.new()
 	g.add(dead); g.add(a); g.add(b)
-	g.receive_move(Vector3.ZERO, Vector3.ZERO, true)
+	g.receive_move(Vector3.ZERO, Vector3.ZERO, true, false)
 	var offset: Vector3 = a.calls[0][1] - b.calls[0][1]
 	assert_almost(absf(offset.x), 10.0, 0.001, "Verteilung quer zur Blickrichtung des ersten lebenden Trupps (+Z)")
 

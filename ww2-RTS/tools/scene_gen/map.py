@@ -65,6 +65,11 @@ T.paint_rect("field", 15, 85, -80, -40)
 # Krater: Artillerie (groß) und Mörser (klein), vor allem im Niemandsland
 crng = random.Random(1943)
 def crater_ok(x, z, r):
+    # Eben auf y = 0 bleiben Dorf, Straßen, Spawnzonen und Grabenlinien (alle Rechtecke in FLAT).
+    # Ein Krater reicht mit Randwulst bis 1,5 r; dazu 1 m Abstand wegen des 1-m-Rasters.
+    reach = 1.5 * r + 1.0
+    for (x0, x1, z0, z1) in FLAT:
+        if x0 - reach < x < x1 + reach and z0 - reach < z < z1 + reach: return False
     if abs(z - 75) < 8 + r or abs(z + 80) < 8 + r: return False          # Grabenlinien
     if z > 150 or (-110 < z < -66 and abs(x) < 45): return False         # Spawnzonen
     for (hx, hz, _) in houses:
@@ -77,14 +82,19 @@ def place_craters(count, rmin, rmax, x0, x1, z0, z1):
     while count > 0 and tries < 2000:
         tries += 1
         r = crng.uniform(rmin, rmax); x = crng.uniform(x0, x1); z = crng.uniform(z0, z1)
-        if crater_ok(x, z, r):
-            T.add_crater(x, z, r, r * crng.uniform(0.2, 0.28)); count -= 1
+        if not crater_ok(x, z, r): continue
+        depth = r * crng.uniform(0.2, 0.28)
+        # Große Krater bekommen Deckungspunkte am Nord- und Südhang. An einem steilen Hang läge
+        # der talseitige Punkt tiefer als die Kratermitte und hätte keinen Rand vor sich.
+        if r >= 2.5 and abs(T.height_at(x, z - 0.7 * r) - T.height_at(x, z + 0.7 * r)) > 0.3 * depth: continue
+        T.add_crater(x, z, r, depth); count -= 1
 place_craters(12, 3.0, 4.5, -60, 70, -65, 62)    # Artillerie im Niemandsland
 place_craters(30, 1.4, 2.2, -70, 80, -70, 68)    # Mörser im Niemandsland
-place_craters(8, 1.4, 2.2, -60, 60, -30, 30)     # Mörser im Dorf
+place_craters(8, 1.4, 2.2, -75, 75, -48, 48)     # Mörser rund um das Dorf (das Dorf selbst bleibt eben)
 place_craters(6, 2.5, 4.0, -165, 160, -165, 140) # vereinzelt im Rest der Karte
 for (x, z, r) in player_trenches + enemy_trenches:
     T.carve_trench(x, z, r)
+T.check(FLAT[:3], player_trenches + enemy_trenches)   # Hänge ≤ 40°, Dorf und Straßen eben
 T.save(os.path.join(ROOT, "assets/terrain/test_map_terrain.tres"))
 H = T.height_at
 
@@ -173,6 +183,7 @@ sc.node("Craters", "Node3D", ".")
 k = 0
 for (cx, cz, r, d) in T.craters:
     if r < 2.5: continue
+    assert H(cx, cz) < min(H(cx, cz - 0.7 * r), H(cx, cz + 0.7 * r)), "Krater (%.0f, %.0f) liegt zu schräg für Deckungspunkte" % (cx, cz)
     for (dz, rot) in ((-0.7 * r, 0), (0.7 * r, 180)):
         x, z = cx, cz + dz
         sc.node("Cover%d" % k, "Marker3D", "Craters", {"transform": tf(x, H(x, z), z, rot),

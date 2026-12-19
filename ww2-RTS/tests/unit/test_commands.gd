@@ -1,6 +1,7 @@
 extends "res://tests/framework/test_case.gd"
-## Unit-Tests für das Command-Muster: MoveCommand, StanceCommand, AttackCommand,
-## FireModeCommand, CommandInvoker und OrderGroup (Composite) – mit Attrappen statt Trupps.
+## Unit-Tests für das Command-Muster: MoveCommand (gehen/rennen), StanceCommand, AttackCommand,
+## FireModeCommand, StopCommand, RejoinCommand, CommandInvoker und OrderGroup (Composite) –
+## mit Attrappen statt Trupps.
 
 ## Attrappe eines Befehlsempfängers, die alle Aufrufe protokolliert.
 class FakeReceiver extends OrderReceiver:
@@ -10,8 +11,12 @@ class FakeReceiver extends OrderReceiver:
 	var facing: Vector3 = Vector3(0, 0, -1)
 	var empty: bool = false
 	var holding: bool = false
-	func receive_move(target: Vector3, f: Vector3, use_cover: bool) -> void:
-		calls.append(["move", target, f, use_cover])
+	func receive_move(target: Vector3, f: Vector3, use_cover: bool, run: bool) -> void:
+		calls.append(["move", target, f, use_cover, run])
+	func receive_stop() -> void:
+		calls.append(["stop"])
+	func receive_rejoin() -> void:
+		calls.append(["rejoin"])
 	func receive_stance(stance: int) -> void:
 		calls.append(["stance", stance])
 	func receive_attack(target: Squad) -> void:
@@ -36,7 +41,7 @@ class FakeReceiver extends OrderReceiver:
 func test_move_passes_parameters() -> void:
 	var r := FakeReceiver.new()
 	MoveCommand.new(Vector3(1, 0, 2), Vector3(1, 0, 0), false).execute(r)
-	assert_eq(r.calls, [["move", Vector3(1, 0, 2), Vector3(1, 0, 0), false]], "Aufruf")
+	assert_eq(r.calls, [["move", Vector3(1, 0, 2), Vector3(1, 0, 0), false, false]], "Aufruf (gehen ist Standard)")
 
 
 func test_move_zero_facing_uses_default() -> void:
@@ -45,6 +50,7 @@ func test_move_zero_facing_uses_default() -> void:
 	MoveCommand.new(Vector3.ZERO).execute(r)
 	assert_eq(r.calls[0][2], Vector3(0, 0, 1), "Standard-Blickrichtung")
 	assert_eq(r.calls[0][3], true, "Deckung ist Standard")
+	assert_eq(r.calls[0][4], false, "Gehen ist Standard")
 
 
 func test_move_metadata() -> void:
@@ -52,6 +58,64 @@ func test_move_metadata() -> void:
 	assert_eq(c.get_order_kind(), &"move", "Art")
 	assert_eq(c.get_order_position(FakeReceiver.new()), Vector3(10.4, 0, -3.6), "Position = Ziel")
 	assert_false(c.describe().is_empty(), "Beschreibung")
+
+
+# ---------------------------------------------------------------- MoveCommand: Rennen
+
+func test_run_passes_parameters() -> void:
+	var r := FakeReceiver.new()
+	MoveCommand.new(Vector3(1, 0, 2), Vector3(1, 0, 0), false, true).execute(r)
+	assert_eq(r.calls, [["move", Vector3(1, 0, 2), Vector3(1, 0, 0), false, true]], "run = true weitergereicht")
+
+
+func test_run_properties_and_metadata() -> void:
+	var walk := MoveCommand.new(Vector3(3, 0, 4))
+	var run := MoveCommand.new(Vector3(3, 0, 4), Vector3.ZERO, true, true)
+	assert_false(walk.run, "Standard: gehen")
+	assert_true(run.run, "Eigenschaft run")
+	assert_eq(run.target, Vector3(3, 0, 4), "Eigenschaft target")
+	assert_true(run.use_cover, "Eigenschaft use_cover")
+	assert_eq(run.get_order_kind(), &"run", "Art beim Rennen")
+	assert_eq(run.get_order_position(FakeReceiver.new()), Vector3(3, 0, 4), "Position = Ziel")
+	assert_true(run.describe().contains("Rennen"), "Beschreibung nennt Rennen: %s" % run.describe())
+	assert_true(walk.describe().contains("Bewegen"), "Beschreibung nennt Bewegen: %s" % walk.describe())
+	assert_ne(run.describe(), walk.describe(), "Gehen und Rennen unterscheidbar")
+
+
+func test_run_zero_facing_uses_default() -> void:
+	var r := FakeReceiver.new()
+	r.facing = Vector3(1, 0, 0)
+	MoveCommand.new(Vector3.ZERO, Vector3.ZERO, true, true).execute(r)
+	assert_eq(r.calls[0][2], Vector3(1, 0, 0), "Standard-Blickrichtung auch beim Rennen")
+	assert_eq(r.calls[0][4], true, "run")
+
+
+# ---------------------------------------------------------------- StopCommand
+
+func test_stop_command() -> void:
+	var r := FakeReceiver.new()
+	r.center = Vector3(4, 0, -9)
+	var c := StopCommand.new()
+	c.execute(r)
+	assert_eq(r.calls, [["stop"]], "Aufruf")
+	assert_eq(c.get_order_kind(), &"stop", "Art")
+	assert_eq(c.get_order_position(r), Vector3(4, 0, -9), "Position = Mitte des Empfängers")
+	assert_eq(c.describe(), "Halt", "Beschreibung")
+	assert_true(c.is_executable(), "immer ausführbar")
+
+
+# ---------------------------------------------------------------- RejoinCommand
+
+func test_rejoin_command() -> void:
+	var r := FakeReceiver.new()
+	r.center = Vector3(-2, 0, 6)
+	var c := RejoinCommand.new()
+	c.execute(r)
+	assert_eq(r.calls, [["rejoin"]], "Aufruf")
+	assert_eq(c.get_order_kind(), &"rejoin", "Art")
+	assert_eq(c.get_order_position(r), Vector3(-2, 0, 6), "Position = Mitte des Empfängers")
+	assert_eq(c.describe(), "Eingliedern", "Beschreibung")
+	assert_true(c.is_executable(), "immer ausführbar")
 
 
 # ---------------------------------------------------------------- StanceCommand
@@ -128,6 +192,34 @@ func test_invoker_executes_and_records() -> void:
 	assert_eq(issued["args"][0], [&"move", Faction.Id.SOVIET, Vector3(5, 0, 5)], "Ereignisdaten (Art, Partei, Ort)")
 
 
+func test_invoker_reports_new_order_kinds() -> void:
+	# Vertrag HANDOFF.md: order_issued kennt zusätzlich run, stop und rejoin.
+	var inv := CommandInvoker.new()
+	var r := FakeReceiver.new()
+	r.center = Vector3(1, 0, 1)
+	var issued := watch(GameEvents.order_issued)
+	inv.execute(MoveCommand.new(Vector3(9, 0, 9), Vector3.ZERO, true, true), r)
+	inv.execute(StopCommand.new(), r)
+	inv.execute(RejoinCommand.new(), r)
+	assert_eq(issued["count"], 3, "drei Meldungen")
+	assert_eq(issued["args"][0], [&"run", Faction.Id.GERMAN, Vector3(9, 0, 9)], "run am Ziel")
+	assert_eq(issued["args"][1], [&"stop", Faction.Id.GERMAN, Vector3(1, 0, 1)], "stop am Empfänger")
+	assert_eq(issued["args"][2], [&"rejoin", Faction.Id.GERMAN, Vector3(1, 0, 1)], "rejoin am Empfänger")
+	assert_eq(inv.get_history().size(), 3, "alle protokolliert")
+	assert_eq(r.calls.size(), 3, "alle ausgeführt")
+
+
+func test_invoker_stop_and_rejoin_skip_empty_receiver() -> void:
+	var inv := CommandInvoker.new()
+	var r := FakeReceiver.new()
+	r.empty = true
+	var issued := watch(GameEvents.order_issued)
+	inv.execute(StopCommand.new(), r)
+	inv.execute(RejoinCommand.new(), r)
+	assert_eq(r.calls.size(), 0, "leerer Empfänger bekommt nichts")
+	assert_eq(issued["count"], 0, "kein order_issued")
+
+
 func test_invoker_ignores_null_and_empty_receivers() -> void:
 	var inv := CommandInvoker.new()
 	var issued := watch(GameEvents.order_issued)
@@ -174,7 +266,9 @@ func test_empty_group_defaults() -> void:
 	assert_false(g.is_holding_fire(), "hält kein Feuer")
 	assert_eq(g.get_center(), Vector3.ZERO, "Mitte")
 	assert_eq(g.get_default_facing(), Vector3.FORWARD, "Blickrichtung")
-	g.receive_move(Vector3.ZERO, Vector3.FORWARD, true)  # darf nicht abstürzen
+	g.receive_move(Vector3.ZERO, Vector3.FORWARD, true, false)  # darf nicht abstürzen
+	g.receive_stop()
+	g.receive_rejoin()
 
 
 func test_group_spreads_moves_laterally() -> void:
@@ -183,7 +277,7 @@ func test_group_spreads_moves_laterally() -> void:
 	var b := FakeReceiver.new()
 	var c := FakeReceiver.new()
 	g.add(a); g.add(b); g.add(c)
-	g.receive_move(Vector3(0, 0, 0), Vector3(0, 0, -1), true)
+	g.receive_move(Vector3(0, 0, 0), Vector3(0, 0, -1), true, false)
 	assert_almost(a.calls[0][1], Vector3(18, 0, 0) * -1.0, 0.001, "links")
 	assert_almost(b.calls[0][1], Vector3.ZERO, 0.001, "Mitte")
 	assert_almost(c.calls[0][1], Vector3(18, 0, 0), 0.001, "rechts")
@@ -196,10 +290,12 @@ func test_group_two_members_symmetric() -> void:
 	var a := FakeReceiver.new()
 	var b := FakeReceiver.new()
 	g.add(a); g.add(b)
-	g.receive_move(Vector3(100, 0, 0), Vector3(1, 0, 0), false)
+	g.receive_move(Vector3(100, 0, 0), Vector3(1, 0, 0), false, true)
 	assert_almost(a.calls[0][1].distance_to(b.calls[0][1]), 10.0, 0.001, "Abstand 10")
 	assert_almost((a.calls[0][1] + b.calls[0][1]) / 2.0, Vector3(100, 0, 0), 0.001, "um Ziel zentriert")
 	assert_eq(a.calls[0][3], false, "use_cover weitergereicht")
+	assert_eq(a.calls[0][4], true, "run weitergereicht")
+	assert_eq(b.calls[0][4], true, "run an alle weitergereicht")
 
 
 func test_group_zero_facing_still_spreads() -> void:
@@ -208,7 +304,7 @@ func test_group_zero_facing_still_spreads() -> void:
 	var a := FakeReceiver.new()
 	var b := FakeReceiver.new()
 	g.add(a); g.add(b)
-	g.receive_move(Vector3.ZERO, Vector3.ZERO, true)
+	g.receive_move(Vector3.ZERO, Vector3.ZERO, true, false)
 	assert_true(a.calls[0][1].distance_to(b.calls[0][1]) > 1.0, "zwei Trupps nicht auf denselben Punkt")
 
 
@@ -224,6 +320,40 @@ func test_group_broadcasts() -> void:
 	for r: FakeReceiver in [a, b]:
 		assert_eq(r.calls, [["stance", Stance.Id.CROUCH], ["fire_mode", true], ["attack", target]], "alle Befehle an alle")
 	target.free()
+
+
+func test_group_broadcasts_stop_and_rejoin() -> void:
+	var g := OrderGroup.new()
+	var a := FakeReceiver.new()
+	var b := FakeReceiver.new()
+	g.add(a); g.add(b)
+	g.receive_stop()
+	g.receive_rejoin()
+	for r: FakeReceiver in [a, b]:
+		assert_eq(r.calls, [["stop"], ["rejoin"]], "Halt und Eingliedern an alle")
+
+
+func test_nested_group_passes_run_stop_rejoin() -> void:
+	# Verschachtelt wie SelectionModel.as_order_receiver(): Trupps und eine Gruppe einzelner Soldaten.
+	var outer := OrderGroup.new(18.0)
+	var inner := OrderGroup.new(2.0)
+	var squad := FakeReceiver.new()
+	var s1 := FakeReceiver.new()
+	var s2 := FakeReceiver.new()
+	inner.add(s1); inner.add(s2)
+	outer.add(squad); outer.add(inner)
+	outer.receive_move(Vector3.ZERO, Vector3(0, 0, -1), true, true)
+	outer.receive_stop()
+	outer.receive_rejoin()
+	for r: FakeReceiver in [squad, s1, s2]:
+		assert_eq(r.calls.size(), 3, "drei Aufrufe")
+		assert_eq(r.calls[0][0], "move", "zuerst Bewegung")
+		assert_eq(r.calls[0][4], true, "run durch alle Ebenen")
+		assert_eq(r.calls[1], ["stop"], "Halt")
+		assert_eq(r.calls[2], ["rejoin"], "Eingliedern")
+	assert_almost(s1.calls[0][1].distance_to(s2.calls[0][1]), 2.0, 0.001, "innere Gruppe enger gefächert")
+	assert_almost((s1.calls[0][1] + s2.calls[0][1]) / 2.0, Vector3(9, 0, 0), 0.001, "innere Gruppe um ihren Platz zentriert")
+	assert_almost(squad.calls[0][1], Vector3(-9, 0, 0), 0.001, "Trupp auf seinem Platz")
 
 
 func test_group_aggregates() -> void:
@@ -258,6 +388,6 @@ func test_group_skips_empty_members() -> void:
 	var alive := FakeReceiver.new()
 	alive.center = Vector3(50, 0, 0)
 	g.add(dead); g.add(alive)
-	g.receive_move(Vector3(10, 0, 10), Vector3(0, 0, -1), true)
+	g.receive_move(Vector3(10, 0, 10), Vector3(0, 0, -1), true, false)
 	assert_almost(alive.calls[0][1], Vector3(10, 0, 10), 0.001, "Überlebender Trupp geht genau zum Ziel")
 	assert_eq(g.get_center(), Vector3(50, 0, 0), "Mitte nur aus lebenden Trupps")

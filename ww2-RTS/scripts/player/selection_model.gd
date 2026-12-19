@@ -129,7 +129,9 @@ func is_empty() -> bool:
 
 
 ## Liefert eine kurze Beschreibung für die Oberfläche, z. B. "1. Trupp",
-## "2 Trupps" oder "Einzeln: 3 Soldaten".
+## "2 Trupps", "Truppführer (1. Trupp)" (ein einzelner Soldat: Rolle und
+## Trupp), "3 einzelne Soldaten" oder "Nichts ausgewählt". Trupps und
+## einzelne Soldaten zugleich werden mit " + " verbunden.
 func describe() -> String:
 	var squads := get_squads()
 	var soldiers := get_soldiers()

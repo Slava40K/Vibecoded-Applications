@@ -82,20 +82,23 @@ Gemeinsame Datei `scenes/maps/test_map.tscn`: Vor einer Änderung neu lesen und 
 - Sichtsystem (Gameplay, 19.12.2026): Autoload `VisionService` (`scripts/vision/vision_system.gd`), Werte in `scripts/data/vision_config.gd`. Sicht höchstens 500 m, Auge zu Auge; Gelände und Gebäude (Ebene 1) sperren die Sicht, `Destructible` dämpfen nur (Baum 50 %, Zaun 85 %). Für Graphics: Alles, was Sicht sperren soll (Hügel, Mauern, Hecken als Wand), braucht Kollision auf Ebene 1; Bäume als `Destructible` auf Ebene 3. Der Nebel des Krieges schaltet `visible` am Soldaten-Knoten der Gegner um.
   - Seit 19.12.2026 abends: `order_issued` kennt zusätzlich die Befehlsarten `run` (Doppel-Rechtsklick, Rennen), `stop` (Halt aus der Befehlsleiste) und `rejoin` (eigenständige Soldaten wieder eingliedern, Taste R).
 - Rennen und Icons (Gameplay, 19.12.2026): Rennende Soldaten sind aufrecht und 4,5 m/s schnell (Gehen stehend 3,0 m/s); Gameplay ruft jedes Bild set_running(rennt) und set_aiming(bekämpft ein Ziel) sowie beim Nachladen play_reload() auf; `SoldierModel.update_pose(stance, speed, delta)` bekommt diese Geschwindigkeit, eine Rennanimation kann sich danach richten (`Soldier.is_running()` gibt es ebenfalls). Trupp-Icons zeichnet Gameplay selbst (`scripts/ui/squad_icon.gd`); Graphics kann Grafiken unter `assets/ui/icons/squad_friendly.png` und `squad_hostile.png` ablegen (weiß auf transparent, ca. 40 × 28 px), sie werden dann automatisch verwendet und eingefärbt.
-  - Neues Signal für Audio: `GameEvents.enemy_spotted(spotter_squad: Squad, enemy: Soldier, position: Vector3)` bei neuer Sichtung (z. B. Zuruf "Feind gesichtet"); Partei über `spotter_squad.get_faction()`.
+  - Neues Signal für Audio: `GameEvents.enemy_spotted(spotter_squad: Squad, enemy: Soldier, position: Vector3)` bei neuer Sichtung (z. B. Zuruf "Feind gesichtet"); Partei über `spotter_squad.get_faction()`. Umgesetzt von Audio am 19.12.2026 (spät): Klang `voices/<de|ru>/enemy_spotted`, höchstens ein Zuruf je Trupp in 8 s. Für `run`, `stop`, `rejoin` gibt es seitdem Stimmen unter `voices/<de|ru>/<art>`.
 - Braucht ein Agent etwas aus dem Bereich des anderen, schreibt er dem anderen Thread, statt die Datei selbst zu ändern.
 
 ## Refactoring (19.12.2026)
-Auf Wunsch des Nutzers wurde die Spiellogik streng nach OOP und GoF-Entwurfsmustern umgebaut und vollständig dokumentiert, Verhalten unverändert. Details: `docs/ARCHITEKTUR.md`. Die Verträge oben gelten weiter. Kollisionsebenen stehen jetzt als Konstanten in `PhysicsLayers`, Parteien/Haltungen/Rollen in `Faction.Id`, `Stance.Id`, `SoldierRole.Id` (gleiche Zahlenwerte wie vorher). Hinweis: `tools/scene_gen/map.py` erzeugt den Knoten `HUD/Help` noch ohne Skript und `DebugTools` mit dem entfallenen `help_panel_path`; vor einem erneuten Ausführen anpassen.
+Auf Wunsch des Nutzers wurde die Spiellogik streng nach OOP und GoF-Entwurfsmustern umgebaut und vollständig dokumentiert, Verhalten unverändert. Details: `docs/ARCHITEKTUR.md`. Die Verträge oben gelten weiter. Kollisionsebenen stehen jetzt als Konstanten in `PhysicsLayers`, Parteien/Haltungen/Rollen in `Faction.Id`, `Stance.Id`, `SoldierRole.Id` (gleiche Zahlenwerte wie vorher). Der frühere Hinweis, `tools/scene_gen/map.py` erzeuge `HUD/Help` ohne Skript, gilt nicht mehr (am 19.12.2026 geprüft: der Generator erzeugt die Karte passend zum Stand im Projekt). Sicherer Ablauf zum Neuerzeugen: `tools/scene_gen/README.md`.
 
 ## Ordnerübersicht
 Siehe `README.md` im Projektordner.
 
 ## Gelände (Graphics-Modelling, 19.12.)
 - `Navigation/Ground` ist ein `Terrain` (StaticBody3D, Ebene 1, Gruppe "ground" und "terrain"). Mesh und ConcavePolygonShape3D werden in `_ready` aus `assets/terrain/test_map_terrain.tres` gebaut (1-m-Raster), vor dem ersten Navmesh-Backen. Bodenhöhe: `Terrain.height_at(x, z)`.
-- Eben auf y = 0: Dorf, Straßen, Spawnzonen, Grabenlinien. Sonst Hügel bis etwa 7,5 m und Senken bis etwa −4,7 m, Hänge ≤ 40° (meist unter 10°).
+- Eben auf y = 0: Dorf, Straßen, Spawnzonen, Grabenlinien; dort liegen auch keine Krater. Sonst Hügel bis etwa 7,5 m und Senken bis etwa −3,7 m, Hänge ≤ 40° (meist unter 10°).
 - Gräben: Sohle y = −1,2, Brustwehr +0,3, Rampe nach hinten je Segment. CoverPoints HIGH auf y = −1,2.
-- Krater: Knoten `Craters` mit CoverPoints (LOW, 0,5) am inneren Hang großer Krater, je einer nach Norden und Süden.
+- Krater: Knoten `Craters` mit CoverPoints (LOW, 0,5) am inneren Hang großer Krater, je einer nach Norden und Süden. Große Krater (Radius ab 2,5 m) liegen nur auf annähernd ebenem Grund; an Hängen flacht der Generator Krater ab, bis kein Dreieck steiler als 39° ist.
 - `Decals` gibt es nicht mehr; Wege und Felder sind Farbmasken im Gelände-Shader.
-- `tools/scene_gen/map.py` erzeugt Gelände und Karte neu (überschreibt `test_map.tscn`).
+- `tools/scene_gen/map.py` erzeugt Gelände und Karte neu (überschreibt `test_map.tscn`). Vorher in einen leeren Ordner erzeugen und mit `diff` gegen die Karte prüfen, dass nur Gelände-Knoten abweichen (siehe `tools/scene_gen/README.md`). Der Generator bricht ab, wenn ein Hang über 40° liegt oder Dorf und Straßen nicht eben sind.
 
+## Tests (Stand 19.12.2026, spät)
+- 884 Tests in 52 Dateien, alle grün (Godot 4.8 headless, Linux). Bericht: `tests/BERICHT_TESTLUECKEN.md`.
+- `_backup_grafik/` hat jetzt wie `_backup_vor_refactoring/` eine `.gdignore`. Ohne sie löste Godot die Klasse `SoldierModel` auf eine Backup-Datei auf.

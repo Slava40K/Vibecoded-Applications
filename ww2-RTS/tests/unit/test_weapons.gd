@@ -66,12 +66,38 @@ func test_balance_counterparts_similar() -> void:
 
 func test_range_vs_sight() -> void:
 	# Spezifikation seit 19.12. abends: Gewehre/MG erreichen mit der größten Reichweite jedes
-	# sichtbare Ziel (auch Schießende auf 400 m), MPs reichen deutlich weniger weit als die Sicht.
-	var reveal := NearestVisibleTargetSelector.SIGHT_RANGE * NearestVisibleTargetSelector.FIRING_VISIBILITY
+	# sichtbare Ziel (auch Schießende), MPs reichen deutlich weniger weit als die Sicht.
+	# Seit dem Sichtsystem (VisionConfig): Mündungsfeuer verrät bis FIRING_REVEAL_RANGE (500 m),
+	# harte Obergrenze MAX_SIGHT_RANGE (500 m), Stehende werden bis 400 m entdeckt.
+	var reveal: float = VisionConfig.FIRING_REVEAL_RANGE
 	for id in [&"kar98k", &"mosin", &"mg34", &"dp28"]:
-		assert_true(Weapons.get_weapon(id).max_range >= reveal, "%s größte Reichweite >= %.0f m" % [id, reveal])
+		assert_true(Weapons.get_weapon(id).max_range >= reveal, "%s größte Reichweite >= %.0f m (Schießende)" % [id, reveal])
+		assert_true(Weapons.get_weapon(id).max_range >= VisionConfig.MAX_SIGHT_RANGE, "%s größte Reichweite >= größte Sichtweite" % id)
+	var stand_range: float = VisionConfig.DETECTION_RANGE[Stance.Id.STAND]
 	for id in [&"mp40", &"ppsh41"]:
-		assert_true(Weapons.get_weapon(id).max_range < NearestVisibleTargetSelector.SIGHT_RANGE, "%s < Sichtweite" % id)
+		assert_true(Weapons.get_weapon(id).max_range < stand_range, "%s < Entdeckungsreichweite Stehender (%.0f m)" % [id, stand_range])
+		assert_true(Weapons.get_weapon(id).max_range < VisionConfig.MAX_SIGHT_RANGE, "%s < größte Sichtweite" % id)
+
+
+func test_vision_config_contract_values() -> void:
+	# Werte laut HANDOFF.md (Sichtsystem) und docs/ARCHITEKTUR.md (Abschnitt Sicht).
+	assert_eq(VisionConfig.MAX_SIGHT_RANGE, 500.0, "Sicht höchstens 500 m")
+	assert_eq(VisionConfig.DETECTION_RANGE[Stance.Id.STAND], 400.0, "stehend 400 m")
+	assert_eq(VisionConfig.DETECTION_RANGE[Stance.Id.CROUCH], 200.0, "hockend 200 m")
+	assert_eq(VisionConfig.DETECTION_RANGE[Stance.Id.PRONE], 80.0, "liegend 80 m")
+	assert_eq(VisionConfig.MOVING_FACTOR, 1.25, "laufend × 1,25")
+	assert_eq(VisionConfig.COVER_FACTOR, 0.6, "in Deckung × 0,6")
+	assert_eq(VisionConfig.FOLIAGE_VISIBILITY, 0.5, "Baum 50 %")
+	assert_eq(VisionConfig.FENCE_VISIBILITY, 0.85, "Zaun 85 %")
+	assert_eq(VisionConfig.MIN_VISIBILITY, 0.1, "unter 10 % gesperrt")
+	assert_eq(VisionConfig.FIRING_REVEAL_TIME, 4.0, "Mündungsfeuer verrät 4 s")
+	assert_eq(VisionConfig.FIRING_REVEAL_RANGE, 500.0, "Mündungsfeuer bis 500 m")
+	assert_eq(VisionConfig.SURE_DETECTION_FRACTION, 0.3, "sicher bis 30 %")
+	assert_eq(VisionConfig.EDGE_DETECTION_CHANCE, 0.1, "10 % an der Grenze")
+	assert_eq(VisionConfig.TRACKING_FACTOR, 1.5, "Verfolgen bis zum 1,5-Fachen")
+	assert_eq(VisionConfig.CONTACT_TIMEOUT, 1.0, "Kontakt verfällt nach 1 s")
+	assert_eq(VisionConfig.MEMORY_TIME, 30.0, "letzte Position 30 s")
+	assert_eq(VisionConfig.CHECK_RATE_HZ, 4.0, "4 Prüfungen je Soldat und Sekunde")
 
 
 func test_contract_range_values() -> void:

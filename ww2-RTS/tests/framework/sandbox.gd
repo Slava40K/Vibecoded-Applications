@@ -22,7 +22,13 @@ func _ready() -> void:
 func ready_for_tests() -> void:
 	var map := get_world_3d().navigation_map
 	var probe := Vector3(17, 0, -23)
-	for i in 60:
+	# Headless laufen die Bilder ungedrosselt; das Netz wird in einem eigenen
+	# Thread gebacken. Deshalb zusätzlich nach Echtzeit warten (höchstens 10 s),
+	# mindestens aber 60 Bilder.
+	var deadline := Time.get_ticks_msec() + 10000
+	var frames := 0
+	while frames < 60 or Time.get_ticks_msec() < deadline:
+		frames += 1
 		await get_tree().physics_frame
 		if NavigationServer3D.map_get_iteration_id(map) != 0 and NavigationServer3D.map_get_closest_point(map, probe).distance_to(probe) < 0.1:
 			return

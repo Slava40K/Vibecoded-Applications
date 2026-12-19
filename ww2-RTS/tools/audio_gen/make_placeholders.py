@@ -2,7 +2,15 @@
 
 Zustaendig: Agent "Audio-Design". Aufruf aus dem Projektordner:
 
-    python3 tools/audio_gen/make_placeholders.py
+    python3 tools/audio_gen/make_placeholders.py              # alles neu erzeugen
+    python3 tools/audio_gen/make_placeholders.py --nachtrag   # nur die Stimmen aus PHRASES_NACHTRAG
+
+Nachtrag vom 19.12.2026 (abends): Stimmen fuer die Befehlsarten ``run``,
+``stop``, ``rejoin`` und den Zuruf ``enemy_spotted``. Sie stehen in
+``PHRASES_NACHTRAG`` und haben einen eigenen Zufallsgenerator, damit die
+aelteren Dateien beim Erzeugen unveraendert bleiben. Voraussetzung fuer alle
+Stimmen: ``espeak-ng`` und die MBROLA-Stimme de6 (Ubuntu:
+``apt-get install espeak-ng mbrola mbrola-de6``).
 
 Version 2 nach Rueckmeldung des Nutzers ("unangenehm, tut in den Ohren weh"):
 - Jede Klangart hat einen eigenen, deutlich niedrigeren Zielpegel statt alles
@@ -22,6 +30,7 @@ import math
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import wave
 
@@ -357,6 +366,24 @@ PHRASES = {
         "suppressed": ["Ложись!", "Голову ниже!"],
     },
 }
+# Nachtrag: neue Befehlsarten und Zuruf bei Sichtung. Getrennt von PHRASES,
+# damit die Zufallsfolge der aelteren Dateien gleich bleibt.
+PHRASES_NACHTRAG = {
+    "de": {
+        "run": ["Laufschritt!", "Marsch, marsch!"],
+        "stop": ["Halt!", "Stehenbleiben!"],
+        "rejoin": ["Sammeln!", "Zurück zum Trupp!"],
+        "enemy_spotted": ["Feind gesichtet!", "Feind voraus!"],
+    },
+    "ru": {
+        "run": ["Бегом!", "Бегом марш!"],
+        "stop": ["Стой!", "Стоять!"],
+        "rejoin": ["Ко мне!", "В строй!"],
+        "enemy_spotted": ["Вижу противника!", "Немцы впереди!"],
+    },
+}
+# Startwert des Zufallsgenerators fuer PHRASES_NACHTRAG.
+SEED_NACHTRAG = 1945
 ESPEAK_VOICE = {"de": "mb-de6", "ru": "ru"}
 
 
@@ -400,7 +427,26 @@ def grunt(kind, rng):
 # Ausgabe
 # --------------------------------------------------------------------------
 
+def write_voices(phrases, rng):
+    """Spricht alle Saetze aus ``phrases`` (Sprache -> Art -> Texte) und schreibt sie.
+
+    Liefert ``False``, wenn espeak-ng fehlt; dann wird nichts geschrieben.
+    """
+    if shutil.which("espeak-ng") is None:
+        print("espeak-ng fehlt: Stimmdateien bleiben unveraendert")
+        return False
+    for lang, kinds in phrases.items():
+        for kind, texts in kinds.items():
+            for i, text in enumerate(texts):
+                write(f"voices/{lang}/{kind}", f"ph_{kind}_{i + 1:02d}.wav", speak(lang, text, rng), PEAK["voice"])
+    return True
+
+
 def main():
+    if "--nachtrag" in sys.argv[1:]:
+        if write_voices(PHRASES_NACHTRAG, np.random.default_rng(SEED_NACHTRAG)):
+            print("Nachtrag-Stimmen erzeugt in", ROOT)
+        return
     rng = np.random.default_rng(1944)
     for wid, kind in WEAPONS.items():
         for i in range(4):
@@ -430,6 +476,7 @@ def main():
         for kind in ("hit", "death"):
             for i in range(2):
                 write(f"voices/{lang}/{kind}", f"ph_{kind}_{i + 1:02d}.wav", grunt(kind, rng), PEAK["grunt"])
+    write_voices(PHRASES_NACHTRAG, np.random.default_rng(SEED_NACHTRAG))
     # Wind am 19.12.2026 auf Wunsch des Nutzers entfernt.
     print("Platzhalter erzeugt in", ROOT)
 

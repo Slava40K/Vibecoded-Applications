@@ -16,7 +16,8 @@ extends RefCounted
 ## soldier_died(soldier: Soldier, position: Vector3)
 ## soldier_suppressed(soldier: Soldier, position: Vector3)
 ## order_issued(order_kind: StringName, faction: Faction.Id, position: Vector3)
-##     # move, stance, attack, hold_fire, fire_at_will, später retreat
+##     # move, run, stop, rejoin, stance, attack, hold_fire, fire_at_will, später retreat
+## enemy_spotted(spotter_squad: Squad, enemy: Soldier, position: Vector3)
 ## tree_or_fence_fallen(object: Destructible)
 ## [/codeblock]
 ## Signale, die es (noch) nicht gibt, werden übersprungen; so läuft der
@@ -32,6 +33,11 @@ const FLYBY_MIN_FROM_MUZZLE: float = 10.0
 const FLYBY_ID: StringName = &"flyby"
 ## Ersatz-Oberfläche, wenn es für eine gemeldete keinen Klang gibt.
 const FALLBACK_SURFACE: StringName = &"ground"
+## Letzter Ordner des Zurufs bei einer Sichtung ([code]voices/<Sprache>/enemy_spotted[/code]).
+const ENEMY_SPOTTED_KIND: StringName = &"enemy_spotted"
+## Sperrzeit in Sekunden, in der derselbe Trupp keine weitere Sichtung ausruft.
+## Ein Trupp, der eine ganze Gruppe entdeckt, meldet sonst jeden Gegner einzeln.
+const ENEMY_SPOTTED_COOLDOWN: float = 8.0
 
 ## Signalname → Methode dieses Objekts.
 const _BINDINGS: Dictionary[StringName, StringName] = {
@@ -42,11 +48,14 @@ const _BINDINGS: Dictionary[StringName, StringName] = {
 	&"soldier_died": &"_on_soldier_died",
 	&"soldier_suppressed": &"_on_soldier_suppressed",
 	&"order_issued": &"_on_order_issued",
+	&"enemy_spotted": &"_on_enemy_spotted",
 	&"tree_or_fence_fallen": &"_on_tree_or_fence_fallen",
 }
 
 ## Fassade, die die Klänge abspielt.
 var _service: AudioFacade
+## Instanz-ID des Trupps → Zeitpunkt (ms) seines letzten Zurufs "Feind gesichtet".
+var _last_spotted_call: Dictionary[int, int] = {}
 
 
 ## Erzeugt den Mapper für [param service].
@@ -111,6 +120,28 @@ func _on_soldier_suppressed(soldier: Soldier, position: Vector3) -> void:
 ## Befehl: Bestätigung des Truppführers in der Sprache der Partei.
 func _on_order_issued(order_kind: StringName, faction: Faction.Id, position: Vector3) -> void:
 	_service.play_at(StringName("voices/%s/%s" % [language_of(faction), order_kind]), position)
+
+
+## Sichtung: Zuruf "Feind gesichtet" in der Sprache des entdeckenden Trupps,
+## aus der Mitte dieses Trupps (hängt er nicht im Szenenbaum: von seiner
+## lokalen Position). Je Trupp höchstens ein Zuruf in
+## [constant ENEMY_SPOTTED_COOLDOWN] Sekunden; [param _position] ist der Ort
+## des Gegners und für den Klang ohne Belang.
+func _on_enemy_spotted(spotter_squad: Squad, _enemy: Soldier, _position: Vector3) -> void:
+	if not is_instance_valid(spotter_squad):
+		return
+	var now := Time.get_ticks_msec()
+	var cooldown_ms := int(ENEMY_SPOTTED_COOLDOWN * 1000.0)
+	for squad_id: int in _last_spotted_call.keys():
+		if now - _last_spotted_call[squad_id] >= cooldown_ms:
+			_last_spotted_call.erase(squad_id)
+	var key := spotter_squad.get_instance_id()
+	if _last_spotted_call.has(key):
+		return
+	_last_spotted_call[key] = now
+	var id := StringName("voices/%s/%s" % [language_of(spotter_squad.get_faction()), ENEMY_SPOTTED_KIND])
+	var origin := spotter_squad.get_center() if spotter_squad.is_inside_tree() else spotter_squad.position
+	_service.play_at(id, origin)
 
 
 ## Baum oder Zaun fällt. Die Art wird am Szenenpfad erkannt (tree / fence).

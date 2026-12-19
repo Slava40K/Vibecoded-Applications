@@ -37,11 +37,48 @@ func test_signal_only_on_change() -> void:
 
 
 func test_preview_has_no_side_effects() -> void:
+	# Ohne Befehl: Die Vorschau liefert die automatische Haltung, übernimmt sie aber nicht.
 	var w := watch(p.stance_changed)
-	p.set_override(Stance.Id.PRONE)
-	assert_eq(p.preview(Stance.Id.STAND), Stance.Id.PRONE, "Vorschau")
+	assert_eq(p.preview(Stance.Id.CROUCH), Stance.Id.CROUCH, "Vorschau ohne Befehl")
 	assert_eq(p.get_current(), Stance.Id.STAND, "aktuell unverändert")
 	assert_eq(w["count"], 0, "kein Signal")
+	# Mit Befehl: Seit dem Sichtsystem gilt set_override sofort (siehe test_override_applies_immediately);
+	# die Vorschau selbst ändert danach weiterhin nichts.
+	p.set_override(Stance.Id.PRONE)
+	var after_override: int = w["count"]
+	assert_eq(p.preview(Stance.Id.STAND), Stance.Id.PRONE, "Vorschau mit Befehl")
+	assert_eq(p.get_current(), Stance.Id.PRONE, "aktuell durch Vorschau unverändert")
+	assert_eq(w["count"], after_override, "Vorschau sendet kein Signal")
+
+
+func test_override_applies_immediately() -> void:
+	# Spezifikation (Doc-Kommentar SoldierPosture.set_override): Eine gültige Vorgabe gilt sofort,
+	# nicht erst beim nächsten resolve(), damit das Sichtsystem einen frisch hockend aufgestellten
+	# Soldaten nicht noch einen Physikschritt lang als stehend sieht.
+	var w := watch(p.stance_changed)
+	p.set_override(Stance.Id.PRONE)
+	assert_eq(p.get_current(), Stance.Id.PRONE, "Vorgabe gilt sofort")
+	assert_eq(w["count"], 1, "genau ein Signal")
+	assert_eq(w["args"][0][0], Stance.Id.PRONE, "Argument")
+	p.set_override(Stance.Id.PRONE)
+	assert_eq(w["count"], 1, "gleiche Vorgabe erneut: kein weiteres Signal")
+	assert_eq(p.resolve(Stance.Id.STAND), Stance.Id.PRONE, "resolve bestätigt")
+	assert_eq(w["count"], 1, "resolve sendet kein zweites Signal")
+	p.set_override(Stance.AUTOMATIC)
+	assert_eq(p.get_current(), Stance.Id.PRONE, "AUTOMATIC ändert erst beim nächsten resolve")
+	assert_eq(w["count"], 1, "AUTOMATIC allein sendet kein Signal")
+	assert_eq(p.resolve(Stance.Id.STAND), Stance.Id.STAND, "danach gilt die Automatik")
+	assert_eq(w["count"], 2, "Signal beim Wechsel zurück")
+
+
+func test_sprinting_forces_standing() -> void:
+	# Spezifikation (Doc-Kommentar SoldierPosture.resolve, ARCHITEKTUR „Rennen“): Rennende sind
+	# aufrecht, die Vorgabe ruht so lange.
+	p.set_override(Stance.Id.PRONE)
+	assert_eq(p.resolve(Stance.Id.CROUCH, false, true), Stance.Id.STAND, "rennend aufrecht trotz Befehl liegen")
+	assert_eq(p.resolve(Stance.Id.CROUCH, true, true), Stance.Id.STAND, "rennend aufrecht auch festgenagelt")
+	assert_true(p.has_override(), "Vorgabe bleibt gespeichert")
+	assert_eq(p.resolve(Stance.Id.CROUCH, false, false), Stance.Id.PRONE, "nach dem Rennen gilt die Vorgabe wieder")
 
 
 func test_invalid_override_rejected() -> void:

@@ -57,7 +57,7 @@ Alle Werte stehen in `scripts/data/vision_config.gd` (`VisionConfig`), der Code 
 
 Startaufstellung (`GameSetup`): Spieler-Trupps beginnen hockend, die Gegner sitzen sofort auf ihren Grabenplätzen (`Soldier.settle_at_destination`). So sehen sich beide Seiten auf rund 255 m beim Start noch nicht.
 
-Weitere Regeln (seit den QA-Korrekturen): Kugeln und Sicht werden ab Augenhöhe geprüft, nicht ab der Mündung. Nie wird auf die eigene Partei geschossen, auch nicht per Angriffsbefehl. Ein festhängender Soldat bezieht seine Deckung nur aus höchstens 1 m Abstand. Bewegungsbefehle vor dem Ende der Wegfindung warten, bis das Netz da ist. Wirkungslose Befehle (Angriff auf einen verschwundenen Trupp) werden weder ausgeführt noch gemeldet.
+Weitere Regeln (seit den QA-Korrekturen): Kugeln und Sicht werden ab Augenhöhe geprüft, nicht ab der Mündung. Nie wird auf die eigene Partei geschossen, auch nicht per Angriffsbefehl. Ein festhängender Soldat bezieht seine Deckung nur aus höchstens 1 m Abstand. Bewegungsbefehle vor dem Ende der Wegfindung warten, bis das Netz da ist. Soldaten gleiten immer an Wänden entlang (`Soldier.WALL_MIN_SLIDE_ANGLE` = 0), damit sie an einer geschnittenen Ecke (Fuß der Grabenrampe) nicht vor der Wand stehen bleiben. Wirkungslose Befehle (Angriff auf einen verschwundenen Trupp) werden weder ausgeführt noch gemeldet.
 
 Alle Ereignisse laufen über `GameEvents` (Audio und Effekte hören zu, die Spiellogik kennt beide nicht).
 

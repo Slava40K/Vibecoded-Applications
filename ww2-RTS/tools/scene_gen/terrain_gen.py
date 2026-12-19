@@ -10,6 +10,10 @@ SIZE = 400.0
 RES = 401                      # Punkte pro Seite (1 m Abstand)
 STEP = SIZE / (RES - 1)
 HALF = SIZE / 2.0
+# Hänge höchstens 40° (Navmesh agent_max_slope). Krater werden auf etwas weniger
+# begrenzt, damit das Runden auf Zentimeter beim Speichern nichts darüber hebt.
+SLOPE_LIMIT_DEG = 40.0
+MAX_SLOPE_DEG = 39.0
 
 
 def _value_noise(x, z, freq, seed):
@@ -36,6 +40,21 @@ def _rect_dist(x, z, x0, x1, z0, z1):
     dx = np.maximum(np.maximum(x0 - x, x - x1), 0.0)
     dz = np.maximum(np.maximum(z0 - z, z - z1), 0.0)
     return np.hypot(dx, dz)
+
+
+def _slopes_deg(h):
+    """Neigung je Rasterzelle: das steilere der beiden Dreiecke, wie terrain.gd sie baut."""
+    a = h[:-1, :-1]; b = h[:-1, 1:]; c = h[1:, :-1]; d = h[1:, 1:]
+    g1 = np.hypot(b - a, c - a); g2 = np.hypot(d - c, d - b)
+    return np.degrees(np.arctan(np.maximum(g1, g2) / STEP))
+
+
+def _max_slope_deg(h, point_mask):
+    """Steilste Zelle, die an einen Punkt aus point_mask grenzt."""
+    m = point_mask[:-1, :-1] | point_mask[:-1, 1:] | point_mask[1:, :-1] | point_mask[1:, 1:]
+    if not m.any():
+        return 0.0
+    return float(_slopes_deg(h)[m].max())
 
 
 class Terrain:
@@ -77,13 +96,20 @@ class Terrain:
 
     # ------------------------------------------------------------ Krater
     def add_crater(self, cx, cz, radius, depth):
+        """Trichter mit Randwulst. Liegt er an einem Hang, wird er so weit abgeflacht,
+        dass kein Geländedreieck steiler als MAX_SLOPE_DEG wird. Liefert die Tiefe."""
         r = np.hypot(self.x - cx, self.z - cz) / radius
-        bowl = np.where(r < 1.0, -depth * (1 - r * r), 0.0)
-        rim = np.where((r >= 0.8) & (r < 1.5), 0.25 * depth * np.sin(np.clip((r - 0.8) / 0.7, 0, 1) * math.pi), 0.0)
-        rim = np.minimum(rim, 0.3)
-        self.h += bowl + rim
+        bowl = np.where(r < 1.0, -(1 - r * r), 0.0)
+        rim_shape = np.where((r >= 0.8) & (r < 1.5), 0.25 * np.sin(np.clip((r - 0.8) / 0.7, 0, 1) * math.pi), 0.0)
+        while True:
+            h = self.h + depth * bowl + np.minimum(depth * rim_shape, 0.3)
+            if _max_slope_deg(np.round(h, 2), r < 1.6) <= MAX_SLOPE_DEG or depth < 0.1:
+                break
+            depth *= 0.9
+        self.h = h
         np.maximum(self.crater, 1 - _smoothstep(0.9, 1.35, r), out=self.crater)
         self.craters.append((cx, cz, radius, depth))
+        return depth
 
     # ------------------------------------------------------------ Gräben
     def carve_trench(self, cx, cz, rot_deg):
@@ -128,6 +154,28 @@ class Terrain:
             if (x - cx) ** 2 + (z - cz) ** 2 < (r * 1.3) ** 2:
                 return True
         return False
+
+    # ------------------------------------------------------------ Prüfung
+    def check(self, flat_rects, trenches):
+        """Bricht ab, wenn das Gelände die Vorgaben verletzt: Hänge ≤ 40° (außer in den
+        ausgehobenen Gräben) und y = 0 in flat_rects (x0, x1, z0, z1)."""
+        h = np.round(self.h, 2)
+        in_trench = np.zeros((RES, RES), dtype=bool)
+        for (cx, cz, rot) in trenches:
+            t = math.radians(rot)
+            c, s = math.cos(t), math.sin(t)
+            dx, dz = self.x - cx, self.z - cz
+            in_trench |= (np.abs(c * dx - s * dz) < 8.0) & (np.abs(s * dx + c * dz) < 6.0)
+        slope = _slopes_deg(h)
+        free = ~(in_trench[:-1, :-1] | in_trench[:-1, 1:] | in_trench[1:, :-1] | in_trench[1:, 1:])
+        worst = float(slope[free].max())
+        if worst > SLOPE_LIMIT_DEG:
+            j, i = np.unravel_index(np.argmax(np.where(free, slope, 0.0)), slope.shape)
+            raise ValueError("Hang mit %.2f° bei (%d, %d), erlaubt sind %.0f°" % (worst, i - HALF, j - HALF, SLOPE_LIMIT_DEG))
+        for (x0, x1, z0, z1) in flat_rects:
+            m = (self.x >= x0) & (self.x <= x1) & (self.z >= z0) & (self.z <= z1) & ~in_trench
+            if np.abs(h[m]).max() > 0.01:
+                raise ValueError("Fläche (%s, %s, %s, %s) ist nicht eben: %.2f m" % (x0, x1, z0, z1, np.abs(h[m]).max()))
 
     # ------------------------------------------------------------ Speichern
     def save(self, path, script_path="res://scripts/graphics/terrain_data.gd"):

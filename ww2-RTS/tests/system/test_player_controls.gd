@@ -37,6 +37,26 @@ func _click(button: MouseButton, pos: Vector2, release_pos: Vector2 = Vector2(-1
 	player_controller()._unhandled_input(up)
 
 
+## Rechtsklick, dessen Drücken als Doppelklick gemeldet wird (zweiter Klick eines Doppelklicks).
+func _right_double_click(pos: Vector2) -> void:
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_RIGHT
+	down.position = pos
+	down.pressed = true
+	down.double_click = true
+	player_controller()._unhandled_input(down)
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_RIGHT
+	up.position = pos
+	up.pressed = false
+	player_controller()._unhandled_input(up)
+
+
+## Liefert alle Zielmarkierungen, die gerade in der Szene hängen.
+func _order_markers() -> Array:
+	return scene.get_children().filter(func(c: Node) -> bool: return c is OrderMarker and not c.is_queued_for_deletion())
+
+
 func _screen_of(soldier: Soldier) -> Vector2:
 	return camera().unproject_position(soldier.global_position + Vector3.UP)
 
@@ -127,15 +147,70 @@ func test_right_click_moves_selection_and_spawns_marker() -> void:
 	await _look_at_point(sq.get_center())
 	_key(KEY_1)
 	var before := player_controller().get_invoker().get_history().size()
-	var children_before := scene.get_child_count()
+	var markers_before := _order_markers()
 	var center := get_viewport().get_visible_rect().size / 2.0
 	_click(MOUSE_BUTTON_RIGHT, center)
 	var hist := player_controller().get_invoker().get_history()
 	assert_eq(hist.size(), before + 1, "ein Befehl")
 	assert_true(hist.back() is MoveCommand, "Bewegungsbefehl")
-	assert_eq(scene.get_child_count(), children_before + 1, "Zielmarkierung erzeugt")
+	if hist.back() is MoveCommand:
+		assert_false((hist.back() as MoveCommand).run, "einfacher Rechtsklick = gehen")
+	# Die Markierung wird an ihrem Typ erkannt und nicht mehr über die Anzahl der Szenenkinder:
+	# Während der Wartezeit hängen auch Kampfeffekte (Leuchtspuren, Einschläge) Knoten in die Szene.
+	var new_markers := _order_markers().filter(func(m: Node) -> bool: return not markers_before.has(m))
+	assert_eq(new_markers.size(), 1, "genau eine Zielmarkierung erzeugt")
 	await wait_seconds(1.5)
-	assert_eq(scene.get_child_count(), children_before, "Markierung verschwindet wieder")
+	for marker: Variant in new_markers:
+		assert_false(is_instance_valid(marker), "Markierung verschwindet wieder")
+	sq.execute_stop()
+
+
+func test_double_right_click_runs_to_same_target() -> void:
+	# Spezifikation (ARCHITEKTUR „Rennen“): Doppel-Rechtsklick wiederholt den letzten Marschbefehl
+	# mit run = true (Befehlsart run), ohne zweite Markierung.
+	var sq := player_squads()[0]
+	await _look_at_point(sq.get_center())
+	_key(KEY_1)
+	var center := get_viewport().get_visible_rect().size / 2.0
+	_click(MOUSE_BUTTON_RIGHT, center)
+	var walk := player_controller().get_invoker().get_history().back() as MoveCommand
+	assert_not_null(walk, "erster Klick: Bewegungsbefehl")
+	var markers_before := _order_markers().size()
+	var issued := watch(GameEvents.order_issued)
+	_right_double_click(center)
+	var run := player_controller().get_invoker().get_history().back() as MoveCommand
+	assert_not_null(run, "zweiter Klick: Bewegungsbefehl")
+	if walk and run:
+		assert_true(run != walk, "neuer Befehl")
+		assert_true(run.run, "Doppel-Rechtsklick = rennen")
+		assert_eq(run.get_order_kind(), &"run", "Befehlsart run")
+		assert_almost(run.target, walk.target, 0.001, "dasselbe Ziel")
+		assert_eq(run.use_cover, walk.use_cover, "Deckungssuche wie beim ersten Klick")
+	assert_eq(issued["count"], 1, "eine Meldung")
+	if issued["count"] > 0:
+		assert_eq(issued["args"][0][0], &"run", "order_issued meldet run")
+	assert_eq(_order_markers().size(), markers_before, "keine zweite Markierung")
+	await wait_frames(20)
+	var running := 0
+	for s in sq.alive_soldiers():
+		if s.is_running():
+			running += 1
+	assert_true(running > 0, "Soldaten rennen (%d von %d)" % [running, sq.get_alive_strength()])
+	sq.execute_stop()
+
+
+func test_double_right_click_without_previous_move_walks() -> void:
+	# Ohne vorherigen Marschbefehl (bzw. nach einem Rennen) ist auch ein Doppelklick ein normaler Marsch.
+	var sq := player_squads()[0]
+	await _look_at_point(sq.get_center())
+	_key(KEY_1)
+	player_controller()._last_move = null
+	_right_double_click(get_viewport().get_visible_rect().size / 2.0)
+	var cmd := player_controller().get_invoker().get_history().back() as MoveCommand
+	assert_not_null(cmd, "Bewegungsbefehl")
+	if cmd:
+		assert_false(cmd.run, "kein Rennen ohne vorherigen Marschbefehl")
+	sq.execute_stop()
 
 
 func test_right_drag_sets_facing() -> void:
@@ -168,11 +243,32 @@ func test_right_click_without_selection_does_nothing() -> void:
 	assert_eq(player_controller().get_invoker().get_history().size(), before, "kein Befehl ohne Auswahl")
 
 
-func test_right_click_on_enemy_attacks() -> void:
+func test_right_click_on_undiscovered_enemy_does_not_attack() -> void:
+	# Nebel des Krieges (ARCHITEKTUR „Sicht“ Punkt 6): Gegner, die gerade kein Spieler-Trupp sieht,
+	# lassen sich nicht anklicken. Der Rechtsklick ist dann ein gewöhnlicher Marschbefehl.
 	var enemy := enemy_squads()[0]
+	var target: Soldier = enemy.alive_soldiers()[3]
 	_key(KEY_1)
 	await _look_at_point(enemy.get_center())
-	_click(MOUSE_BUTTON_RIGHT, _screen_of(enemy.alive_soldiers()[3]))
+	for sq in player_squads():
+		sq.get_knowledge()._contacts.clear()  # sicher unentdeckt, unabhängig vom bisherigen Verlauf
+	assert_false(VisionService.is_known_to_faction(target, player_squads()[0].get_faction()), "Vorbedingung: unentdeckt")
+	_click(MOUSE_BUTTON_RIGHT, _screen_of(target))
+	var cmd: UnitCommand = player_controller().get_invoker().get_history().back()
+	assert_false(cmd is AttackCommand, "kein Angriff auf unentdeckten Gegner (%s)" % cmd.describe())
+	assert_null(player_squads()[0].get_focus_target(), "kein Fokus")
+	player_squads()[0].execute_stop()
+
+
+func test_right_click_on_enemy_attacks() -> void:
+	var enemy := enemy_squads()[0]
+	var target: Soldier = enemy.alive_soldiers()[3]
+	_key(KEY_1)
+	await _look_at_point(enemy.get_center())
+	# Seit dem Nebel des Krieges muss der Gegner entdeckt sein, damit er anklickbar ist.
+	player_squads()[0].get_knowledge().report_seen(target, VisionService.now())
+	assert_true(VisionService.is_known_to_faction(target, player_squads()[0].get_faction()), "Vorbedingung: entdeckt")
+	_click(MOUSE_BUTTON_RIGHT, _screen_of(target))
 	var cmd: UnitCommand = player_controller().get_invoker().get_history().back()
 	assert_true(cmd is AttackCommand, "Rechtsklick auf Gegner = Angriff (%s)" % cmd.describe())
 	if cmd is AttackCommand:

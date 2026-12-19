@@ -71,19 +71,26 @@ func trace_between(from: Vector3, to: Vector3, near_from: float, near_to: float)
 
 ## Liefert die Restsicht (0–1) von [param from] nach [param to] für das
 ## Sichtsystem: Gelände und Gebäude sperren ganz (0), Bäume und Zäune dämpfen
-## anteilig und summieren sich ([constant VisionConfig.FOLIAGE_VISIBILITY],
+## anteilig, mehrere hintereinander multiplizieren sich
+## ([constant VisionConfig.FOLIAGE_VISIBILITY],
 ## [constant VisionConfig.FENCE_VISIBILITY]). Hindernisse im Umkreis
 ## [param near_from] bzw. [param near_to] um die Endpunkte (eigene Deckung)
-## werden wie bei [method trace_between] übersprungen.
+## werden wie bei [method trace_between] übersprungen. Der Strahl durchläuft
+## höchstens [constant VisionConfig.MAX_OBSTACLES] Hindernisse; liegt danach
+## noch eines auf der Linie, ist sie gesperrt (0).
 func visibility_between(from: Vector3, to: Vector3, near_from: float, near_to: float) -> float:
 	var visibility := 1.0
 	var start := from
 	var exclude: Array[RID] = []
-	for i in VisionConfig.MAX_OBSTACLES:
+	# Ein Durchlauf mehr als Hindernisse erlaubt sind: Der letzte prüft nur noch,
+	# ob hinter dem MAX_OBSTACLES-ten Hindernis frei ist.
+	for i in VisionConfig.MAX_OBSTACLES + 1:
 		var query := PhysicsRayQueryParameters3D.create(start, to, BLOCKING_MASK, exclude)
 		var hit := RayHit.new(_space.intersect_ray(query), (to - start).normalized())
 		if not hit.is_hit or hit.position.distance_to(to) < near_to:
 			return visibility
+		if i == VisionConfig.MAX_OBSTACLES:
+			return 0.0  # ein Hindernis mehr als erlaubt
 		var obstacle := hit.collider as Destructible
 		if obstacle:
 			# Bewuchs dämpft nur; dasselbe Objekt nicht doppelt zählen.
@@ -95,7 +102,7 @@ func visibility_between(from: Vector3, to: Vector3, near_from: float, near_to: f
 			start = hit.position + hit.direction * 0.3  # eigene Deckung: darüber hinwegspähen
 		else:
 			return 0.0  # Gelände oder Gebäude
-	return 0.0  # zu viele Hindernisse
+	return 0.0  # nie erreicht: der letzte Durchlauf liefert immer
 
 
 ## Liefert [code]true[/code], wenn [param viewer] den Soldaten [param target]
