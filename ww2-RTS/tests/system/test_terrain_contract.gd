@@ -1,0 +1,209 @@
+extends "res://tests/framework/map_case.gd"
+## Block G: Gelände-Vertrag auf der echten Karte (HANDOFF.md, „Gelände").
+
+var terrain: Terrain
+
+
+func before_all() -> void:
+	await super.before_all()
+	terrain = get_tree().get_first_node_in_group(&"terrain") as Terrain
+
+
+## Senkrechter Strahl nur gegen die Geländekollision; NAN, wenn nichts getroffen.
+func _ray_height(x: float, z: float) -> float:
+	var space := terrain.get_world_3d().direct_space_state
+	var exclude: Array[RID] = []
+	for i in 12:
+		var query := PhysicsRayQueryParameters3D.create(Vector3(x, 60.0, z), Vector3(x, -60.0, z), terrain.collision_layer)
+		query.exclude = exclude
+		var hit := space.intersect_ray(query)
+		if hit.is_empty():
+			return NAN
+		if hit.collider == terrain:
+			return (hit.position as Vector3).y
+		exclude.append(hit.rid)
+	return NAN
+
+
+func _trenches() -> Array[Node3D]:
+	var result: Array[Node3D] = []
+	for node in scene.get_node("Navigation/Fortifications").get_children():
+		if String(node.name).contains("Trench"):
+			result.append(node as Node3D)
+	return result
+
+
+func test_terrain_exists_and_is_in_groups() -> void:
+	assert_not_null(terrain, "Terrain in Gruppe terrain")
+	assert_true(terrain.is_in_group(&"ground"), "auch in Gruppe ground")
+	assert_eq(terrain.collision_layer & PhysicsLayers.WORLD, PhysicsLayers.WORLD, "Kollision auf Ebene 1 (Welt)")
+	assert_not_null(terrain.data, "Höhendaten geladen")
+	assert_eq(terrain.data.heights.size(), terrain.data.resolution * terrain.data.resolution, "Höhenraster vollständig")
+	assert_almost(terrain.data.size, 400.0, 0.01, "Karte 400 × 400 m")
+	assert_almost(terrain.data.get_step(), 1.0, 0.001, "1-m-Raster")
+
+
+func test_height_at_matches_ray_on_integer_coordinates() -> void:
+	var worst := 0.0
+	var misses := PackedStringArray()
+	for x in range(-190, 191, 19):
+		for z in range(-190, 191, 19):
+			var ray := _ray_height(float(x), float(z))
+			if is_nan(ray):
+				misses.append("(%d, %d)" % [x, z])
+				continue
+			worst = maxf(worst, absf(ray - terrain.height_at(float(x), float(z))))
+	assert_eq(misses.size(), 0, "Strahl trifft auf ganzzahligen Koordinaten das Gelände; verfehlt: %s" % ", ".join(misses.slice(0, 8)))
+	assert_true(worst <= 0.05, "height_at = Kollision auf ganzzahligen Koordinaten (größte Abweichung %.3f m)" % worst)
+
+
+func test_height_at_matches_ray_between_grid_points() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4711
+	var worst := 0.0
+	var misses := 0
+	for i in 400:
+		var x := rng.randf_range(-195.0, 195.0)
+		var z := rng.randf_range(-195.0, 195.0)
+		var ray := _ray_height(x, z)
+		if is_nan(ray):
+			misses += 1
+			continue
+		worst = maxf(worst, absf(ray - terrain.height_at(x, z)))
+	assert_eq(misses, 0, "Strahl trifft überall das Gelände")
+	# Bilineare Höhe und Dreiecksfläche weichen in einer Zelle höchstens um die Verwindung ab.
+	assert_true(worst <= 0.3, "height_at folgt der Kollision (größte Abweichung %.3f m)" % worst)
+
+
+func test_height_at_edge_and_outside() -> void:
+	for p: Vector2 in [Vector2(-200, -200), Vector2(200, 200), Vector2(-200, 200), Vector2(200, -200), Vector2(0, 200), Vector2(200, 0)]:
+		assert_true(is_finite(terrain.height_at(p.x, p.y)), "Kartenrand %s: endliche Höhe" % p)
+	assert_almost(terrain.height_at(-500.0, 0.0), terrain.height_at(-200.0, 0.0), 0.001, "außerhalb (x): Randhöhe")
+	assert_almost(terrain.height_at(30.0, 900.0), terrain.height_at(30.0, 200.0), 0.01, "außerhalb (z): Randhöhe")
+
+
+func test_height_range() -> void:
+	var lo := INF
+	var hi := -INF
+	for h in terrain.data.heights:
+		lo = minf(lo, h)
+		hi = maxf(hi, h)
+	assert_between(hi, 5.0, 9.0, "Hügel bis etwa 7,5 m (gemessen %.2f)" % hi)
+	assert_between(lo, -6.0, -3.5, "Senken bis etwa −4,7 m (gemessen %.2f)" % lo)
+
+
+func test_spawn_zones_are_flat_at_zero() -> void:
+	for center: Vector3 in [Vector3(-12, 0, 175), Vector3(12, 0, 175)]:
+		for dx in range(-8, 9, 4):
+			for dz in range(-6, 7, 4):
+				assert_almost(terrain.height_at(center.x + dx, center.z + dz), 0.0, 0.05,
+						"Spawnzone eben bei (%d, %d)" % [center.x + dx, center.z + dz])
+	for squad in player_squads():
+		for soldier in squad.alive_soldiers():
+			assert_almost(soldier.global_position.y, 0.0, 0.1, "Spieler-Soldat steht auf y = 0")
+
+
+func test_village_is_flat_at_zero() -> void:
+	var houses := scene.get_node("Navigation/Village").get_children()
+	assert_eq(houses.size(), 6, "sechs Häuser")
+	for house: Node3D in houses:
+		assert_almost(house.global_position.y, 0.0, 0.05, "%s steht auf y = 0" % house.name)
+		for offset: Vector3 in [Vector3.ZERO, Vector3(6, 0, 0), Vector3(-6, 0, 0), Vector3(0, 0, 6), Vector3(0, 0, -6)]:
+			var p := house.global_position + offset
+			assert_almost(terrain.height_at(p.x, p.z), 0.0, 0.05, "Dorf eben bei %s (%s)" % [house.name, offset])
+
+
+## Höhe der obersten begehbaren Fläche (Ebene Welt) an der Stelle [param p].
+func _walk_height(p: Vector3) -> float:
+	var space := terrain.get_world_3d().direct_space_state
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 20.0, p - Vector3.UP * 20.0, PhysicsLayers.WORLD))
+	return (hit.position as Vector3).y if not hit.is_empty() else NAN
+
+
+func test_trench_floor_is_at_minus_1_2() -> void:
+	var trenches := _trenches()
+	assert_eq(trenches.size(), 10, "zwei Grabenlinien mit je fünf Segmenten")
+	for trench in trenches:
+		var p := trench.global_position
+		assert_almost(_walk_height(p), -1.2, 0.05, "begehbare Grabensohle bei %s" % trench.name)
+		assert_true(terrain.height_at(p.x, p.z) <= -1.2 + 0.05,
+				"Gelände ragt bei %s nicht durch die Sohle (%.2f)" % [trench.name, terrain.height_at(p.x, p.z)])
+
+
+func test_trench_parapet_is_at_plus_0_3() -> void:
+	for trench in _trenches():
+		var highest := -INF
+		for step in range(-30, 31):
+			highest = maxf(highest, _walk_height(trench.global_position + trench.global_basis.z.normalized() * step * 0.1))
+		assert_almost(highest, 0.3, 0.05, "Brustwehr +0,3 m bei %s" % trench.name)
+
+
+func test_trench_lines_lie_on_level_ground() -> void:
+	for trench in _trenches():
+		var p := trench.global_position
+		var back := trench.global_basis.z.normalized()
+		# 6 m vor und hinter dem Graben (außerhalb von Brustwehr und Rampe) liegt das Gelände auf 0.
+		for distance: float in [-7.0, 7.0]:
+			var q := p + back * distance
+			assert_almost(terrain.height_at(q.x, q.z), 0.0, 0.35, "Grabenlinie eben neben %s (%+.0f m)" % [trench.name, distance])
+
+
+func test_high_cover_points_in_trenches_at_floor_level() -> void:
+	var count := 0
+	for trench in _trenches():
+		for node in trench.find_children("*", "Marker3D", true, false):
+			var cover := node as CoverPoint
+			if cover == null or not cover.is_standing_cover():
+				continue
+			count += 1
+			assert_almost(cover.global_position.y, -1.2, 0.1, "CoverPoint HIGH auf der Grabensohle (%s)" % trench.name)
+	assert_true(count >= 10, "Gräben haben hohe Deckungsplätze (%d)" % count)
+
+
+func test_slopes_at_most_40_degrees_outside_trenches() -> void:
+	var data := terrain.data
+	var res := data.resolution
+	var step := data.get_step()
+	var trench_pos: Array[Vector2] = []
+	for trench in _trenches():
+		var local := terrain.to_local(trench.global_position)
+		trench_pos.append(Vector2(local.x, local.z))
+	var craters: Array[Vector2] = []
+	if scene.has_node("Craters"):
+		for node: Node3D in scene.get_node("Craters").get_children():
+			var local := terrain.to_local(node.global_position)
+			craters.append(Vector2(local.x, local.z))
+	var limit := tan(deg_to_rad(40.0)) * step
+	var steep := 0
+	var steepest := 0.0
+	var example := Vector2.ZERO
+	for j in res - 1:
+		for i in res - 1:
+			var k := j * res + i
+			var d := maxf(absf(data.heights[k + 1] - data.heights[k]), absf(data.heights[k + res] - data.heights[k]))
+			if d <= limit:
+				continue
+			var p := Vector2(i * step - data.size * 0.5, j * step - data.size * 0.5)
+			var excluded := false
+			for t in trench_pos:
+				if absf(p.x - t.x) < 16.0 and absf(p.y - t.y) < 8.0:
+					excluded = true
+			for c in craters:
+				if p.distance_to(c) < 8.0:
+					excluded = true
+			if excluded:
+				continue
+			steep += 1
+			if d > steepest:
+				steepest = d
+				example = p
+	assert_eq(steep, 0, "Hänge höchstens 40° außerhalb von Gräben und Kratern: %d steilere Rasterkanten, steilste %.0f° bei %s"
+			% [steep, rad_to_deg(atan(steepest / step)), example])
+
+
+func test_soldiers_can_walk_on_terrain_collision() -> void:
+	for squad in enemy_squads():
+		for soldier in squad.alive_soldiers():
+			var p := soldier.global_position
+			assert_true(p.y >= terrain.height_at(p.x, p.z) - 0.15, "%s steht nicht unter dem Gelände" % soldier.name)
+			assert_true(p.y <= terrain.height_at(p.x, p.z) + 0.6, "%s schwebt nicht über dem Gelände" % soldier.name)
