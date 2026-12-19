@@ -22,10 +22,16 @@ func _ready() -> void:
 func ready_for_tests() -> void:
 	var map := get_world_3d().navigation_map
 	var probe := Vector3(17, 0, -23)
-	for i in 60:
+	# Der NavigationServer gleicht das Netz nebenläufig ab. Mit --fixed-fps laufen
+	# Physikschritte ungebremst; 60 Schritte können deshalb zu wenig Echtzeit sein
+	# (sporadisch „nicht bereit" im Gesamtlauf, Runde 4). Ab dem 60. Schritt wird
+	# deshalb zusätzlich in Echtzeit gewartet (höchstens rund 2 s).
+	for i in 600:
 		await get_tree().physics_frame
 		if NavigationServer3D.map_get_iteration_id(map) != 0 and NavigationServer3D.map_get_closest_point(map, probe).distance_to(probe) < 0.1:
 			return
+		if i >= 60:
+			OS.delay_msec(4)
 	push_error("Sandbox: Navigationsnetz nicht bereit")
 
 
