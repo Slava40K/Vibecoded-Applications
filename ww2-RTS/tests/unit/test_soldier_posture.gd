@@ -37,11 +37,37 @@ func test_signal_only_on_change() -> void:
 
 
 func test_preview_has_no_side_effects() -> void:
+	# Angepasst in Runde 4: Seit dem Sichtsystem gilt eine gültige Vorgabe sofort (siehe
+	# test_override_applies_immediately). Die Vorschau selbst darf weiterhin nichts ändern;
+	# geprüft wird sie deshalb ohne Vorgabe und mit einer Vorgabe, die schon gilt.
 	var w := watch(p.stance_changed)
-	p.set_override(Stance.Id.PRONE)
-	assert_eq(p.preview(Stance.Id.STAND), Stance.Id.PRONE, "Vorschau")
+	assert_eq(p.preview(Stance.Id.PRONE), Stance.Id.PRONE, "Vorschau ohne Vorgabe = Automatik")
 	assert_eq(p.get_current(), Stance.Id.STAND, "aktuell unverändert")
 	assert_eq(w["count"], 0, "kein Signal")
+	p.set_override(Stance.Id.CROUCH)
+	var before: int = w["count"]
+	assert_eq(p.preview(Stance.Id.STAND), Stance.Id.CROUCH, "Vorschau mit Vorgabe")
+	assert_eq(p.preview(Stance.Id.PRONE), Stance.Id.CROUCH, "Vorgabe schlägt Automatik")
+	assert_eq(p.get_current(), Stance.Id.CROUCH, "aktuell unverändert")
+	assert_eq(w["count"], before, "Vorschau sendet kein Signal")
+
+
+func test_override_applies_immediately() -> void:
+	# Seit dem Sichtsystem: Eine Vorgabe gilt sofort, nicht erst beim nächsten resolve(),
+	# damit ein hockend aufgestellter Soldat nicht einen Physikschritt lang als stehend gilt.
+	var w := watch(p.stance_changed)
+	p.set_override(Stance.Id.PRONE)
+	assert_eq(p.get_current(), Stance.Id.PRONE, "gilt sofort")
+	assert_eq(w["count"], 1, "genau ein Signal")
+	assert_eq(w["args"][0][0], Stance.Id.PRONE, "Signal nennt die neue Haltung")
+	p.set_override(Stance.Id.PRONE)
+	assert_eq(w["count"], 1, "gleiche Vorgabe: kein weiteres Signal")
+	p.set_override(Stance.AUTOMATIC)
+	assert_eq(p.get_current(), Stance.Id.PRONE, "Aufheben ändert erst beim nächsten resolve()")
+	assert_eq(w["count"], 1, "Aufheben sendet kein Signal")
+	p.set_override(99)
+	assert_eq(p.get_current(), Stance.Id.PRONE, "ungültige Vorgabe ändert nichts")
+	assert_eq(w["count"], 1, "ungültige Vorgabe sendet kein Signal")
 
 
 func test_invalid_override_rejected() -> void:

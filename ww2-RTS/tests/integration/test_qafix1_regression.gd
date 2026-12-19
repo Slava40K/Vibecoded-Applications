@@ -125,22 +125,32 @@ func test_selector_focus_on_wiped_squad_falls_back() -> void:
 	for s in focus.alive_soldiers():
 		kill(s)
 	await wait_frames(2)
+	reveal_to(me, other)  # seit dem Sichtsystem: nur entdeckte Gegner sind Ziele
 	assert_eq(sel.select(me, focus), other, "aufgeriebener Fokus → nächster lebender Gegner")
 
 
 func test_firing_soldier_visible_to_400m() -> void:
-	var enemy := lone_soldier(Faction.Id.SOVIET, Vector3(0, 0, 0))
-	put_in_cover(enemy, sandbox.add_cover(Vector3.ZERO, Vector3.BACK))
+	# Angepasst in Runde 4 (Sichtsystem): Die Sichtweite steht nicht mehr im Zielwähler
+	# (früher 250 m × 0,45 × 0,7, schießend 400 m), sondern in VisionConfig: liegend in
+	# Deckung 80 m × 0,6 = 48 m, Mündungsfeuer verrät 4 s lang bis 500 m. Der Test läuft
+	# jetzt innerhalb der Sandbox (385 m statt 390 m, die Karte ist 400 m groß) und über
+	# das echte Sichtsystem.
+	var model := RealisticDetection.new()
+	var enemy := lone_soldier(Faction.Id.SOVIET, Vector3(0, 0, -190))
+	put_in_cover(enemy, sandbox.add_cover(Vector3(0, 0, -190), Vector3.BACK))
 	await set_stance(enemy, Stance.Id.PRONE)
-	var hidden := NearestVisibleTargetSelector.visibility_range_of(enemy)
-	assert_almost(hidden, 250.0 * 0.45 * 0.7, 0.01, "liegend in Deckung, schießt nicht")
-	enemy.get_combat()._since_fired = 0.0
-	assert_almost(NearestVisibleTargetSelector.visibility_range_of(enemy), 400.0, 0.01, "schießend: 400 m")
+	assert_almost(model.max_reach(enemy), 80.0 * 0.6, 0.01, "liegend in Deckung, schießt nicht")
 	var sel := NearestVisibleTargetSelector.new(LineOfSight.new(sandbox.get_world_3d().direct_space_state))
-	var mg := lone_soldier(Faction.Id.GERMAN, Vector3(0, 0, 390), Vector3.FORWARD, 1)  # MG, 800 m
-	var smg := lone_soldier(Faction.Id.GERMAN, Vector3(3, 0, 390), Vector3.FORWARD, 0)  # MP, 120 m
-	await wait_frames(2)
-	assert_eq(sel.select(mg, null), enemy, "MG sieht Schützen auf 390 m")
+	var mg := lone_soldier(Faction.Id.GERMAN, Vector3(0, 0, 195), Vector3.FORWARD, 1)  # MG, 800 m
+	var smg := lone_soldier(Faction.Id.GERMAN, Vector3(3, 0, 195), Vector3.FORWARD, 0)  # MP, 120 m
+	await let_vision_run(1.0)
+	assert_null(sel.select(mg, null), "ohne Mündungsfeuer auf 385 m unentdeckt")
+	enemy.get_combat()._since_fired = 0.0
+	assert_almost(model.max_reach(enemy), 500.0, 0.01, "schießend: 500 m")
+	await let_vision_run()
+	assert_true(knows(mg, enemy), "Mündungsfeuer verrät den Schützen auf 385 m")
+	assert_eq(sel.select(mg, null), enemy, "MG sieht Schützen auf 385 m")
+	assert_true(knows(smg, enemy), "auch der MP-Trupp kennt ihn")
 	assert_null(sel.select(smg, null), "MP außer Reichweite")
 
 
@@ -194,7 +204,9 @@ func test_enemy_picker_ignores_allied_ai_squads() -> void:
 	var player := sandbox.spawn_squad("Spieler", Faction.Id.GERMAN, Vector3(0, 0, 40), Vector3.FORWARD, 8, true)
 	var ally := sandbox.spawn_squad("Verbündet", Faction.Id.GERMAN, Vector3(0, 0, 0), Vector3.FORWARD, 8, false)
 	var enemy := sandbox.spawn_squad("Feind", Faction.Id.SOVIET, Vector3(20, 0, 0), Vector3.BACK, 8, false)
-	await wait_frames(3)
+	# Angepasst in Runde 4: Seit dem Nebel des Krieges sind nur gesehene Gegner anklickbar.
+	# 45 m auf Stehende: das Sichtsystem entdeckt sie sicher.
+	await let_vision_run()
 	var picker := UnitPicker.new(get_viewport())
 	var on_ally := cam.unproject_position(ally.alive_soldiers()[3].global_position + Vector3.UP)
 	var on_enemy := cam.unproject_position(enemy.alive_soldiers()[3].global_position + Vector3.UP)
