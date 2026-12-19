@@ -4,6 +4,27 @@ extends "res://tests/framework/map_case.gd"
 
 func before_each() -> void:
 	player_controller().get_selection().clear()
+	# Seit dem Sichtsystem (Runde 4): Die Tests dieser Suite stellen Soldaten auf (Taste V)
+	# und lösen damit ein Gefecht aus. Die Gegner halten deshalb das Feuer, damit die
+	# Steuerungstests nicht von Verlusten und Kampfeffekten abhängen.
+	for squad in enemy_squads():
+		squad.execute_fire_mode(true)
+
+
+## Anzahl der Zielmarkierungen in der Szene.
+func _marker_count() -> int:
+	var count := 0
+	for child in scene.get_children():
+		if child is OrderMarker and not child.is_queued_for_deletion():
+			count += 1
+	return count
+
+
+## Trägt alle lebenden Soldaten von [param enemy] als gerade gesehen in das Lagebild
+## des ersten Spieler-Trupps ein (Nebel des Krieges: nur Gesehene sind anklickbar).
+func _reveal(enemy: Squad) -> void:
+	for soldier in enemy.alive_soldiers():
+		player_squads()[0].get_knowledge().report_seen(soldier, VisionService.now())
 
 
 func _key(keycode: Key) -> void:
@@ -127,15 +148,17 @@ func test_right_click_moves_selection_and_spawns_marker() -> void:
 	await _look_at_point(sq.get_center())
 	_key(KEY_1)
 	var before := player_controller().get_invoker().get_history().size()
-	var children_before := scene.get_child_count()
+	# Angepasst in Runde 4: gezählt werden nur noch die Zielmarkierungen selbst. Die Zahl
+	# aller Kindknoten der Szene schwankt, sobald irgendwo geschossen wird (Kampfeffekte).
+	var markers_before := _marker_count()
 	var center := get_viewport().get_visible_rect().size / 2.0
 	_click(MOUSE_BUTTON_RIGHT, center)
 	var hist := player_controller().get_invoker().get_history()
 	assert_eq(hist.size(), before + 1, "ein Befehl")
 	assert_true(hist.back() is MoveCommand, "Bewegungsbefehl")
-	assert_eq(scene.get_child_count(), children_before + 1, "Zielmarkierung erzeugt")
+	assert_eq(_marker_count(), markers_before + 1, "Zielmarkierung erzeugt")
 	await wait_seconds(1.5)
-	assert_eq(scene.get_child_count(), children_before, "Markierung verschwindet wieder")
+	assert_eq(_marker_count(), markers_before, "Markierung verschwindet wieder")
 
 
 func test_right_drag_sets_facing() -> void:
@@ -172,6 +195,9 @@ func test_right_click_on_enemy_attacks() -> void:
 	var enemy := enemy_squads()[0]
 	_key(KEY_1)
 	await _look_at_point(enemy.get_center())
+	# Angepasst in Runde 4: Nebel des Krieges. Nur ein gesehener Gegner lässt sich anklicken
+	# (der ungesehene Fall steht in test_fog_of_war_map.gd).
+	_reveal(enemy)
 	_click(MOUSE_BUTTON_RIGHT, _screen_of(enemy.alive_soldiers()[3]))
 	var cmd: UnitCommand = player_controller().get_invoker().get_history().back()
 	assert_true(cmd is AttackCommand, "Rechtsklick auf Gegner = Angriff (%s)" % cmd.describe())

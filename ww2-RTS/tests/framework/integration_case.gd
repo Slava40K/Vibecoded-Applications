@@ -47,6 +47,25 @@ func wound(soldier: Soldier) -> void:
 	soldier.wounded.emit()
 
 
+## Trägt [param target] als gerade gesehen in das Lagebild des Trupps von
+## [param viewer] ein (als hätte ihn ein Kamerad gemeldet). Gilt
+## [constant VisionConfig.CONTACT_TIMEOUT] lang; danach muss ihn das Sichtsystem
+## selbst sehen. Für Tests, die die Zielwahl unabhängig vom Entdeckungswurf prüfen.
+func reveal_to(viewer: Soldier, target: Soldier) -> bool:
+	return viewer.get_squad().get_knowledge().report_seen(target, VisionService.now())
+
+
+## Lässt das Sichtsystem lange genug laufen, dass jeder Soldat mindestens zweimal
+## geprüft hat (4 Prüfungen je Soldat und Sekunde).
+func let_vision_run(seconds: float = 0.6) -> void:
+	await wait_seconds(seconds)
+
+
+## Liefert, ob der Trupp von [param viewer] den Soldaten [param target] gerade sieht.
+func knows(viewer: Soldier, target: Soldier) -> bool:
+	return viewer.get_squad().get_knowledge().is_current(target, VisionService.now())
+
+
 ## Setzt eine Haltung per Befehl und wartet, bis sie wirkt.
 func set_stance(soldier: Soldier, stance: int) -> void:
 	soldier.set_stance_override(stance)

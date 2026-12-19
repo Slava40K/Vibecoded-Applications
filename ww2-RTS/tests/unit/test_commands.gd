@@ -10,8 +10,12 @@ class FakeReceiver extends OrderReceiver:
 	var facing: Vector3 = Vector3(0, 0, -1)
 	var empty: bool = false
 	var holding: bool = false
-	func receive_move(target: Vector3, f: Vector3, use_cover: bool) -> void:
-		calls.append(["move", target, f, use_cover])
+	func receive_move(target: Vector3, f: Vector3, use_cover: bool, run: bool) -> void:
+		calls.append(["move", target, f, use_cover, run])
+	func receive_stop() -> void:
+		calls.append(["stop"])
+	func receive_rejoin() -> void:
+		calls.append(["rejoin"])
 	func receive_stance(stance: int) -> void:
 		calls.append(["stance", stance])
 	func receive_attack(target: Squad) -> void:
@@ -36,7 +40,7 @@ class FakeReceiver extends OrderReceiver:
 func test_move_passes_parameters() -> void:
 	var r := FakeReceiver.new()
 	MoveCommand.new(Vector3(1, 0, 2), Vector3(1, 0, 0), false).execute(r)
-	assert_eq(r.calls, [["move", Vector3(1, 0, 2), Vector3(1, 0, 0), false]], "Aufruf")
+	assert_eq(r.calls, [["move", Vector3(1, 0, 2), Vector3(1, 0, 0), false, false]], "Aufruf (gehen ist Standard)")
 
 
 func test_move_zero_facing_uses_default() -> void:
@@ -174,7 +178,7 @@ func test_empty_group_defaults() -> void:
 	assert_false(g.is_holding_fire(), "hält kein Feuer")
 	assert_eq(g.get_center(), Vector3.ZERO, "Mitte")
 	assert_eq(g.get_default_facing(), Vector3.FORWARD, "Blickrichtung")
-	g.receive_move(Vector3.ZERO, Vector3.FORWARD, true)  # darf nicht abstürzen
+	g.receive_move(Vector3.ZERO, Vector3.FORWARD, true, false)  # darf nicht abstürzen
 
 
 func test_group_spreads_moves_laterally() -> void:
@@ -183,7 +187,7 @@ func test_group_spreads_moves_laterally() -> void:
 	var b := FakeReceiver.new()
 	var c := FakeReceiver.new()
 	g.add(a); g.add(b); g.add(c)
-	g.receive_move(Vector3(0, 0, 0), Vector3(0, 0, -1), true)
+	g.receive_move(Vector3(0, 0, 0), Vector3(0, 0, -1), true, false)
 	assert_almost(a.calls[0][1], Vector3(18, 0, 0) * -1.0, 0.001, "links")
 	assert_almost(b.calls[0][1], Vector3.ZERO, 0.001, "Mitte")
 	assert_almost(c.calls[0][1], Vector3(18, 0, 0), 0.001, "rechts")
@@ -196,7 +200,7 @@ func test_group_two_members_symmetric() -> void:
 	var a := FakeReceiver.new()
 	var b := FakeReceiver.new()
 	g.add(a); g.add(b)
-	g.receive_move(Vector3(100, 0, 0), Vector3(1, 0, 0), false)
+	g.receive_move(Vector3(100, 0, 0), Vector3(1, 0, 0), false, false)
 	assert_almost(a.calls[0][1].distance_to(b.calls[0][1]), 10.0, 0.001, "Abstand 10")
 	assert_almost((a.calls[0][1] + b.calls[0][1]) / 2.0, Vector3(100, 0, 0), 0.001, "um Ziel zentriert")
 	assert_eq(a.calls[0][3], false, "use_cover weitergereicht")
@@ -208,7 +212,7 @@ func test_group_zero_facing_still_spreads() -> void:
 	var a := FakeReceiver.new()
 	var b := FakeReceiver.new()
 	g.add(a); g.add(b)
-	g.receive_move(Vector3.ZERO, Vector3.ZERO, true)
+	g.receive_move(Vector3.ZERO, Vector3.ZERO, true, false)
 	assert_true(a.calls[0][1].distance_to(b.calls[0][1]) > 1.0, "zwei Trupps nicht auf denselben Punkt")
 
 
@@ -258,6 +262,6 @@ func test_group_skips_empty_members() -> void:
 	var alive := FakeReceiver.new()
 	alive.center = Vector3(50, 0, 0)
 	g.add(dead); g.add(alive)
-	g.receive_move(Vector3(10, 0, 10), Vector3(0, 0, -1), true)
+	g.receive_move(Vector3(10, 0, 10), Vector3(0, 0, -1), true, false)
 	assert_almost(alive.calls[0][1], Vector3(10, 0, 10), 0.001, "Überlebender Trupp geht genau zum Ziel")
 	assert_eq(g.get_center(), Vector3(50, 0, 0), "Mitte nur aus lebenden Trupps")

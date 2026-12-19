@@ -106,3 +106,106 @@ Neu sind 25 Regressionstests für den neuen Code (`unit/test_qafix1_regression.g
 - **Fund S1 (niedrig bis mittel):** Ein **verwundeter, kriechender** Soldat (0,36 m/s) bleibt auf der Kante einer 0,3-m-Stufe hängen (Höhe 0,21 m, auf der Kante sitzend). Er wird nach 1 s als festgehangen gemeldet und kommt nie am Ziel an. Alle anderen Kombinationen (stehen, hocken, liegen, jeweils gesund/verwundet) schaffen die Kante. Vermutung: Nach dem Anheben um 0,35 m und 10 cm Vorschub sitzt die runde Kapselunterseite auf der Kante, und bei 0,36 m/s reicht `move_and_slide` nicht, um darüber zu rutschen. Danach ist `is_on_floor()` falsch, und es gibt keinen weiteren Versuch. Test: `test_all_movement_speeds_climb_step`.
 - Gefechtstest an das unebene Gelände angepasst: Die Prüfung „unter der Karte“ (vorher y < −2 m) ist jetzt ein Strahltest gegen die Geländeoberfläche, weil die eingegrabenen Gräben tiefer liegen. Keine Verstöße. Balancing unverändert: 20:0 bzw. 20:1 für die Verteidiger.
 - Hinweis für Graphics: Senkrechte Strahlen genau auf ganzzahligen x/z-Koordinaten trafen das Höhenfeld in Einzelfällen nicht (Bodenabfrage lieferte „kein Treffer“). Das betrifft die Spiellogik derzeit nicht, kann aber bei künftigen Bodenabfragen (Einschläge, Platzierung) auffallen.
+
+---
+
+# Runde 4 (19.12.2026 nachts): Testlücken geschlossen (Auftrag `docs/QA_AUFTRAG_TESTLUECKEN.md`)
+
+Ausgeführt mit Godot 4.8-stable (Linux, headless, `--fixed-fps 60`), alle Ebenen. Alle Zahlen stammen aus echten Läufen.
+
+| Stand | Tests | grün | rot | Laufzeitfehler | übersprungen | Exit |
+|---|---|---|---|---|---|---|
+| Schritt 0: Ausgangslage | 217 | 206 | 6 | 5 (fünf Dateien laden nicht) | 0 | 1 |
+| nach Schritt 1 (veraltete Tests angepasst) | 279 | 279 | 0 | 0 | 0 | 0 |
+| nach den neuen Tests (Blöcke A bis H) | 607 | 603 | 2 | 2 | 0 | 1 |
+| nach den Korrekturen, drei Läufe hintereinander | 608 | 606 | 1 | 0 | 1 | 1 |
+
+Die drei Läufe nach den Korrekturen waren identisch. Verteilung zuletzt: Unit 227 Tests in 19 Dateien, Integration 294 in 19 Dateien, System 87 in 8 Dateien (nach Schritt 1: 140, 113, 26). Der Lauf dauert rund 100 Sekunden.
+
+**Der Gesamtlauf ist nicht grün.** Rot bleibt ein Test (Fund F1, fehlende Stimmen). Übersprungen ist ein Test, der eine offene Frage zur Spezifikation markiert (Frage 2).
+
+## Schritt 0: Ausgangslage
+
+Fünf Testdateien luden nicht mehr, nicht drei wie im Auftrag angenommen:
+- `unit/test_commands.gd` und `unit/test_qafix1_regression.gd`: `OrderReceiver.receive_move` hat einen vierten Parameter `run`; `receive_stop` und `receive_rejoin` sind neu und abstrakt.
+- `unit/test_weapons.gd`: `SIGHT_RANGE` und `FIRING_VISIBILITY` gibt es nicht mehr.
+- `integration/test_qafix1_regression.gd` und `integration/test_target_selection.gd`: `visibility_range_of` und `REVEAL_TIME` gibt es nicht mehr.
+
+Sechs Tests waren rot. Alle sechs gehen auf geänderte Vorgaben zurück, keiner auf einen Fehler im Spiel.
+
+## Schritt 1: angepasste Tests (geänderte Spezifikation)
+
+Kein Test wurde gelöscht. Angepasst wurde nur, wo `docs/ARCHITEKTUR.md` oder die Verträge heute etwas anderes vorgeben:
+- Befehlssignatur: `receive_move(target, facing, use_cover, run)`, dazu `receive_stop` und `receive_rejoin` in den Test-Attrappen.
+- Sichtsystem statt feste Sichtweite: Die Zielwahl-Tests melden den Gegner zuerst in das Lagebild des Trupps (neue Helfer `reveal_to`, `let_vision_run`, `knows` in `tests/framework/integration_case.gd`). Neu: Ein unbekannter Gegner wird nicht gewählt.
+- Mündungsfeuer: bis 500 m (`VisionConfig.FIRING_REVEAL_RANGE`) statt 400 m. Liegend in Deckung jetzt 48 m.
+- Tödlichkeit: 50 % statt 70 % (`test_lethal_boundary`, `test_lethal_ratio_statistics`).
+- Sichtlinie Auge zu Auge: Die Sandsackmauer im Test ist 1,3 m statt 1,0 m hoch.
+- `SoldierPosture.set_override` wirkt sofort (siehe Frage 1).
+- Steuerungstests: Feinde halten das Feuer, Zielmarkierungen werden gezielt gezählt, ein Feind muss gesehen sein, bevor er sich anklicken lässt.
+
+## Schritt 2: neue Tests
+
+| Block | Dateien | Tests | Ergebnis |
+|---|---|---|---|
+| A Sichtsystem | `unit/test_vision_detection.gd`, `unit/test_vision_knowledge.gd`, `integration/test_vision_line_of_sight.gd`, `integration/test_vision_system.gd`, `integration/test_fog_of_war.gd`, `system/test_vision_startup.gd` | 88 | Fund A1 (behoben), Frage 2 |
+| B Einzelbefehle | `integration/test_single_orders.gd`, Auswahlrahmen in `system/test_controls_and_hud.gd` | 50 | grün |
+| C Rennen und Halt | `integration/test_run_and_halt.gd` | 26 | grün |
+| D Steuerung und HUD | `system/test_controls_and_hud.gd` | 33 | grün |
+| E Bewegung | `integration/test_soldier_motor.gd` | 19 | grün |
+| F Audio | `unit/test_audio_logic.gd`, `integration/test_audio_events.gd` | 49 | Fund F1 (offen) |
+| G Grafik-Verträge | `unit/test_graphics_contracts.gd`, `system/test_terrain_contract.gd`, `integration/test_combat_effects.gd` | 32 | grün |
+| H Kleinere Lücken | `unit/test_small_gaps.gd`, `integration/test_small_gaps.gd`, `system/test_screen_raycaster.gd` | 32 | grün |
+
+## Funde
+
+### Hoch
+Keine.
+
+### Mittel
+- **F1 (offen, zuständig: Audio-Design).** Für die Befehlsarten `run`, `stop` und `rejoin` gibt es keine Stimmen. `HANDOFF.md` nennt sie seit dem 19.12. abends als Teil von `order_issued`; `GameEventSoundMapper` bildet daraus `voices/de/run`, `voices/ru/run`, `voices/de/stop`, `voices/ru/stop`, `voices/de/rejoin`, `voices/ru/rejoin`. Diese sechs Ordner fehlen unter `assets/audio/voices/`. Folge im Spiel: Rennen, Halt und Eingliedern bleiben stumm, ohne Fehlermeldung. Roter Test: `integration/test_audio_events.gd::test_contract_voice_sounds_exist_for_every_order_kind`. Nicht behoben, weil die Korrektur neue Klangdateien braucht und der Auftrag das Laden neuer Assets ausschließt; `espeak-ng` war hier nicht installiert. Zu tun: Rufe für die drei Befehlsarten in `tools/audio_gen/make_placeholders.py` (`PHRASES`) ergänzen, Dateien erzeugen. Die Muster `voices/de/*/ph_*.wav` und `voices/ru/*/ph_*.wav` in `LIZENZEN.md` decken sie bereits ab.
+
+### Niedrig
+- **A1 (behoben, zuständig: Gameplay-Logic, `scripts/combat/line_of_sight.gd`).** `LineOfSight.visibility_between` lieferte 0, wenn die Sichtlinie durch genau acht dämpfende Hindernisse ging, auch wenn dahinter alles frei war. Acht Zäune ergeben nach Vorgabe 0,85^8 = 27 %. Ursache: Nach dem achten Hindernis wurde nicht mehr geprüft, ob die Linie frei ist. Korrektur: ein zusätzlicher Prüfdurchlauf. Test: `integration/test_vision_line_of_sight.gd::test_eight_fences_multiply`, jetzt grün.
+- **T1 (behoben, zuständig: Testing-QA, `tests/framework/sandbox.gd`).** Im Gesamtlauf meldete die Sandbox zweimal „Navigationsnetz nicht bereit". Mit `--fixed-fps` laufen Physikschritte ungebremst, 60 Schritte Wartezeit reichten dem nebenläufigen NavigationServer nicht immer. Die Sandbox wartet jetzt zusätzlich in Echtzeit (höchstens rund 2 s). In drei Läufen danach kein Auftreten mehr.
+- **S1 aus Runde 3 (nicht mehr reproduzierbar).** `integration/test_step_up.gd::test_all_movement_speeds_climb_step` war in allen fünf Gesamtläufen dieser Runde grün. Am Spielcode wurde dafür in dieser Runde nichts geändert.
+
+## Fragen zur Spezifikation
+
+1. **`SoldierPosture.set_override` wirkt sofort.** So steht es im Code-Kommentar, `docs/ARCHITEKTUR.md` sagt dazu nichts. Der alte Test `test_preview_has_no_side_effects` wurde entsprechend umgebaut. Bitte in der Architektur festhalten.
+2. **Obergrenze der Hindernisse auf einer Sichtlinie.** Die Architektur sagt: Dämpfungen multiplizieren sich, unter 10 % ist die Linie gesperrt. Danach wären 9 bis 14 Zäune noch offen (23 % bis 10 %). Der Code sperrt ab dem neunten Hindernis (`VisionConfig.MAX_OBSTACLES = 8`). Welche Regel gilt? Markiert als übersprungener Test `test_nine_fences_open_question`. Am Spiel nichts geändert.
+3. **Modell-Attrappe ohne Hooks.** `Soldier._model` ist als `SoldierModel` typisiert. Eine Attrappe ohne `set_running`, `set_aiming`, `play_reload` lässt sich deshalb nicht einsetzen; der Fall „Modell bietet die Methode nicht an" ist nur über `_call_model` mit einem unbekannten Methodennamen geprüft. Soll der Vertrag ein Modell ohne diese Methoden wirklich erlauben?
+4. **Ergänzung für `HANDOFF.md`, Gelände (Datei nicht geändert).** „Grabensohle y = −1,2" gilt für die begehbare Fläche der Graben-Bausteine (`Earthworks`). Das Gelände darunter liegt bei −1,45. Vorschlag: im Vertrag ergänzen, dass `Terrain.height_at` im Graben nicht die Sohle liefert.
+5. **Ergänzung für `HANDOFF.md`, Audio.** `GameEvents.enemy_spotted` hat keinen Klang; ist einer geplant? `voices/*/retreat` gibt es als Klang, aber keinen Befehl dazu.
+
+## Was fehlt oder nur eingeschränkt geprüft ist
+
+- **Straßen eben auf y = 0:** nicht geprüft. Die Karte enthält keine Knoten mit Straßenkoordinaten, und das Format der Farbmasken ist nicht dokumentiert. Dorf, Spawnzonen und Grabenlinien sind geprüft.
+- **Hänge höchstens 40°:** geprüft für das ganze Höhenraster außer 16 × 8 m um jedes Grabensegment und 8 m um jeden Krater-Deckungspunkt (dort sind steile Wände gewollt). Kein Verstoß.
+- **F8 und F9/F10 „nur im Debug-Build":** Die Tests laufen im Debug-Build. Geprüft ist, dass das Verhalten an `OS.is_debug_build()` hängt, nicht der Export-Build selbst.
+- **`EdgeScroller.get_input`:** Headless hat das Fenster keinen Fokus und keine Mausposition. Geprüft ist nur der Wertebereich und „ohne Fokus kein Scrollen", nicht die vier Ränder.
+- **`CommandBar` und `SquadIcon`:** Knöpfe und Icons werden über ihre Signale und `_gui_input` ausgelöst, nicht über echte Mausklicks durch die GUI. Das Zeichnen der Icons ist nicht geprüft.
+- **Audio:** kein Klangtest (headless ohne Ton). Nicht abgedeckt, weil nicht im Auftrag genannt: `AmbiencePlayer`, `ListenerRig`, `AudioBuses`, die Verzögerung in `AudioFacade.play_at`/`play_layered`.
+- **Lizenzliste:** geprüft über die Muster in der ersten Tabellenspalte von `LIZENZEN.md`, nicht Datei für Datei von Hand.
+
+## Balancing (nur gemessen, nichts geändert)
+
+3-Minuten-Gefecht, Gefallene Deutsche : Sowjets (Angreifer : Verteidiger im Graben):
+
+| Lauf | Gefallene | Schüsse D / S | erster Gefallener nach |
+|---|---|---|---|
+| Schritt 0 | 20 : 0 | 879 / 1372 | 17,0 s |
+| nach Schritt 1 | 20 : 0 | 589 / 1282 | 14,8 s |
+| nach den neuen Tests | 20 : 1 | 513 / 993 | 4,5 s |
+| nach Korrektur, Lauf 1 | 20 : 0 | 635 / 735 | 8,0 s |
+| nach Korrektur, Lauf 2 | 20 : 0 | 487 / 1135 | 14,0 s |
+| nach Korrektur, Lauf 3 | 20 : 0 | 544 / 960 | 13,9 s |
+
+Auch mit dem Sichtsystem bleibt es bei 20:0 bzw. 20:1 für die Verteidiger. Die Entscheidung des Nutzers steht weiter aus.
+
+## Geänderte Dateien außerhalb von `tests/`
+
+- `scripts/combat/line_of_sight.gd` (Gameplay-Logic, Fund A1)
+- `docs/QA_AUFTRAG_TESTLUECKEN.md` (neu, Auftragstext)
+
+Hinweis: `tests/.tmp_append.md` liegt als Überbleibsel im Repository und wurde nicht angefasst.

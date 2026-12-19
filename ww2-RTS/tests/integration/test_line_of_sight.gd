@@ -37,7 +37,11 @@ func test_trees_do_not_block_sight() -> void:
 func test_target_in_cover_visible_over_own_sandbags() -> void:
 	var a := lone_soldier(Faction.Id.GERMAN, Vector3(0, 0, 80))
 	var b := lone_soldier(Faction.Id.SOVIET, Vector3(0, 0, -20))
-	sandbox.add_wall(Vector3(0, 0, -18.8), Vector3(4, 1.0, 0.6), &"sandbags")  # 1,2 m vor B
+	# Angepasst in Runde 4: Sicht geht seit dem Sichtsystem von Auge zu Auge (hockend 1,1 m),
+	# nicht mehr zur Körpermitte (0,85 m). Die Sandsäcke sind deshalb 1,3 m statt 1,0 m hoch;
+	# über eine 1,0-m-Brustwehr schaut ein Hockender hinweg und ist dann auch zu sehen
+	# (siehe test_vision_line_of_sight.gd).
+	sandbox.add_wall(Vector3(0, 0, -18.8), Vector3(4, 1.3, 0.6), &"sandbags")  # 1,2 m vor B
 	await set_stance(b, Stance.Id.CROUCH)
 	await set_stance(a, Stance.Id.PRONE)
 	await wait_frames(2)

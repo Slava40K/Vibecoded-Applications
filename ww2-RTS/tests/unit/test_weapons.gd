@@ -65,13 +65,18 @@ func test_balance_counterparts_similar() -> void:
 
 
 func test_range_vs_sight() -> void:
-	# Spezifikation seit 19.12. abends: Gewehre/MG erreichen mit der größten Reichweite jedes
-	# sichtbare Ziel (auch Schießende auf 400 m), MPs reichen deutlich weniger weit als die Sicht.
-	var reveal := NearestVisibleTargetSelector.SIGHT_RANGE * NearestVisibleTargetSelector.FIRING_VISIBILITY
+	# Spezifikation seit dem Sichtsystem (19.12. abends, VisionConfig): Gewehre/MG erreichen mit
+	# der größten Reichweite jedes sichtbare Ziel (auch Schießende, die ihr Mündungsfeuer bis
+	# 500 m verrät), MPs reichen deutlich weniger weit als die Sicht auf Stehende (400 m).
+	# Angepasst in Runde 4: vorher SIGHT_RANGE 250 m × FIRING_VISIBILITY 1,6 des Zielwählers.
+	var reveal := VisionConfig.FIRING_REVEAL_RANGE
+	assert_eq(reveal, 500.0, "Mündungsfeuer verrät bis 500 m")
+	assert_eq(VisionConfig.MAX_SIGHT_RANGE, 500.0, "Sicht höchstens 500 m")
 	for id in [&"kar98k", &"mosin", &"mg34", &"dp28"]:
 		assert_true(Weapons.get_weapon(id).max_range >= reveal, "%s größte Reichweite >= %.0f m" % [id, reveal])
+	var standing: float = VisionConfig.DETECTION_RANGE[Stance.Id.STAND]
 	for id in [&"mp40", &"ppsh41"]:
-		assert_true(Weapons.get_weapon(id).max_range < NearestVisibleTargetSelector.SIGHT_RANGE, "%s < Sichtweite" % id)
+		assert_true(Weapons.get_weapon(id).max_range < standing, "%s < Sichtweite auf Stehende" % id)
 
 
 func test_contract_range_values() -> void:
