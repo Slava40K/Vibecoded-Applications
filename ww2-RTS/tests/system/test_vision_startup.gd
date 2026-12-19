@@ -51,3 +51,16 @@ func test_hidden_enemy_cannot_be_picked() -> void:
 	for own in player_squads():
 		own.get_knowledge().report_seen(enemy, VisionService.now())
 	assert_eq(picker.enemy_squad_at(screen), enemy.get_squad(), "gesehener Gegner ist anklickbar")
+
+
+func test_no_hostile_icons_at_start() -> void:
+	# Der Test davor hat die Kamera verschoben und einen Feind gemeldet: zurücksetzen.
+	var rig := camera().get_parent().get_parent() as Node3D
+	var center := player_squads()[0].get_center()
+	rig.global_position = Vector3(center.x, rig.global_position.y, center.z)
+	await wait_seconds(VisionConfig.CONTACT_TIMEOUT + 0.5)
+	var layer := player_controller()._selection_box.get_parent().get_node("SquadIcons") as SquadIconLayer
+	for squad in enemy_squads():
+		assert_false((layer._icons[squad] as SquadIcon).visible, "ungesehener Feind: keine Raute")
+	for squad in player_squads():
+		assert_true((layer._icons[squad] as SquadIcon).visible, "eigener Trupp: Icon sichtbar")
