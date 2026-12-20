@@ -2,6 +2,22 @@
 
 Stand: 19.12.2026. Der Plan-Thread „Plan für WW2-Echtzeitstrategiespiel“ bleibt die Stelle, an der der Nutzer neue Arbeitsschritte vorgibt.
 
+## Agenten im Überblick
+
+| Agent (Thread) | Zuständig für | Besitzt vor allem |
+|---|---|---|
+| **Planung und Orchestrierung** (Plan-Thread und Koordinator) | Nimmt Aufträge des Nutzers entgegen, verteilt sie auf die Agenten, pflegt `HANDOFF.md`, gleicht mit GitHub ab und erstellt PRs auf Ansage | `HANDOFF.md`, GitHub-Abgleich |
+| **Gameplay-Logic** | Gesamter Spielcode: Steuerung, Soldaten, Trupps, Deckung, Sicht, Kampf, Granaten, Flagge, Gegner-KI, HUD | `scripts/` (außer Audio, Grafik, Terrain), `docs/ARCHITEKTUR.md` |
+| **Graphics-Modelling** | Modelle, Animationen, Texturen, Pixel-Shading, Licht, Effekte, Gore, Bausteine | `scenes/environment/`, `assets/` (Grafik), `scripts/units/soldier_model.gd` |
+| **Audio-Design** | Sounds, Stimmen, Abmischung, Busse, Lizenzliste | `assets/audio/`, `default_bus_layout.tres`, `scripts/audio/` |
+| **Terrain-Builder** | Karten und Gelände aus Skizzen, Kartenformat, Generator, Gräben, Marker | `maps_src/`, `scenes/maps/`, `tools/map_builder/`, `docs/KARTENFORMAT.md` |
+| **Testing-QA** | Tests, Fehlersuche, Grenzfälle, Berichte. Ändert keinen Spielcode, testet nur auf Anweisung des Nutzers | `tests/` |
+
+Die Einzelheiten stehen weiter unten unter „Zuständigkeiten“ und „Verträge zwischen beiden“. Der Nutzer gibt neue Arbeitsschritte im Plan-Thread vor.
+
+## Projektanweisungen des Nutzers
+- nutze immer das ponytail Plugin in diesem Projekt
+
 ## Projekt
 - Engine: Godot 4.8 (Forward+, Jolt Physics), Sprache GDScript mit Typangaben. Kosten: keine (nur kostenlose Werkzeuge und CC0-Assets).
 - Projektordner auf dem Windows-Rechner des Nutzers: `C:\Users\wjats\Documents\ww-2-rts` (über die Ordner-Werkzeuge erreichbar, in der VM unter `$HOME/mnt/ww-2-rts`). Nur in diesem Ordner arbeiten.
@@ -34,7 +50,7 @@ Spielbare Karte, 1–2 Infanterie-Trupps (8–12 Mann) pro Seite, Spieler gegen 
 ## Zwei Rechner, zwei Konten (ab 20.12.2026)
 Der Nutzer entwickelt abwechselnd von zwei Computern mit zwei Anthropic-Konten, je nachdem, wo das Nutzungslimit noch nicht erreicht ist. **GitHub (`slava40k/vibecoded-applications`, Ordner `ww2-RTS`) ist die gemeinsame Wahrheit**, nicht der lokale Ordner.
 - Beim Start einer Arbeitssitzung: Stand von `main` mit dem lokalen Ordner vergleichen. Liegt auf GitHub Neueres, zuerst das übernehmen, nie blind darüber schreiben.
-- Am Ende jedes Arbeitsschritts: Änderungen auf einen Branch pushen und per PR in `main` bringen. Nichts darf nur lokal liegen bleiben, sonst fehlt es auf dem anderen Rechner.
+- **Pull Requests nur auf ausdrückliche Anweisung des Nutzers** (Vorgabe vom 20.12.2026). Ein Arbeitsschritt endet nicht automatisch mit einem PR. Auch Commits und Pushes nur auf Anweisung. Vor einem Rechnerwechsel bittet der Nutzer darum, den Stand zu sichern, dann wird gepusht und der PR erstellt. Ohne diesen Schritt fehlt die Arbeit auf dem anderen Rechner.
 - Nur kleine, abgeschlossene Schritte mit klarer Commit-Nachricht. Nicht `.godot/`, `_transfer/` oder `_backup_*` einchecken.
 - Neue Zuständigkeiten, Verträge und offene Punkte stehen in dieser Datei. Wer etwas ändert, trägt es hier nach, weil Gesprächsverläufe auf dem anderen Rechner nicht sichtbar sind.
 - Gleichzeitig am selben Ort arbeiten nur Agenten eines Rechners. Der Wechsel erfolgt erst, wenn der Stand gepusht ist.
