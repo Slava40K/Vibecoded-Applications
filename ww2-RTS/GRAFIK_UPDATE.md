@@ -74,3 +74,7 @@ Worauf es ankommt:
 - Schützengräben (`trench.tscn`) sind unverändert.
 - Einschusslöcher, die auf Wänden oder am Boden zurückbleiben, gibt es noch nicht.
 - Das ponytail-Plugin aus den Projektanweisungen war auf diesem Konto nicht verfügbar und wurde deshalb nicht benutzt.
+
+## Nachtrag: Panzermodelle (20.12.2026)
+
+Auf diesem Stand bauen die Modelle für T-34, Panzer III und Panzer IV auf (`scripts/graphics/vehicles/*`, `scenes/vehicles/*`). Sie benutzen `PropMeshBuilder`, `PropMaterials` und den Pixel-Shader dieser Überarbeitung, ändern daran aber nichts. Aufbau, Schnittstelle für Gameplay, Vorschauszene und offene Punkte stehen in `PANZER_MODELLE.md`.
