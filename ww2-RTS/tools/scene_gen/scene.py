@@ -75,17 +75,26 @@ class Scene:
             lines.append("%s = %s" % (k, v))
         self.nodes.append("\n".join(lines))
 
-    def box(self, name, parent, size, pos, mat_name, rgb, collision=True, rot=0.0):
-        mesh = self.add_sub("BoxMesh", {
-            "material": 'SubResource("%s")' % self.mat(mat_name, rgb),
-            "size": "Vector3(%s, %s, %s)" % tuple(f(v) for v in size)})
-        self.node(name + "Mesh", "MeshInstance3D", parent, {
-            "transform": tf(*pos, rot_deg=rot), "mesh": 'SubResource("%s")' % mesh})
+    def box(self, name, parent, size, pos, mat_name, rgb, collision=True, rot=0.0, visual=True):
+        """Quader als Mesh und/oder Kollision. visual=False: nur die Kollision
+        (das sichtbare Modell baut dann ein Visual-Knoten, siehe visual())."""
+        if visual:
+            mesh = self.add_sub("BoxMesh", {
+                "material": 'SubResource("%s")' % self.mat(mat_name, rgb),
+                "size": "Vector3(%s, %s, %s)" % tuple(f(v) for v in size)})
+            self.node(name + "Mesh", "MeshInstance3D", parent, {
+                "transform": tf(*pos, rot_deg=rot), "mesh": 'SubResource("%s")' % mesh})
         if collision:
             shape = self.add_sub("BoxShape3D", {
                 "size": "Vector3(%s, %s, %s)" % tuple(f(v) for v in size)})
             self.node(name + "Col", "CollisionShape3D", parent, {
                 "transform": tf(*pos, rot_deg=rot), "shape": 'SubResource("%s")' % shape})
+
+    def visual(self, script_path, parent="."):
+        """Knoten 'Visual': Sein Skript (scripts/graphics/props/*_visual.gd) baut
+        das sichtbare Modell beim Start aus der Position des Bausteins."""
+        script = self.add_ext("Script", script_path)
+        self.node("Visual", "MeshInstance3D", parent, {"script": 'ExtResource("%s")' % script})
 
     def text(self):
         out = ["[gd_scene format=3]", ""]

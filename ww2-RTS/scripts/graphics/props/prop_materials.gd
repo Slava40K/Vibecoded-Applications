@@ -94,8 +94,10 @@ const DEFINITIONS: Dictionary = {
 		"pattern": Pattern.PLANKS_V, "dirt_height": 0.0},
 	&"shutter_brown": {"albedo": Color(0.36, 0.24, 0.17), "accent": Color(0.4, 0.37, 0.33), "accent_amount": 0.35,
 		"pattern": Pattern.PLANKS_V, "dirt_height": 0.0},
-	&"charred": {"albedo": Color(0.085, 0.08, 0.075), "accent": Color(0.44, 0.42, 0.39), "accent_amount": 0.4,
+	&"charred": {"albedo": Color(0.085, 0.08, 0.075), "accent": Color(0.25, 0.24, 0.225), "accent_amount": 0.28,
 		"pattern": Pattern.CHARRED, "dirt_height": 0.0, "grime_amount": 0.2},
+	&"wall_charred": {"albedo": Color(0.11, 0.1, 0.09), "accent": Color(0.27, 0.26, 0.24), "accent_amount": 0.3,
+		"pattern": Pattern.PLANKS_H, "dirt_height": 0.4, "grime_amount": 0.5, "streak_strength": 0.2},
 	# --- Mauern
 	&"wall_plaster_white": {"albedo": Color(0.8, 0.77, 0.68), "accent": Color(0.55, 0.3, 0.23), "accent_amount": 0.3,
 		"pattern": Pattern.PLASTER, "dirt_height": 0.55, "streak_strength": 0.35, "grime_amount": 0.45},
