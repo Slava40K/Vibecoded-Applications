@@ -369,3 +369,43 @@ func test_hud_reacts_to_real_match_end() -> void:
 	assert_true(paused, "Rundenende hält das Spiel an")
 	assert_true(hud._end_panel.visible, "Ende-Anzeige")
 	assert_eq(hud.process_mode, Node.PROCESS_MODE_ALWAYS, "Anzeige bleibt bedienbar, wenn pausiert")
+
+
+# --- Unentschieden (Gameplay-Logic, nach QA-Runde 6) ---------------------------------------
+
+func test_both_sides_wiped_out_at_once_is_a_draw() -> void:
+	var rules := _rules_node()
+	var ended := watch(rules.match_ended)
+	var global := watch(GameEvents.match_ended)
+	var blues := sandbox.spawn_squad("Deutsch", Faction.Id.GERMAN, Vector3(0, 0, 150), Vector3.FORWARD, 8)
+	var reds := sandbox.spawn_squad("Rot", Faction.Id.SOVIET, Vector3(0, 0, -150), Vector3.BACK, 8)
+	await wait_frames(3)
+	for s in blues.alive_soldiers() + reds.alive_soldiers():
+		kill(s)
+	await wait_frames(3)
+	assert_true(rules.is_over(), "Runde vorbei")
+	assert_eq(rules.get_winner(), ConquestRules.NO_WINNER, "kein Sieger")
+	assert_eq(ConquestRules.NO_WINNER, -1, "NO_WINNER = −1 (Vertrag mit HUD und Ton)")
+	assert_eq(ended.args, [[ConquestRules.NO_WINNER, &"draw"]], "match_ended(−1, draw), nur einmal")
+	assert_eq(global.count, 1, "GameEvents.match_ended einmal")
+
+
+func test_no_points_after_a_draw() -> void:
+	var rules := _rules_node(10.0)
+	var ended := watch(rules.match_ended)
+	rules._end(ConquestRules.NO_WINNER, &"draw")
+	rules.add_score(Faction.Id.GERMAN, 50.0)
+	assert_eq(rules.get_score(Faction.Id.GERMAN), 0.0, "nach dem Unentschieden keine Punkte")
+	assert_eq(ended.count, 1, "kein zweites Ende durch Punkte")
+	assert_eq(rules.get_winner(), ConquestRules.NO_WINNER, "bleibt unentschieden")
+
+
+func test_hud_shows_draw() -> void:
+	var hud := _hud_for(Faction.Id.GERMAN)
+	hud._on_match_ended(ConquestRules.NO_WINNER, &"draw")
+	var paused := get_tree().paused
+	get_tree().paused = false
+	assert_true(hud._end_panel.visible, "Ende-Anzeige")
+	assert_true(paused, "Spiel angehalten")
+	assert_true(hud._end_label.text.begins_with("Unentschieden"), "Text: %s" % hud._end_label.text)
+	assert_false(hud._end_label.text.contains("Sieg") or hud._end_label.text.contains("Niederlage"), "weder Sieg noch Niederlage")

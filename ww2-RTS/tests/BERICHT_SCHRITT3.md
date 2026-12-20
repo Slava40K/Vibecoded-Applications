@@ -290,6 +290,8 @@ Stand: Branch `sync/stand-runde6` (Commit 03a4128, lokaler Stand vom 20.12., 12:
 | nach Anpassung und neuen Tests, Lauf 1 | 755 | 744 | 8 | 2 | 1 |
 | Lauf 2 | 754 | 743 | 8 | 2 | 1 |
 | Lauf 3 | 754 | 744 | 7 | 2 | 1 |
+| nach den Korrekturen der Agenten (51b445b), Lauf 1 | 758 | 756 | 1 | 0 | 1 |
+| Lauf 2 | 758 | 756 | 1 | 0 | 1 |
 
 Lauf 1 enthielt noch die alten Graben-Tests (drei statt zwei). Der sporadische Fehler in Lauf 2 (`test_retargets_immediately_when_target_dies`) war ein Testproblem und ist behoben. Alle übrigen roten Tests sind echte Befunde (siehe unten).
 
@@ -303,7 +305,7 @@ Lauf 1 enthielt noch die alten Graben-Tests (drei statt zwei). Der sporadische F
 - **Testrahmen:** `map_case.gd` wartet nach `nav_ready` in Echtzeit, bis das Server-Netz an jeder Kachel liegt (Befund N2). Doppelte Deckungspunkte werden mit Namen gemeldet.
 - **Kampf:** `test_retargets_immediately_when_target_dies` tötet erst, wenn der Trupp zwei Gegner kennt.
 
-## Neue Tests (106)
+## Neue Tests (110)
 
 | Datei | Tests | Inhalt |
 |---|---|---|
@@ -318,6 +320,7 @@ Lauf 1 enthielt noch die alten Graben-Tests (drei statt zwei). Der sporadische F
 | `unit/test_graphics_contracts.gd` | +3 | Fahne: Vertrag, Tuchhöhe, Farbe |
 | `integration/test_audio_events.gd` | +3 | Flaggen- und Rundenend-Klänge vorhanden und richtig zugeordnet |
 | `integration/test_nav_tiles.gd` | +1 | nav_ready erst, wenn jede Kachel abfragbar ist (N2) |
+| Unentschieden | +4 | beide Seiten zugleich ausgelöscht: match_ended(−1, draw), keine Punkte danach, HUD "Unentschieden", Ton weder Sieg noch Niederlage |
 
 Außerdem von Hand geprüft: Ein Neubau mit `tools/map_builder/build_map.py` aus `maps_src/test_map` ergibt Byte für Byte die eingecheckte Szene und das Gelände.
 
@@ -337,3 +340,9 @@ Bestätigt behoben: G1, G2, N1, A1 (Runde 5). K2 (Runde 5) ist durch N2 erklärt
 - **K1 (offen).** Fence46 und Fence93 nicht am Boden. Test: `test_destructibles_valid`.
 - **H1 (Gameplay-Logic).** Taste R (Eingliedern) fehlt im Hilfetext. Test: `test_help_lists_the_player_keys`.
 - Hinweise ohne Test: gleichzeitiges Ausschalten beider Seiten ergibt immer Sieg Sowjetisch; `SoldierSeparation._tie_breaker` ist nicht gegenläufig.
+
+## Gegenprüfung nach den Korrekturen (Branch-Stand 51b445b)
+
+Behoben und grün: N2 und H1 (Gameplay-Logic, dazu Unentschieden und gegenläufiger Tie-Breaker), K1, K3, K4, K5 (Terrain-Builder, FlagCover entfällt, 265 Grabenplätze), P1 (Graphics-Modelling), F1 (Audio-Design). Der Flaggen-Test verlangt kein FlagCover mehr, nur mindestens vier Deckungsplätze im Radius.
+
+Neu und offen: **A2 (Audio-Design, niedrig, `game_event_sound_mapper.gd`, `_on_match_ended`).** Beim Unentschieden (winner −1) spielt die Niederlagen-Fanfare. Test: `test_draw_plays_neither_victory_nor_defeat`. Laut Audio lokal behoben, noch nicht auf dem Branch.

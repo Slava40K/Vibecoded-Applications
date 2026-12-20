@@ -392,3 +392,15 @@ func test_real_capture_point_reaches_the_sound() -> void:
 		GameEvents.disconnect(signal_name, Callable(mapper, GameEventSoundMapper._BINDINGS[signal_name]))
 	point.free()
 	assert_eq(_ids(), [&"ui/flag_gained"], "eingenommene Flagge klingt")
+
+
+func test_draw_plays_neither_victory_nor_defeat() -> void:
+	sandbox.spawn_squad("Spieler", Faction.Id.GERMAN, Vector3(0, 0, 60), Vector3.FORWARD, 8, true)
+	var mapper := GameEventSoundMapper.new(_service)
+	mapper.bind(GameEvents)
+	GameEvents.match_ended.emit(ConquestRules.NO_WINNER, &"draw")
+	for signal_name: StringName in GameEventSoundMapper._BINDINGS:
+		GameEvents.disconnect(signal_name, Callable(mapper, GameEventSoundMapper._BINDINGS[signal_name]))
+	assert_has(_ids(), &"<stop>", "Gefechtsklänge enden")
+	assert_not_has(_ids(), &"music/victory", "Unentschieden ist kein Sieg")
+	assert_not_has(_ids(), &"music/defeat", "Unentschieden ist keine Niederlage")
