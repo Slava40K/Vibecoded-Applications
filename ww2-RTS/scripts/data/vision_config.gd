@@ -18,12 +18,15 @@ extends Object
 ## Entdeckte Gegner kennt der ganze Trupp ([SquadKnowledge]).
 
 ## Harte Obergrenze der Sichtweite. Weiter sieht niemand.
-const MAX_SIGHT_RANGE: float = 500.0
+## (19.12.2026: auf Wunsch des Nutzers erst von 500 auf 350 m gesenkt, dann
+## auf ein Drittel davon: 120 m, Entdecken stehend 85 m, hockend 40 m,
+## liegend 17 m.)
+const MAX_SIGHT_RANGE: float = 120.0
 ## Entdeckungsreichweite je Haltung des Ziels (offenes Gelände, unbewegt).
 const DETECTION_RANGE: Dictionary = {
-	Stance.Id.STAND: 400.0,
-	Stance.Id.CROUCH: 200.0,
-	Stance.Id.PRONE: 80.0,
+	Stance.Id.STAND: 85.0,
+	Stance.Id.CROUCH: 40.0,
+	Stance.Id.PRONE: 17.0,
 }
 ## Faktor auf die Entdeckungsreichweite, wenn sich das Ziel bewegt.
 const MOVING_FACTOR: float = 1.25
@@ -47,7 +50,7 @@ const EDGE_DETECTION_CHANCE: float = 0.1
 const FIRING_REVEAL_TIME: float = 4.0
 ## Bis zu dieser Entfernung verrät Mündungsfeuer den Schützen sicher
 ## (Sichtlinie vorausgesetzt, Bewuchs dämpft auch hier).
-const FIRING_REVEAL_RANGE: float = 500.0
+const FIRING_REVEAL_RANGE: float = 120.0
 ## Ein bereits entdecktes Ziel wird bis zu dieser Vielfachen der
 ## Entdeckungsreichweite weiter verfolgt, solange die Sichtlinie besteht.
 const TRACKING_FACTOR: float = 1.5

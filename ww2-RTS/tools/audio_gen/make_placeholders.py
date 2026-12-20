@@ -42,6 +42,8 @@ PEAK = {
     "step": 0.16,     # -16 dBFS
     "world": 0.45,    # -7 dBFS
     "ui": 0.18,       # -15 dBFS
+    "explosion": 0.79,  # -2 dBFS, lautester Klang im Spiel
+    "explosion_far": 0.5,  # -6 dBFS
 }
 
 
@@ -226,6 +228,53 @@ def gunshot_far(kind, rng):
 
 
 # --------------------------------------------------------------------------
+# Granaten
+# --------------------------------------------------------------------------
+
+def explosion_near(rng):
+    """Handgranate nah: kurzer Knall, tiefer Druckstoss, Splitter, herabregnende Erde, Hall."""
+    length = 3.0
+    t = t_axis(0.8)
+    sweep = 70.0 * (1.0 + 2.0 * np.exp(-t / 0.02))
+    blast = np.sin(2 * math.pi * np.cumsum(sweep) / RATE) * env(0.8, 0.12, 0.002) * 1.2
+    body = lp(noise(0.8, rng), 1200) * env(0.8, 0.09, 0.001) * 2.5
+    snap = lp(noise(0.015, rng), 5000) * env(0.015, 0.003, 0.0002)
+    frags = np.zeros(int(0.6 * RATE))
+    for _ in range(25):  # Splitter schwirren
+        s0 = int(rng.uniform(0.01, 0.35) * RATE)
+        f = bp(noise(0.06, rng), rng.uniform(1200, 2500), 3.0) * env(0.06, 0.012, 0.002) * rng.uniform(0.05, 0.2)
+        frags[s0:s0 + len(f)] += f[: len(frags) - s0]
+    dry = soft_clip(mix(snap, blast, body, frags), 2.0)
+    dirt = delayed(debris(2.2, rng, 260, 2200) * 0.5, 0.25)
+    wet = reverb(dry, length, 0.85, 1800.0)
+    return pad(hp(lp(mix(dry, wet * 0.45, dirt), 6500), 30), length)
+
+
+def explosion_far(rng):
+    """Handgranate fern: dumpfer Schlag mit langem Nachrollen."""
+    length = 3.5
+    t = t_axis(1.0)
+    low = np.sin(2 * math.pi * 55.0 * t) * env(1.0, 0.2, 0.01)
+    boom = lp(noise(1.0, rng), 500) * env(1.0, 0.25, 0.01) * 2.0
+    core = soft_clip(mix(low, boom), 1.3)
+    rolls = mix(core, delayed(core, rng.uniform(0.4, 0.6), 0.4), delayed(core, rng.uniform(1.0, 1.4), 0.25))
+    wet = reverb(core, length, 1.0, 700.0)
+    return pad(hp(lp(mix(rolls, wet * 0.6), 1500), 30), length)
+
+
+def grenade_land(rng):
+    """Granate schlaegt auf: dumpfes Klonk auf Erde, kurzes Kullern."""
+    clonk = bp(noise(0.15, rng), rng.uniform(500, 700), 5.0) * env(0.15, 0.02, 0.0005) * 3.0
+    thud = lp(noise(0.1, rng), 400) * env(0.1, 0.015, 0.001) * 1.5
+    roll = np.zeros(int(0.5 * RATE))
+    for k in range(5):
+        s0 = int((0.12 + k * 0.07 + rng.uniform(-0.01, 0.01)) * RATE)
+        c = bp(noise(0.05, rng), rng.uniform(450, 650), 5.0) * env(0.05, 0.01) * (0.5 * 0.7 ** k)
+        roll[s0:s0 + len(c)] += c[: len(roll) - s0]
+    return pad(hp(mix(clonk, thud, roll, debris(0.2, rng, 10, 2000) * 0.4), 80), 0.6)
+
+
+# --------------------------------------------------------------------------
 # Einschlaege, Vorbeiflug
 # --------------------------------------------------------------------------
 
@@ -346,6 +395,8 @@ PHRASES = {
         "hold_fire": ["Feuer einstellen!", "Nicht schießen!"],
         "fire_at_will": ["Feuer frei!", "Freies Feuer!"],
         "suppressed": ["Kopf runter!", "Deckung!"],
+        "grenade_throw": ["Handgranate!", "Granate raus!"],
+        "grenade_warning": ["Granate!", "Achtung, Granate!"],
     },
     "ru": {
         "move": ["Есть!", "Вперёд!"],
@@ -355,6 +406,8 @@ PHRASES = {
         "hold_fire": ["Не стрелять!", "Прекратить огонь!"],
         "fire_at_will": ["Огонь по готовности!", "Стреляй!"],
         "suppressed": ["Ложись!", "Голову ниже!"],
+        "grenade_throw": ["Граната пошла!", "Бросаю!"],
+        "grenade_warning": ["Граната!", "Ложись, граната!"],
     },
 }
 ESPEAK_VOICE = {"de": "mb-de6", "ru": "ru"}
@@ -410,6 +463,12 @@ def main():
     for surface in ("ground", "earth", "wood", "stone", "metal", "water", "flesh"):
         for i in range(3):
             write(f"impacts/{surface}", f"ph_impact_{i + 1:02d}.wav", impact(surface, rng), PEAK["impact"])
+    for i in range(3):
+        write("explosions/grenade/near", f"ph_near_{i + 1:02d}.wav", explosion_near(rng), PEAK["explosion"])
+    for i in range(2):
+        write("explosions/grenade/far", f"ph_far_{i + 1:02d}.wav", explosion_far(rng), PEAK["explosion_far"])
+    for i in range(3):
+        write("world/grenade_land", f"ph_land_{i + 1:02d}.wav", grenade_land(rng), PEAK["impact"])
     for i in range(4):
         write("flyby", f"ph_flyby_{i + 1:02d}.wav", flyby(rng), PEAK["flyby"])
     for i in range(4):

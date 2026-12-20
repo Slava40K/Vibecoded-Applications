@@ -44,20 +44,18 @@ void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
-void fragment() {
-	// Pixelgröße an die Entfernung anpassen (wie Mipmaps), damit nichts flimmert.
-	float mpp = length(fwidth(world_pos.xz));
-	float lod = max(0.0, ceil(log2(max(mpp * texel_density * 1.5, 1e-4))));
-	float dens = texel_density / exp2(lod);
-	vec2 texel = floor(world_pos.xz * dens);
+// Farbe und Nässe (a) einer Pixel-Stufe mit "dens" Pixeln pro Meter.
+// Ton und Zufall hängen nur an der Pixelmitte in Metern, deshalb sieht eine
+// gröbere Stufe aus wie die vergrößerte feinere, statt ein neues Muster zu würfeln.
+vec4 terrain_level(vec2 xz, float dens, vec3 masks, out float dith) {
+	vec2 texel = floor(xz * dens);
 	vec2 p = (texel + 0.5) / dens;          // Mitte des Pixels in Metern
-	float d = bayer4(texel);
-	light_dither = d;
+	float d = bayer4(floor(p * texel_density));
+	dith = d;
 
-	float tone = px_tone(p) + (px_hash2(texel) - 0.5) * 0.06;
+	float tone = px_tone(p) + (px_hash2(floor(p * texel_density)) - 0.5) * 0.06;
 	// Ausgefranste Ränder: Maske mit Rauschen verschieben, dann hart schneiden.
 	float edge = (px_noise(p * 0.8) - 0.5) * 0.5 + (d - 0.5) * 0.15;
-	vec3 masks = use_masks ? COLOR.rgb : vec3(0.0);
 	float is_crater = step(0.5, masks.b + edge);
 	float is_mud = step(0.5, masks.r + edge);
 	float is_field = step(0.5, masks.g + edge);
@@ -65,7 +63,10 @@ void fragment() {
 	vec3 col = px_palette4(grass0, grass1, grass2, grass3, tone, d, dither_amount);
 	float wet = 0.0;
 	if (is_field > 0.5) {
-		float furrow = step(0.55, fract(p.x / 0.9));
+		// Furchen nur zeichnen, solange ein Pixel kleiner als eine halbe Furche ist,
+		// sonst entsteht beim Zoomen ein springendes Streifenmuster.
+		float fine = 1.0 - smoothstep(0.25, 0.45, 1.0 / dens);
+		float furrow = mix(0.45, step(0.55, fract(p.x / 0.9)), fine);
 		col = px_palette4(field0, field1, field2, field3, tone - furrow * 0.3, d, dither_amount);
 	}
 	if (is_mud > 0.5) {
@@ -77,9 +78,26 @@ void fragment() {
 		col = px_palette4(crater0, crater1, crater2, crater3, depth_tone, d, dither_amount);
 		wet = max(wet, step(depth_tone, 0.05));
 	}
-	ALBEDO = col;
-	ROUGHNESS = mix(1.0, 0.25, wet);   // Pfützen spiegeln den Himmel
-	SPECULAR = mix(0.2, 0.6, wet);
+	return vec4(col, wet);
+}
+
+void fragment() {
+	// Pixelgröße an die Entfernung anpassen (wie Mipmaps). Zwischen zwei Stufen
+	// wird weich überblendet, damit beim Zoomen nichts springt oder flackert.
+	float mpp = length(fwidth(world_pos.xz));
+	float lodf = max(0.0, log2(max(mpp * texel_density * 1.5, 1e-4)));
+	float l0 = floor(lodf);
+	float blend = smoothstep(0.15, 0.85, lodf - l0);
+	vec3 masks = use_masks ? COLOR.rgb : vec3(0.0);
+	float d0;
+	float d1;
+	vec4 a = terrain_level(world_pos.xz, texel_density / exp2(l0), masks, d0);
+	vec4 b = terrain_level(world_pos.xz, texel_density / exp2(l0 + 1.0), masks, d1);
+	vec4 c = mix(a, b, blend);
+	light_dither = mix(d0, d1, blend);
+	ALBEDO = c.rgb;
+	ROUGHNESS = mix(1.0, 0.25, c.a);   // Pfützen spiegeln den Himmel
+	SPECULAR = mix(0.2, 0.6, c.a);
 }
 
 void light() {

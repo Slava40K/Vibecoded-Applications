@@ -13,9 +13,10 @@ extends RefCounted
 ##
 ## Welche Voreinstellung (Bus, Reichweite, Vorrang …) ein Cue bekommt,
 ## bestimmen Schlüssel, die mit [method add_preset] eingetragen werden:
-## [br]1. [code]*/<letzter Ordner>[/code], z. B. [code]*/far[/code],
-## [br]2. der längste passende Pfadanfang, z. B. [code]weapons[/code],
-## [br]3. sonst der Standard-Cue ([method set_default_preset]).
+## [br]1. der vollständige Pfad, z. B. [code]explosions/grenade/far[/code],
+## [br]2. [code]*/<letzter Ordner>[/code], z. B. [code]*/far[/code],
+## [br]3. der längste passende Pfadanfang, z. B. [code]weapons[/code],
+## [br]4. sonst der Standard-Cue ([method set_default_preset]).
 
 ## Dateiendungen, die als Audiodatei gelten.
 const AUDIO_EXTENSIONS: PackedStringArray = ["wav", "ogg", "mp3"]
@@ -83,6 +84,8 @@ func _make_randomizer(streams: Array[AudioStream]) -> AudioStreamRandomizer:
 
 ## Sucht den passenden Prototyp für die Kennung [param rel] (Reihenfolge siehe Klassenbeschreibung).
 func _find_preset(rel: String) -> SoundCue:
+	if _presets.has(rel):
+		return _presets[rel]
 	var by_leaf := "*/" + rel.get_file()
 	if _presets.has(by_leaf):
 		return _presets[by_leaf]

@@ -15,6 +15,11 @@ extends Node
 @warning_ignore("unused_signal")
 signal world_geometry_changed
 
+## Die begehbare Geometrie hat sich nur in [param area] geändert (z. B. ein
+## umgestürzter Baum). Die Wegfindung rechnet nur die betroffenen Kacheln neu.
+@warning_ignore("unused_signal")
+signal world_geometry_changed_at(area: AABB)
+
 ## Die Wegfindung ist zum ersten Mal fertig berechnet; Bewegungsbefehle
 ## können nun ausgeführt werden.
 @warning_ignore("unused_signal")
@@ -62,3 +67,31 @@ signal order_issued(order_kind: StringName, faction: Faction.Id, position: Vecto
 ## Ein Baum oder Zaun wurde umgeworfen (Beginn des Fallens).
 @warning_ignore("unused_signal")
 signal tree_or_fence_fallen(object: Destructible)
+
+
+# ================================================================ Handgranaten
+# Vertrag mit "Audio-Design" und "Graphics-Modelling" (siehe HANDOFF.md).
+
+## Ein Soldat hat eine Granate geworfen (beim Loslassen, für den Ruf des Werfers).
+@warning_ignore("unused_signal")
+signal grenade_thrown(thrower: Soldier, from: Vector3, target: Vector3)
+
+## Eine Granate ist zum ersten Mal aufgeschlagen. [param surface] wie bei
+## [signal bullet_impact] (ground, earth, wood, stone, metal, water).
+@warning_ignore("unused_signal")
+signal grenade_landed(position: Vector3, surface: StringName)
+
+## [param soldier] hat eine gelandete Granate bemerkt und sucht Deckung
+## (einmal je Soldat, für den Warnruf "Granate!").
+@warning_ignore("unused_signal")
+signal grenade_warning(soldier: Soldier, position: Vector3)
+
+## Eine Explosion. [param power]: 1.0 = Handgranate (für Effekt und Klang).
+@warning_ignore("unused_signal")
+signal explosion(position: Vector3, power: float)
+
+## [param soldier] hat durch eine Explosion das Körperteil [param part]
+## verloren (&"head", &"arm_l", &"arm_r", &"leg_l", &"leg_r"). Kommt vor
+## [signal soldier_died] desselben Soldaten.
+@warning_ignore("unused_signal")
+signal soldier_dismembered(soldier: Soldier, position: Vector3, part: StringName)

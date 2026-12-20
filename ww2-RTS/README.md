@@ -17,7 +17,8 @@ Projekt in Godot öffnen und F5 drücken (Hauptszene: `scenes/maps/test_map.tscn
 - Icons über den Trupps: grau, hervorgehoben bei Auswahl; Raute über entdeckten Feinden
 - Rechte Maustaste ziehen: Blickrichtung festlegen; Alt + Rechtsklick: nur Formation, keine Deckung
 - V / C / X: stehen / hocken / liegen (gilt bis zum nächsten Deckungsbefehl)
-- Soldaten schießen selbst auf entdeckte Gegner in Reichweite; Sichtsystem mit höchstens 500 m Sichtweite, Gelände sperrt die Sicht, Bäume dämpfen sie; Nebel des Krieges blendet unentdeckte Gegner aus (Debug: F8)
+- Soldaten schießen selbst auf entdeckte Gegner in Reichweite; Sichtsystem mit höchstens 120 m Sichtweite (Entdecken stehend ab 85 m, hockend 40 m, liegend 17 m), Gelände sperrt die Sicht, Bäume dämpfen sie; Nebel des Krieges blendet unentdeckte Gegner aus (Debug: F8)
+- Handgranaten: Jeder Soldat hat eine (Wehrmacht Stielhandgranate 24, Rote Armee F-1) und wirft sie selbst auf bekannte Gegner in 8 bis 35 m; wer eine Granate landen sieht, sucht Deckung; Explosionen töten, verwunden und halten nieder, aus unter 1 m Nähe reißen sie oft Körperteile ab
 - Rechtsklick auf einen Gegner: Feuer auf diesen Trupp konzentrieren
 - H: Feuer halten ein/aus (zum Anschleichen)
 - Strg + Linksklick auf Baum oder Zaun: umwerfen (Testfunktion)
@@ -31,7 +32,7 @@ Projekt in Godot öffnen und F5 drücken (Hauptszene: `scenes/maps/test_map.tscn
 - `scenes/camera/` RTS-Kamera
 - `scripts/core/` Grundtypen, Autoloads (`InputSetup`, `GameEvents`, `SquadRegistry`), `GameSetup`
 - `scripts/commands/` Befehle (Command-Muster)
-- `scripts/combat/` Kampf: Trefferchance, Zielwahl, Sichtlinie, Schüsse; Platzhalter-Effekte
+- `scripts/combat/` Kampf: Trefferchance, Zielwahl, Sichtlinie, Schüsse; Handgranaten (`grenades/`); Platzhalter-Effekte
 - `scripts/units/` `Soldier` mit Zuständen, `Squad`, `SquadBuilder`, Strategien, Fabriken der Parteien, `SoldierModel` (Platzhalter-Modell)
 - `scripts/player/` `PlayerController` (Auswahl und Befehle)
 - `scripts/ui/` Auswahlrahmen, Trupp-Leiste, Hilfe

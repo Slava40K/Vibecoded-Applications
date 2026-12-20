@@ -1,0 +1,297 @@
+class_name SoldierGrenadier
+extends RefCounted
+## Handgranaten eines Soldaten: Vorrat, Entscheidung zum Wurf und Wurfablauf.
+##
+## Einzelverantwortung (SRP) neben [SoldierCombat]: Der Soldat wirft von
+## selbst, wenn ein Gegner in Wurfweite ist, dessen Position der Trupp
+## ungefähr kennt (gerade gesehen oder kürzlich verloren, [SquadKnowledge]).
+## Regeln:
+## - Jeder Soldat trägt [constant START_COUNT] Granate.
+## - Nicht näher als [method min_throw_distance] (eigene Splitter) und nicht,
+##   wenn ein Kamerad nahe am Ziel ist.
+## - Die Flugbahn muss frei sein (kein Dach, keine Wand, kein Baum im Weg).
+## - Pro Trupp höchstens ein Wurf je [constant Squad.GRENADE_INTERVAL]
+##   Sekunden ([method Squad.claim_grenade_throw]), damit nicht alle zehn
+##   Granaten auf einmal fliegen.
+## - Bevorzugt wird die Stelle mit den meisten bekannten Gegnern.
+## Getroffen wird ungefähr: Die Streuung wächst mit der Entfernung, mit der
+## Niederhaltung und bei verlorenem Kontakt.
+##
+## Vertrag mit "Graphics-Modelling" (optional): [code]SoldierModel.play_throw(target)[/code],
+## [code]get_hand_position()[/code], Konstante [code]THROW_RELEASE[/code].
+
+## Granaten je Soldat zu Beginn.
+const START_COUNT: int = 1
+## Abstand der Wurfentscheidungen in Sekunden.
+const DECISION_INTERVAL: float = 1.0
+## Dauer des ganzen Wurfs (Ausholen bis wieder schussbereit) in Sekunden.
+const THROW_DURATION: float = 1.0
+## Zeitpunkt des Loslassens, falls das Modell keinen eigenen angibt (s).
+const DEFAULT_RELEASE: float = 0.55
+## Abwurfwinkel über der Waagerechten in Grad.
+const THROW_ANGLE_DEG: float = 40.0
+## Sicherheitsabstand über den Todesradius hinaus (eigene Splitter, m).
+const SELF_SAFETY_MARGIN: float = 5.0
+## Kein Wurf, wenn ein Kamerad näher als Todesradius plus dies am Ziel ist (m).
+const FRIENDLY_MARGIN: float = 2.0
+## Gegner in diesem Umkreis (m) um eine Zielstelle zählen zusammen.
+const CLUSTER_RADIUS: float = 4.0
+## Größter Höhenunterschied zum Ziel (m).
+const MAX_HEIGHT_DIFFERENCE: float = 4.0
+## Grundstreuung, Streuung je Meter, Zuschläge für Niederhaltung und verlorenen Kontakt (m).
+const SCATTER_BASE: float = 1.0
+const SCATTER_PER_METER: float = 0.06
+const SCATTER_SUPPRESSED: float = 2.0
+const SCATTER_LOST_CONTACT: float = 2.0
+## Höchstzahl geprüfter Zielstellen je Entscheidung.
+const MAX_CANDIDATES: int = 3
+## Abschnitte bei der Prüfung der Flugbahn.
+const ARC_SEGMENTS: int = 10
+## Hindernisse so nah am Ziel (m) zählen nicht (die Granate soll ja dort
+## landen; bei einem Ziel im Graben streift sie sonst die Brustwehr).
+const ARC_TARGET_TOLERANCE: float = 2.5
+
+## Wurf begonnen ([param target] = Zielpunkt).
+signal throw_started(target: Vector3)
+
+## Der werfende Soldat.
+var _soldier: Soldier
+## Granatentyp der Partei.
+var _data: GrenadeData
+## Verbleibende Granaten.
+var _count: int = START_COUNT
+## Zufallsgenerator.
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## Restzeit bis zur nächsten Entscheidung (s).
+var _decide_left: float
+## Restzeit bis zum Loslassen (s); negativ = schon losgelassen oder kein Wurf.
+var _release_left: float = -1.0
+## Restzeit des Wurfs (s); 0 = kein Wurf.
+var _throw_left: float = 0.0
+## Zielpunkt des laufenden Wurfs (schon gestreut).
+var _target: Vector3 = Vector3.ZERO
+
+
+## Erzeugt die Granatenverwaltung für [param soldier].
+func _init(soldier: Soldier) -> void:
+	_soldier = soldier
+	_data = Grenades.for_faction(soldier.get_faction())
+	_rng.randomize()
+	_decide_left = _rng.randf_range(0.0, DECISION_INTERVAL)
+
+
+## Ein Schritt. [param may_throw] = der Soldat darf gerade von selbst kämpfen
+## (Zustand, Feuerbefehl, nicht unterwegs, nicht festgenagelt).
+func update(delta: float, may_throw: bool) -> void:
+	if _throw_left > 0.0:
+		_update_throw(delta)
+		return
+	if _count <= 0 or not may_throw:
+		return
+	_decide_left -= delta
+	if _decide_left > 0.0:
+		return
+	_decide_left = DECISION_INTERVAL
+	_try_start_throw()
+
+
+## Liefert [code]true[/code], solange ein Wurf läuft.
+func is_throwing() -> bool:
+	return _throw_left > 0.0
+
+
+## Liefert den Zielpunkt des laufenden Wurfs.
+func get_throw_target() -> Vector3:
+	return _target
+
+
+## Liefert die Zahl der verbleibenden Granaten.
+func get_count() -> int:
+	return _count
+
+
+## Liefert den Granatentyp.
+func get_data() -> GrenadeData:
+	return _data
+
+
+## Bricht einen laufenden Wurf ab (Tod vor dem Loslassen: die Granate bleibt unbenutzt).
+func cancel() -> void:
+	_throw_left = 0.0
+	_release_left = -1.0
+
+
+## Kleinste Wurfweite: Todesradius plus Sicherheitsabstand.
+func min_throw_distance() -> float:
+	return _data.kill_radius + SELF_SAFETY_MARGIN
+
+
+## Liefert die Abwurfgeschwindigkeit, mit der ein Körper von [param from]
+## unter [param angle_deg] Grad bei Schwerkraft [param gravity] nach [param to]
+## fliegt (Wurfparabel ohne Luftwiderstand). Liegt das Ziel zu hoch für den
+## Winkel, wird er steiler gewählt.
+static func launch_velocity(from: Vector3, to: Vector3, angle_deg: float, gravity: float) -> Vector3:
+	var flat := Vector3(to.x - from.x, 0.0, to.z - from.z)
+	var distance := maxf(flat.length(), 0.1)
+	var height := to.y - from.y
+	var theta := deg_to_rad(angle_deg)
+	theta = maxf(theta, atan2(height, distance) + deg_to_rad(15.0))
+	var denominator := 2.0 * pow(cos(theta), 2.0) * (distance * tan(theta) - height)
+	var speed := sqrt(gravity * distance * distance / maxf(denominator, 0.01))
+	return flat.normalized() * speed * cos(theta) + Vector3.UP * speed * sin(theta)
+
+
+# ================================================================ Entscheidung
+
+## Sucht eine Zielstelle und beginnt den Wurf, wenn eine passt.
+func _try_start_throw() -> void:
+	var squad := _soldier.get_squad()
+	if squad == null:
+		return
+	var now := VisionService.now()
+	var candidates := _candidate_positions(squad.get_knowledge(), now)
+	if candidates.is_empty():
+		return
+	for candidate: Dictionary in _ranked(candidates).slice(0, MAX_CANDIDATES):
+		var point: Vector3 = candidate["position"]
+		if _friend_near(point) or not _arc_is_clear(_hand_position(), point):
+			continue
+		if not squad.claim_grenade_throw(now):
+			return
+		_start_throw(_scattered(point, candidate["lost"]))
+		return
+
+
+## Liefert die bekannten Gegnerstellen in Wurfweite: [code]{position, lost}[/code].
+func _candidate_positions(knowledge: SquadKnowledge, now: float) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var points: Array[Dictionary] = []
+	for enemy: Soldier in knowledge.current_contacts(now):
+		points.append({"position": enemy.global_position, "lost": false})
+	for point: Vector3 in knowledge.last_known_positions(now):
+		points.append({"position": point, "lost": true})
+	var origin := _soldier.global_position
+	for entry: Dictionary in points:
+		var point: Vector3 = entry["position"]
+		var distance := Vector2(point.x - origin.x, point.z - origin.z).length()
+		if distance < min_throw_distance() or distance > _data.max_throw_range:
+			continue
+		if absf(point.y - origin.y) > MAX_HEIGHT_DIFFERENCE:
+			continue
+		result.append(entry)
+	return result
+
+
+## Ordnet die Stellen: zuerst die mit den meisten Gegnern im Umkreis, dann die nächste.
+func _ranked(candidates: Array[Dictionary]) -> Array[Dictionary]:
+	var origin := _soldier.global_position
+	for entry: Dictionary in candidates:
+		var point: Vector3 = entry["position"]
+		var cluster := 0
+		for other: Dictionary in candidates:
+			if point.distance_to(other["position"]) <= CLUSTER_RADIUS:
+				cluster += 1
+		entry["score"] = cluster * 100.0 - origin.distance_to(point)
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["score"] > b["score"])
+	return candidates
+
+
+## Liefert [code]true[/code], wenn ein lebender Kamerad nahe an [param point] ist.
+func _friend_near(point: Vector3) -> bool:
+	var danger := _data.kill_radius + FRIENDLY_MARGIN
+	for node in _soldier.get_tree().get_nodes_in_group(&"soldiers"):
+		var other := node as Soldier
+		if other and other != _soldier and other.get_faction() == _soldier.get_faction() and other.is_alive():
+			if Vector2(other.global_position.x - point.x, other.global_position.z - point.z).length() < danger:
+				return true
+	return false
+
+
+## Prüft die Wurfparabel von [param from] nach [param to] auf Hindernisse.
+func _arc_is_clear(from: Vector3, to: Vector3) -> bool:
+	var velocity := launch_velocity(from, to, THROW_ANGLE_DEG, _gravity())
+	var flat_speed := Vector2(velocity.x, velocity.z).length()
+	var duration := Vector2(to.x - from.x, to.z - from.z).length() / maxf(flat_speed, 0.1)
+	var space := _soldier.get_world_3d().direct_space_state
+	var previous := from
+	for i in range(1, ARC_SEGMENTS + 1):
+		var t := duration * i / ARC_SEGMENTS
+		var point := from + velocity * t + Vector3.DOWN * 0.5 * _gravity() * t * t
+		if point.distance_to(to) > ARC_TARGET_TOLERANCE:
+			var query := PhysicsRayQueryParameters3D.create(previous, point, LineOfSight.BLOCKING_MASK)
+			if not space.intersect_ray(query).is_empty():
+				return false
+		previous = point
+	return true
+
+
+## Streut den Zielpunkt [param point] (siehe Klassenbeschreibung).
+func _scattered(point: Vector3, lost: bool) -> Vector3:
+	var distance := _soldier.global_position.distance_to(point)
+	var radius := SCATTER_BASE + SCATTER_PER_METER * distance + SCATTER_SUPPRESSED * _soldier.get_suppression()
+	if lost:
+		radius += SCATTER_LOST_CONTACT
+	var offset := Vector2.from_angle(_rng.randf() * TAU) * sqrt(_rng.randf()) * radius
+	return point + Vector3(offset.x, 0.0, offset.y)
+
+
+# ================================================================ Wurf
+
+## Beginnt den Wurf auf [param target].
+func _start_throw(target: Vector3) -> void:
+	_target = target
+	_throw_left = THROW_DURATION
+	_release_left = _release_time()
+	_soldier.call_model(&"play_throw", [target])
+	throw_started.emit(target)
+
+
+## Zählt den Wurf herunter und lässt die Granate zur rechten Zeit los.
+func _update_throw(delta: float) -> void:
+	_throw_left -= delta
+	if _release_left >= 0.0:
+		_release_left -= delta
+		if _release_left < 0.0:
+			_release()
+	if _throw_left <= 0.0:
+		_throw_left = 0.0
+
+
+## Lässt die Granate los: erzeugen, abwerfen, melden.
+func _release() -> void:
+	if not _soldier.is_alive() or _count <= 0:
+		return
+	var world := _soldier.get_tree().current_scene
+	if world == null:
+		return
+	_count -= 1
+	var from := _hand_position()
+	var grenade := Grenade.new()
+	grenade.setup(_data, _soldier.get_faction())
+	world.add_child(grenade)
+	grenade.launch(from, launch_velocity(from, _target, THROW_ANGLE_DEG, _gravity()))
+	GameEvents.grenade_thrown.emit(_soldier, from, _target)
+
+
+## Liefert die Wurfhand: vom Modell, sonst Schulterhöhe vor dem Körper.
+func _hand_position() -> Vector3:
+	var model := _soldier.get_model()
+	if model and model.has_method(&"get_hand_position"):
+		return model.call(&"get_hand_position")
+	return _soldier.global_position + Vector3.UP * 1.6 - _soldier.global_basis.z * 0.3
+
+
+## Liefert den Zeitpunkt des Loslassens: Konstante des Modells oder [constant DEFAULT_RELEASE].
+func _release_time() -> float:
+	var model := _soldier.get_model()
+	if model and model.get_script():
+		var constants: Dictionary = (model.get_script() as Script).get_script_constant_map()
+		for key: Variant in constants:
+			if str(key) == "THROW_RELEASE":
+				return float(constants[key])
+	return DEFAULT_RELEASE
+
+
+## Liefert die Schwerkraft der Physik.
+static func _gravity() -> float:
+	return float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))

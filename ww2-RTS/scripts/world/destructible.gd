@@ -7,7 +7,8 @@ extends StaticBody3D
 ## animieren, Welt benachrichtigen). Unterklassen können einzelne Schritte
 ## über die Hook-Methoden [method _play_fall] und [method _on_fallen]
 ## anpassen, ohne den Ablauf zu ändern. [b]Observer[/b]: Nach dem Fallen
-## wird [signal GameEvents.world_geometry_changed] gesendet; die Wegfindung
+## wird [signal GameEvents.world_geometry_changed_at] mit dem betroffenen
+## Bereich gesendet; die Wegfindung
 ## reagiert darauf, ohne dass dieses Objekt sie kennt.
 ##
 ## Vertrag mit "Graphics-Modelling": Wurzelknoten ist ein [StaticBody3D]
@@ -38,6 +39,9 @@ const DEFAULT_TRAMPLEABLE_GROUPS: Array[StringName] = [&"fences"]
 
 ## Endwinkel des umgestürzten Objekts in Grad (fast flach am Boden).
 const FALL_ANGLE_DEG: float = 88.0
+## Halbe Kantenlänge (m) des Bereichs um den Fußpunkt, der nach dem Fallen
+## als geändert gemeldet wird (deckt auch einen umgestürzten hohen Baum ab).
+const FALLEN_AREA_RADIUS: float = 15.0
 
 ## [code]true[/code], sobald das Objekt umgeworfen wurde.
 var is_destroyed: bool:
@@ -111,9 +115,11 @@ func _play_fall(direction: Vector3) -> Tween:
 
 
 ## Hook: wird aufgerufen, wenn das Objekt liegt. Standard: der Welt mitteilen,
-## dass sich die begehbare Fläche geändert hat.
+## dass sich die begehbare Fläche rund um den Fußpunkt geändert hat.
 func _on_fallen() -> void:
-	GameEvents.world_geometry_changed.emit()
+	var r := FALLEN_AREA_RADIUS
+	var area := AABB(global_position - Vector3(r, r, r), Vector3(2.0 * r, 2.0 * r, 2.0 * r))
+	GameEvents.world_geometry_changed_at.emit(area)
 
 
 ## Liefert die Standard-Trefferzahl nach Szenengruppe (0 = kugelfest).
