@@ -23,6 +23,9 @@ extends RefCounted
 ## grenade_warning(soldier: Soldier, position: Vector3)   # einmal je Soldat, der Deckung sucht
 ## explosion(position: Vector3, power: float)              # 1.0 = Handgranate
 ## soldier_dismembered(soldier: Soldier, position: Vector3, part: StringName)
+## flag_captured(faction: int, position: Vector3)          # -1 neutralisiert, sonst Faction.Id
+## flag_contested(contested: bool, position: Vector3)
+## match_ended(winner: Faction.Id, reason: StringName)     # danach ist das Spiel pausiert
 ## [/codeblock]
 ## Signale, die es (noch) nicht gibt, werden übersprungen; so läuft der
 ## Dienst schon vor Schritt 3 der Spiellogik ohne Fehler.
@@ -55,6 +58,9 @@ const _BINDINGS: Dictionary[StringName, StringName] = {
 	&"grenade_warning": &"_on_grenade_warning",
 	&"explosion": &"_on_explosion",
 	&"soldier_dismembered": &"_on_soldier_dismembered",
+	&"flag_captured": &"_on_flag_captured",
+	&"flag_contested": &"_on_flag_contested",
+	&"match_ended": &"_on_match_ended",
 }
 
 ## Fassade, die die Klänge abspielt.
@@ -157,3 +163,32 @@ func _on_explosion(position: Vector3, power: float) -> void:
 ## Körperteil abgetrennt: kräftigerer Körpertreffer.
 func _on_soldier_dismembered(_soldier: Soldier, position: Vector3, _part: StringName) -> void:
 	_service.play_at(&"impacts/flesh", position, DISMEMBER_GAIN_DB)
+
+
+## Liefert die Partei des Spielers (erster vom Spieler gesteuerter Trupp)
+## oder -1, wenn es keinen gibt.
+static func player_faction() -> int:
+	var squads := SquadRegistry.get_player_squads()
+	return squads[0].get_faction() if not squads.is_empty() else -1
+
+
+## Flagge wechselt den Halter: Signal aus Sicht des Spielers (gewonnen, verloren, neutral).
+func _on_flag_captured(faction: int, _position: Vector3) -> void:
+	if faction < 0:
+		_service.play_ui(&"ui/flag_neutral")
+	elif faction == player_faction():
+		_service.play_ui(&"ui/flag_gained")
+	else:
+		_service.play_ui(&"ui/flag_lost")
+
+
+## Flagge wird umkämpft: kurzer Trommelhinweis, nur beim Beginn des Kampfs.
+func _on_flag_contested(contested: bool, _position: Vector3) -> void:
+	if contested:
+		_service.play_ui(&"ui/flag_contested")
+
+
+## Rundenende: laufende Gefechtsklänge beenden, dann Sieg- oder Niederlagen-Fanfare.
+func _on_match_ended(winner: Faction.Id, _reason: StringName) -> void:
+	_service.stop_combat_sounds()
+	_service.play_ui(&"music/victory" if int(winner) == player_faction() else &"music/defeat")

@@ -44,6 +44,8 @@ PEAK = {
     "ui": 0.18,       # -15 dBFS
     "explosion": 0.79,  # -2 dBFS, lautester Klang im Spiel
     "explosion_far": 0.5,  # -6 dBFS
+    "signal": 0.25,   # -12 dBFS, Hinweistoene der Flagge
+    "stinger": 0.4,   # -8 dBFS, Sieg/Niederlage
 }
 
 
@@ -383,6 +385,45 @@ def ui_click(rng):
 
 
 # --------------------------------------------------------------------------
+# Flagge und Rundenende (weiche Blechblaeser-Toene, keine schrillen Hoehen)
+# --------------------------------------------------------------------------
+
+def horn(freq, seconds, rng):
+    """Weicher Horn-Ton: bandbegrenzte Saegezahnwelle, Tiefpass, Vibrato, langsamer Einsatz."""
+    t = t_axis(seconds)
+    vib = 1.0 + 0.004 * np.sin(2 * math.pi * 5.0 * t)
+    phase = np.cumsum(freq * vib) / RATE
+    wave_ = sum(np.sin(2 * math.pi * k * phase) / k for k in range(1, 7))
+    shape = np.clip(t / 0.06, 0, 1) * np.clip((seconds - t) / 0.15, 0, 1)
+    return lp(wave_ * shape, 1400)
+
+
+def melody(notes, rng, room=0.6):
+    """Folge von (Frequenzen, Dauer)-Akkorden mit Hall."""
+    parts = []
+    for freqs, dur in notes:
+        parts.append(mix(*[horn(f, dur, rng) for f in freqs]))
+    x = np.concatenate(parts)
+    return mix(x, reverb(x, 1.2, room, 2000.0) * 0.35)
+
+
+def drum(rng, hits=2):
+    """Gedaempfte Trommelschlaege (Flagge umkaempft)."""
+    out = np.zeros(int(0.6 * RATE))
+    for k in range(hits):
+        t = t_axis(0.3)
+        tone = np.sin(2 * math.pi * 110 * (1 + 0.5 * np.exp(-t / 0.02)) * t) * env(0.3, 0.08, 0.002)
+        hit = mix(tone, lp(noise(0.3, rng), 900) * env(0.3, 0.03) * 0.6)
+        s0 = int(k * 0.18 * RATE)
+        out[s0:s0 + len(hit)] += hit[: len(out) - s0]
+    return out
+
+
+C3, D3, Eb3, E3, F3, G3, Ab3, A3, Bb3 = 130.8, 146.8, 155.6, 164.8, 174.6, 196.0, 207.7, 220.0, 233.1
+C4 = 261.6
+
+
+# --------------------------------------------------------------------------
 # Stimmen
 # --------------------------------------------------------------------------
 
@@ -469,6 +510,14 @@ def main():
         write("explosions/grenade/far", f"ph_far_{i + 1:02d}.wav", explosion_far(rng), PEAK["explosion_far"])
     for i in range(3):
         write("world/grenade_land", f"ph_land_{i + 1:02d}.wav", grenade_land(rng), PEAK["impact"])
+    write("ui/flag_gained", "ph_gained_01.wav", melody([([G3], 0.25), ([C4, G3, E3], 0.7)], rng), PEAK["signal"])
+    write("ui/flag_lost", "ph_lost_01.wav", melody([([G3], 0.25), ([Eb3, C3], 0.7)], rng), PEAK["signal"])
+    write("ui/flag_neutral", "ph_neutral_01.wav", melody([([D3, A3], 0.6)], rng), PEAK["signal"])
+    write("ui/flag_contested", "ph_contested_01.wav", drum(rng), PEAK["signal"])
+    write("music/victory", "ph_victory_01.wav",
+          melody([([C3, G3], 0.4), ([F3, A3], 0.4), ([G3, D3], 0.4), ([C3, E3, G3, C4], 1.6)], rng, 0.8), PEAK["stinger"])
+    write("music/defeat", "ph_defeat_01.wav",
+          melody([([C3, G3], 0.6), ([Ab3, Eb3], 0.6), ([G3, D3], 0.6), ([C3, Eb3, G3], 1.8)], rng, 0.8), PEAK["stinger"])
     for i in range(4):
         write("flyby", f"ph_flyby_{i + 1:02d}.wav", flyby(rng), PEAK["flyby"])
     for i in range(4):

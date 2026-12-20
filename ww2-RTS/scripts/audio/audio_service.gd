@@ -123,6 +123,13 @@ func play_layered(near_id: StringName, far_id: StringName, position: Vector3, ex
 			_schedule(far, position, far_db, delay)
 
 
+## Beendet alle Klänge in der Welt und verwirft verzögerte (z. B. am Rundenende).
+## Klänge ohne Position (Oberfläche, Musik) laufen weiter.
+func stop_combat_sounds() -> void:
+	_delayed.clear()
+	_pool.stop_all_3d()
+
+
 ## Spielt den Cue [param id] ohne Position (Oberfläche).
 func play_ui(id: StringName) -> void:
 	var cue := _take(id)

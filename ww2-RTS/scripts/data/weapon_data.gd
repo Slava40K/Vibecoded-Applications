@@ -87,6 +87,21 @@ var tracer_every: int:
 	get:
 		return _tracer_every
 
+## Genauigkeitsfaktor beim Schießen im Gehen (0 = schießt im Gehen nicht).
+var walk_fire: float:
+	get:
+		return _walk_fire
+
+## Genauigkeitsfaktor beim Schießen im Rennen (0 = schießt im Rennen nicht).
+var run_fire: float:
+	get:
+		return _run_fire
+
+## Größte Entfernung (m), auf die in Bewegung geschossen wird.
+var moving_range: float:
+	get:
+		return _effective_range * _moving_reach
+
 ## [code]true[/code] bei Waffen mit Feuerstößen (MP, MG).
 var is_automatic: bool:
 	get:
@@ -107,6 +122,9 @@ var _burst_max: int
 var _burst_pause: float
 var _suppression_power: float
 var _tracer_every: int
+var _walk_fire: float
+var _run_fire: float
+var _moving_reach: float
 
 
 ## Erzeugt einen Waffentyp aus [param p_id] und dem Datensatz [param data]
@@ -127,3 +145,17 @@ func _init(p_id: StringName, data: Dictionary) -> void:
 	_burst_pause = data["burst_pause"]
 	_suppression_power = data["suppression"]
 	_tracer_every = data["tracer_every"]
+	_walk_fire = data.get("walk_fire", 0.0)
+	_run_fire = data.get("run_fire", 0.0)
+	_moving_reach = data.get("moving_reach", 0.0)
+
+
+## Liefert den Genauigkeitsfaktor in Bewegung ([param running] = rennen).
+func moving_fire_factor(running: bool) -> float:
+	return _run_fire if running else _walk_fire
+
+
+## Liefert [code]true[/code], wenn mit dieser Waffe in Bewegung geschossen
+## werden darf ([param running] = rennen).
+func can_fire_moving(running: bool) -> bool:
+	return moving_fire_factor(running) > 0.0

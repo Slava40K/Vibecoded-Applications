@@ -89,7 +89,9 @@ var _combat: SoldierCombat
 var _grenadier: SoldierGrenadier
 ## Restzeit (s), in der sich der Soldat vor einer Granate flach hingeworfen hat.
 var _dive_left: float = 0.0
-## Granaten (Instanz-IDs), vor denen der Soldat schon reagiert hat.
+## Granaten, vor denen der Soldat schon reagiert hat: gerundete Landestelle ->
+## Spielzeit der Explosion. Abgelaufene Einträge zählen nicht mehr, damit eine
+## spätere Granate an derselben Stelle wieder bemerkt wird.
 var _noticed_grenades: Dictionary = {}
 ## Zufallsgenerator für Treffer.
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -330,10 +332,16 @@ func receive_blast(direction: Vector3, lethal: bool, parts: Array[StringName] = 
 ## in [param fuse_left] Sekunden explodiert, und reagiert nach [param delay]
 ## Sekunden (Schrecksekunde, siehe [GrenadeAlarm]). Jede Granate nur einmal.
 func notice_grenade(point: Vector3, data: GrenadeData, fuse_left: float, delay: float) -> void:
-	var key := point.snapped(Vector3(0.5, 0.5, 0.5))
-	if not is_alive() or _noticed_grenades.has(key):
+	if not is_alive():
 		return
-	_noticed_grenades[key] = true
+	var now := VisionService.now()
+	for old_key: Vector3 in _noticed_grenades.keys():
+		if float(_noticed_grenades[old_key]) <= now:
+			_noticed_grenades.erase(old_key)
+	var key := point.snapped(Vector3(0.5, 0.5, 0.5))
+	if _noticed_grenades.has(key):
+		return
+	_noticed_grenades[key] = now + fuse_left
 	get_tree().create_timer(delay, false, true).timeout.connect(
 		_evade_grenade.bind(point, data, fuse_left - delay))
 
@@ -509,7 +517,9 @@ func _physics_process(delta: float) -> void:
 	var desired := state.physics_update(delta)
 	# Der Zustand kann während physics_update gewechselt haben (z. B. Ankunft).
 	state = _states.get_current()
-	var may_engage := state.can_engage() and not is_holding_fire() and not _running
+	# In Bewegung schießt nur, wessen Waffe das erlaubt (siehe [constant Weapons.MOVING_FIRE]).
+	var may_engage := state.can_engage() and not is_holding_fire() \
+		and (not state.is_moving() or _weapon.can_fire_moving(_running))
 	_combat.update(delta, may_engage and not _grenadier.is_throwing())
 	_grenadier.update(delta, may_engage and is_alive() and not state.is_moving() and not _combat.is_pinned() and _dive_left <= 0.0)
 	_dive_left = maxf(_dive_left - delta, 0.0)
@@ -522,7 +532,7 @@ func _physics_process(delta: float) -> void:
 	var stance := _posture.resolve(automatic, is_alive() and _combat.is_pinned(), _running and moving)
 
 	_turn_towards(desired if moving else _look_direction(), delta)
-	_apply_velocity(desired, delta)
+	_apply_velocity(_with_separation(desired), delta)
 	_trample_fences()
 	if is_alive() or not _model.has_method(&"play_death"):
 		_call_model(&"set_running", [_running and moving])
@@ -604,6 +614,18 @@ func _turn_towards(look: Vector3, delta: float) -> void:
 		return
 	var target_yaw := atan2(-look.x, -look.z)
 	rotation.y = lerp_angle(rotation.y, target_yaw, 1.0 - exp(-TURN_SPEED * delta))
+
+
+## Ergänzt [param desired] um das Ausweichen vor Kameraden
+## ([SoldierSeparation]), ohne schneller zu werden als gewollt. Haltung,
+## Blickrichtung und Animation richten sich weiter nach [param desired].
+func _with_separation(desired: Vector3) -> Vector3:
+	var push := SoldierSeparation.push_for(self, desired)
+	if push == Vector3.ZERO:
+		return desired
+	var result := desired + push
+	var limit := maxf(desired.length(), push.length())
+	return result.limit_length(limit)
 
 
 ## Übernimmt die waagerechte Geschwindigkeit [param desired], ergänzt die

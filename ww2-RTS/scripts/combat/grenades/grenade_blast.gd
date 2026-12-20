@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## Regeln je Soldat (Abstand zur Körpermitte, Deckung über eine Sichtlinie
 ## vom Explosionspunkt zum Körper; Gelände, Gräben und Mauern schützen ganz,
-## Bäume und Zäune zur Hälfte):
+## auch aus nächster Nähe, Bäume und Zäune zur Hälfte):
 ## - Näher als [constant DISMEMBER_DISTANCE] (waagerecht zu den Füßen): tot,
 ##   mit [constant DISMEMBER_CHANCE] reißt es Körperteile ab.
 ## - Bis zum Todesradius: tot mit [constant KILL_CHANCE], sonst verwundet.
@@ -76,15 +76,15 @@ func _affect(soldier: Soldier, point: Vector3, data: GrenadeData) -> void:
 	soldier.add_suppression(clampf(1.3 * (1.0 - distance / (data.wound_radius * SUPPRESSION_FACTOR)) + 0.3, 0.0, 1.0))
 	if distance > data.wound_radius:
 		return
+	var exposure := _exposure(point, body)
+	if exposure <= 0.0:
+		return  # feste Deckung schützt auch aus nächster Nähe (z. B. Mauer dazwischen)
 	var direction := (soldier.global_position - point).normalized() + Vector3.UP * 0.3
 	var feet := soldier.global_position
 	var flat := Vector2(feet.x - point.x, feet.z - point.z).length()
 	if flat < DISMEMBER_DISTANCE and absf(feet.y - point.y) < DISMEMBER_HEIGHT:
 		var parts := _roll_parts(flat) if _rng.randf() < DISMEMBER_CHANCE else ([] as Array[StringName])
 		soldier.receive_blast(direction, true, parts)
-		return
-	var exposure := _exposure(point, body)
-	if exposure <= 0.0:
 		return
 	if distance <= data.kill_radius:
 		soldier.receive_blast(direction, _rng.randf() < KILL_CHANCE * exposure)

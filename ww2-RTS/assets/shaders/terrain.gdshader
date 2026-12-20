@@ -47,7 +47,7 @@ void vertex() {
 // Farbe und Nässe (a) einer Pixel-Stufe mit "dens" Pixeln pro Meter.
 // Ton und Zufall hängen nur an der Pixelmitte in Metern, deshalb sieht eine
 // gröbere Stufe aus wie die vergrößerte feinere, statt ein neues Muster zu würfeln.
-vec4 terrain_level(vec2 xz, float dens, vec3 masks, out float dith) {
+vec4 terrain_level(vec2 xz, float dens, vec3 masks, float wall, out float dith) {
 	vec2 texel = floor(xz * dens);
 	vec2 p = (texel + 0.5) / dens;          // Mitte des Pixels in Metern
 	float d = bayer4(floor(p * texel_density));
@@ -78,6 +78,10 @@ vec4 terrain_level(vec2 xz, float dens, vec3 masks, out float dith) {
 		col = px_palette4(crater0, crater1, crater2, crater3, depth_tone, d, dither_amount);
 		wet = max(wet, step(depth_tone, 0.05));
 	}
+	// Grabenwand (vierte Maske im Alpha-Kanal): feuchter, dunkler Lehm
+	if (step(0.5, wall + edge * 0.5) > 0.5) {
+		col = px_palette4(crater0, crater1, mud1, mud2, tone - 0.1, d, dither_amount);
+	}
 	return vec4(col, wet);
 }
 
@@ -89,10 +93,11 @@ void fragment() {
 	float l0 = floor(lodf);
 	float blend = smoothstep(0.15, 0.85, lodf - l0);
 	vec3 masks = use_masks ? COLOR.rgb : vec3(0.0);
+	float wall = use_masks ? COLOR.a : 0.0;
 	float d0;
 	float d1;
-	vec4 a = terrain_level(world_pos.xz, texel_density / exp2(l0), masks, d0);
-	vec4 b = terrain_level(world_pos.xz, texel_density / exp2(l0 + 1.0), masks, d1);
+	vec4 a = terrain_level(world_pos.xz, texel_density / exp2(l0), masks, wall, d0);
+	vec4 b = terrain_level(world_pos.xz, texel_density / exp2(l0 + 1.0), masks, wall, d1);
 	vec4 c = mix(a, b, blend);
 	light_dither = mix(d0, d1, blend);
 	ALBEDO = c.rgb;

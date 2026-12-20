@@ -1,0 +1,144 @@
+// Testkarte 1000 × 1000 m (Terrain-Builder). Format: docs/KARTENFORMAT.md
+// Bauen: python3 tools/map_builder/build_map.py maps_src/test_map
+// Koordinaten in Metern, Mitte (0, 0); x nach Osten, z nach Süden (Spieler im Süden, Gegner im Norden).
+// Rechteck = [x0, x1, z0, z1], Vieleck = [[x, z], [x, z], ...], Linie = "punkte": [[x, z], ...]
+{
+  "format": 1,
+  "name": "test_map",
+  "szene": "res://scenes/maps/test_map.tscn",
+  "vorlage": "res://scenes/maps/test_map.tscn",
+  "gelaende_datei": "test_map_terrain",
+  "wurzel": "TestMap",
+  "groesse_m": 1000,
+  "seed": 1944,
+
+  "relief": {
+    // Höhenbild: 16-Bit-Graustufen, 1 Pixel = 1 m (1001 × 1001), Zeile 0 = Norden.
+    // Enthält nur die natürlichen Höhen; Dörfer, Straßen und Startzonen ebnet der Generator ein,
+    // Krater und Gräben gräbt er selbst. Ursprünglich erzeugt aus:
+    //   Rauschen Amplitude 14 m, Seed 11, plus Höhenzug West (x -390, 13 m), Höhe Nordost (360/-260, 10 m),
+    //   Rücken Südwest (-180/380, 7 m), Rücken Südost (150/330, 6 m).
+    "bild": "relief.png", "min_m": -7.8, "max_m": 15.8,
+    "huegel": [],                // zusätzliche Hügel/Senken auf das Bild legen, z. B. {"x": 0, "z": 0, "hoehe_m": 5, "breite_m": 40}
+    "eben_uebergang_m": 25,
+    "rand_abflachung_m": 40
+  },
+
+  "startzonen": [
+    {"seite": "spieler", "bereich": [-60, 60, 385, 485], "freihalten_m": 10},
+    {"seite": "gegner",  "bereich": [-60, 60, -485, -385], "freihalten_m": 10}
+  ],
+
+  "strassen": [
+    {"name": "Nord-Süd",        "punkte": [[0, -500], [0, 500]],            "breite_m": 6, "eben_m": 7, "baumfrei_m": 9},
+    {"name": "Ost-West",        "punkte": [[-450, 0], [450, 0]],            "breite_m": 5, "eben_m": 6, "baumfrei_m": 6},
+    {"name": "Weiler Nordost",  "punkte": [[0, -250], [250, -250], [250, 0]], "breite_m": 5, "eben_m": 7, "baumfrei_m": 7},
+    {"name": "Weiler Südwest",  "punkte": [[-250, 0], [-250, 260]],         "breite_m": 6, "eben_m": 7, "baumfrei_m": 7}
+  ],
+
+  "felder": [
+    [-150, -60, 30, 120], [60, 160, 40, 110], [40, 140, -120, -50], [-160, -80, -140, -60],
+    [170, 235, -200, -140], [-200, -140, 150, 210], [-120, -30, 250, 330], [40, 150, 280, 360], [300, 420, -420, -330]
+  ],
+
+  "doerfer": [
+    {"name": "Dorf Mitte", "eben": [-60, 60, -35, 35],
+     "haeuser": [[-18, -12, 90], [16, -14, -90], [-16, 14, 90], [17, 13, -90], [-40, -4, 0], [40, 2, 180]]},
+    {"name": "Weiler Nordost", "eben": [210, 290, -370, -210],
+     "haeuser": [[238, -270, 90], [262, -268, -90], [238, -240, 90], [262, -238, -90]]},
+    {"name": "Weiler Südwest", "eben": [-290, -210, 190, 300],
+     "haeuser": [[-262, 240, 90], [-238, 238, -90], [-262, 212, 90], [-238, 214, -90]]}
+  ],
+
+  "zaeune": [
+    // an den Dorfstraßen
+    {"punkte": [[-5.5, -45], [-5.5, -6]]}, {"punkte": [[-5.5, 6], [-5.5, 45]]},
+    {"punkte": [[244.5, -290], [244.5, -215]]}, {"punkte": [[-255.5, 195], [-255.5, 262]]},
+    {"punkte": [[5.5, -45], [5.5, -6]]}, {"punkte": [[5.5, 6], [5.5, 45]]},
+    {"punkte": [[255.5, -290], [255.5, -215]]}, {"punkte": [[-244.5, 195], [-244.5, 262]]},
+    // Gärten hinter den Häusern
+    {"punkte": [[-27, -18], [-27, -6]], "luecken": 0.2},
+    {"punkte": [[25, -20], [25, -8]], "luecken": 0.2},
+    {"punkte": [[-25, 8], [-25, 20]], "luecken": 0.2},
+    {"punkte": [[26, 7], [26, 19]], "luecken": 0.2},
+    {"punkte": [[229, -276], [229, -264]], "luecken": 0.2},
+    {"punkte": [[271, -274], [271, -262]], "luecken": 0.2},
+    {"punkte": [[229, -246], [229, -234]], "luecken": 0.2},
+    {"punkte": [[271, -244], [271, -232]], "luecken": 0.2},
+    {"punkte": [[-271, 234], [-271, 246]], "luecken": 0.2},
+    {"punkte": [[-229, 232], [-229, 244]], "luecken": 0.2},
+    {"punkte": [[-271, 206], [-271, 218]], "luecken": 0.2},
+    {"punkte": [[-229, 208], [-229, 220]], "luecken": 0.2}
+  ],
+
+  // [x, z, Drehung] oder [x, z, Drehung, Schutz]: mit Schutz zwei Deckungspunkte dahinter
+  "sandsaecke": [
+    [-8, 28, 0], [8, 30, 0], [-25, -30, 180], [25, -32, 180],
+    [245, -215, 180], [255, -290, 180], [-245, 270, 0], [-255, 190, 0],
+    [-10, 4, 0, 0.6], [10, -4, 180, 0.6], [4, 10, 0, 0.6], [-4, -10, 180, 0.6]   // rund um die Flagge
+  ],
+
+  "graeben": {
+    "seed": 1916,
+    "stellungen": [
+      {"seite": "sued",
+       "feuerlinie": [[-235, -85, 140], [-79, 75, 132], [81, 233, 146]],
+       "mg_buchten": [1, 7, 15, 21], "ausfall_buchten": [4, 11, 18],
+       "verbindungsgraeben_x": [-150, 25, 160], "zweite_linie": [-160, 160, 235]},
+      {"seite": "nord",
+       "feuerlinie": [[-232, -90, -148], [-84, 70, -158], [76, 236, -145]],
+       "mg_buchten": [2, 8, 14, 20], "ausfall_buchten": [5, 12, 17],
+       "verbindungsgraeben_x": [-130, -20, 140], "zweite_linie": [-170, 150, -240]}
+    ],
+    "linien": []
+  },
+
+  "krater": {
+    "deckung_ab_radius_m": 2.5, "deckung_schutz": 0.5,
+    "felder": [
+      {"name": "Artillerie Niemandsland", "bereich": [-380, 380, -145, 135], "anzahl": 45,  "radius_m": [3.0, 4.5]},
+      {"name": "Mörser Niemandsland",     "bereich": [-400, 400, -150, 140], "anzahl": 130, "radius_m": [1.8, 2.6]},
+      {"name": "Mörser im Dorf",          "bereich": [-60, 60, -35, 35],     "anzahl": 15,  "radius_m": [1.8, 2.6]},
+      {"name": "Weiler Nordost",          "bereich": [200, 300, -380, -200], "anzahl": 25,  "radius_m": [1.8, 2.6]},
+      {"name": "vereinzelt",              "bereich": [-460, 460, -460, 460], "anzahl": 25,  "radius_m": [2.5, 4.0]}
+    ]
+  },
+
+  "waelder": [
+    {"name": "Großer Wald West (Höhenzug)", "bereich": [-480, -300, -420, 380], "anzahl": 420},
+    {"name": "Wald Ost",                    "bereich": [300, 480, -120, 260],   "anzahl": 190},
+    {"name": "Wald Nord",                   "bereich": [-260, -90, -470, -310], "anzahl": 90},
+    {"name": "Wäldchen Südost",             "bereich": [140, 300, 150, 300],    "anzahl": 70},
+    {"name": "Wäldchen Nordfelder",         "bereich": [60, 200, -440, -330],   "anzahl": 60},
+    {"name": "Gehölz Niemandsland",         "bereich": [-120, -40, -95, -45],   "anzahl": 25},
+    {"name": "Gehölz vor Spielerstellung",  "bereich": [70, 130, 170, 230],     "anzahl": 25}
+  ],
+  "baumreihen": [
+    {"name": "an der Ost-West-Straße",      "punkte": [[-200, 10], [213, 10]],  "abstand_m": 7, "streuung_m": 1},
+    {"name": "Straße zum Nordost-Weiler",   "punkte": [[261, -240], [261, -8]], "abstand_m": 8, "streuung_m": 1}
+  ],
+  "einzelbaeume": [
+    {"bereich": [-480, 480, -480, 480], "anzahl": 50}
+  ],
+
+  "rauch": [
+    {"name": "SmokeHouse1",   "x": 16,   "z": -14,  "skala": 1.0},
+    {"name": "SmokeHouse5",   "x": 40,   "z": 2,    "skala": 1.0},
+    {"name": "SmokeHamletNE", "x": 262,  "z": -268, "skala": 1.2},
+    {"name": "SmokeFar1",     "x": 110,  "z": -180, "skala": 1.6},
+    {"name": "SmokeFar2",     "x": -320, "z": -60,  "skala": 1.8},
+    {"name": "SmokeFar3",     "x": 380,  "z": 60,   "skala": 1.6}
+  ],
+
+  // Vertrag mit Gameplay-Logic: Blickrichtung = lokale −Z des Markers
+  "marker": {
+    "PlayerSquad1":   {"x": -15, "z": 430,  "blick": "nord"},
+    "PlayerSquad2":   {"x": 15,  "z": 430,  "blick": "nord"},
+    "EnemySquad1":    {"x": -15, "z": -430, "blick": "sued"},
+    "EnemySquad2":    {"x": 15,  "z": -430, "blick": "sued"},
+    "EnemyPosition1": {"graben": "nord", "nahe_x": -10},
+    "EnemyPosition2": {"graben": "nord", "nahe_x": 10},
+    "Flag":           {"x": 0,   "z": 0}
+  },
+  "kamera": {"x": 0, "z": 440}
+}

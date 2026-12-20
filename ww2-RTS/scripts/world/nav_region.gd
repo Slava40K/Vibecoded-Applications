@@ -111,7 +111,7 @@ func _initial_bake() -> void:
 	_parse_source()
 	_bounds = bake_bounds if bake_bounds.has_volume() else _source.get_bounds()
 	var first := _tile_of(_bounds.position)
-	var last := _tile_of(_bounds.end)
+	var last := _tile_of(_last_point_of(_bounds))
 	for x in range(first.x, last.x + 1):
 		for z in range(first.y, last.y + 1):
 			var coord := Vector2i(x, z)
@@ -212,11 +212,18 @@ func _tile_of(point: Vector3) -> Vector2i:
 	return Vector2i(floori(point.x / TILE_SIZE), floori(point.z / TILE_SIZE))
 
 
+## Liefert den letzten Punkt, der noch in [param box] liegt: knapp vor dem
+## Ende, damit eine Karte bis genau 500 m nicht eine leere Kachelreihe
+## dahinter bekommt (das Ende einer Box gehört zur nächsten Kachel).
+static func _last_point_of(box: AABB) -> Vector3:
+	return box.end - Vector3(0.001, 0.0, 0.001)
+
+
 ## Alle vorhandenen Kacheln, die [param area] (plus Rand) berühren.
 func _tiles_touching(area: AABB) -> Array[Vector2i]:
 	var grown := area.grow(TILE_BORDER)
 	var first := _tile_of(grown.position)
-	var last := _tile_of(grown.end)
+	var last := _tile_of(_last_point_of(grown))
 	var result: Array[Vector2i] = []
 	for x in range(first.x, last.x + 1):
 		for z in range(first.y, last.y + 1):
