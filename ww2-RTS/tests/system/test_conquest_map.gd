@@ -64,21 +64,18 @@ func test_start_positions_are_equally_far_from_the_flag() -> void:
 	assert_true(absf(player - enemy) <= 0.05 * player, "gleich weit zur Flagge: Spieler %.0f m, Gegner %.0f m" % [player, enemy])
 
 
-func test_flag_cover_points_lie_inside_the_capture_radius() -> void:
-	var root := scene.get_node_or_null(^"FlagCover")
-	assert_not_null(root, "Knoten FlagCover")
-	if root == null:
-		return
+## Runde 6: Deckung an der Flagge bringen die Sandsackstellungen selbst mit
+## (FlagCover entfällt nach K3). Geprüft: genug Deckungsplätze im Radius, alle
+## auf dem Wegnetz.
+func test_enough_cover_inside_the_capture_radius() -> void:
 	var flag := _flag()
 	var count := 0
-	for node in root.get_children():
+	for node in get_tree().get_nodes_in_group(&"cover_points"):
 		var cover := node as CoverPoint
-		assert_not_null(cover, "%s ist ein Deckungspunkt" % node.name)
-		if cover == null:
+		if cover == null or not flag.contains(cover.global_position):
 			continue
 		count += 1
-		assert_true(flag.contains(cover.global_position), "%s im Eroberungsradius" % cover.name)
-		assert_true(_nav_gap(cover.global_position) < 0.5, "%s auf dem Wegnetz (%.2f m)" % [cover.name, _nav_gap(cover.global_position)])
+		assert_true(_nav_gap(cover.global_position) < 0.5, "%s auf dem Wegnetz (%.2f m)" % [cover.get_path(), _nav_gap(cover.global_position)])
 	assert_true(count >= CapturePoint.MAX_CAPTURERS, "genug Deckung an der Flagge (%d)" % count)
 
 

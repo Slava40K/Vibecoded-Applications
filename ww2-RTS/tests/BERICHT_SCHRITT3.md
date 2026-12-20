@@ -312,7 +312,7 @@ Lauf 1 enthielt noch die alten Graben-Tests (drei statt zwei). Der sporadische F
 | `integration/test_soldier_separation.gd` | 10 | Radien im Stand und Lauf, nur seitlich an Stehenden vorbei, Stockwerke, Gefallene, Deckung, Höchstgeschwindigkeit, Trupp ohne Überlappung |
 | `unit/test_moving_fire.gd` | 7 | MOVING_FIRE vollständig, MG nur im Stand, Faktoren je Gattung, moving_range, MP am besten, Gewehr ca. 100 m |
 | `integration/test_target_selection.gd` | +3 | Zielwahl in Bewegung bis moving_range, im Stand volle Reichweite, MG in Bewegung ohne Ziel |
-| `system/test_conquest_map.gd` | 9 | Start an den Markern, Flagge am Marker und auf dem Netz, gleich weit zur Flagge, FlagCover im Radius, Regeln und Anzeige verbunden, KI führt beide Trupps, KI rückt vor, Hilfefenster, Marker wie in karte.json |
+| `system/test_conquest_map.gd` | 9 | Start an den Markern, Flagge am Marker und auf dem Netz, gleich weit zur Flagge, genug Deckung im Radius, Regeln und Anzeige verbunden, KI führt beide Trupps, KI rückt vor, Hilfefenster, Marker wie in karte.json |
 | `system/test_controls_and_hud.gd` | +4 | Einzel-Icon (erscheint, Klick und Shift-Klick, verschwindet beim Eingliedern und Tod, nicht für Gegner) |
 | `unit/test_help_text.gd` | 5 | Hilfetext passt zu Radius, Punkten, Sichtweiten, Gewehr in Bewegung, Wurfweite und Tasten |
 | `unit/test_graphics_contracts.gd` | +3 | Fahne: Vertrag, Tuchhöhe, Farbe |
