@@ -20,6 +20,7 @@ const HELP_TEXT: String = "Ziel\n" \
 	+ "  Linksklick auf Soldat oder Rahmen ziehen: Trupp wählen (Shift = dazu)\n" \
 	+ "  Doppelklick auf Soldat: nur diesen Soldaten wählen (Shift = dazu)\n" \
 	+ "  Eigenständige Soldaten haben ein kleines hellblaues Icon: anklicken zum Auswählen\n" \
+	+ "  R: eigenständige Soldaten wieder eingliedern\n" \
 	+ "  1 / 2: Trupp wählen\n" \
 	+ "  Rechtsklick: hingehen, Deckung in der Nähe wird automatisch besetzt\n" \
 	+ "  Doppel-Rechtsklick: hinrennen\n" \

@@ -9,8 +9,8 @@ extends Node
 
 ## Ein Punktestand hat sich geändert.
 signal score_changed(faction: Faction.Id, score: float)
-## Die Runde ist entschieden.
-signal match_ended(winner: Faction.Id, reason: StringName)
+## Die Runde ist entschieden (winner −1 = unentschieden, reason score, elimination oder draw).
+signal match_ended(winner: int, reason: StringName)
 
 ## Punkte je Sekunde und gehaltener Flagge.
 @export var points_per_second: float = 1.0
@@ -19,15 +19,20 @@ signal match_ended(winner: Faction.Id, reason: StringName)
 
 ## Punkte je Partei.
 var _scores: Dictionary = { Faction.Id.GERMAN: 0.0, Faction.Id.SOVIET: 0.0 }
-## Sieger oder -1, solange die Runde läuft.
-var _winner: int = -1
+## Kein Sieger: Runde läuft noch oder endete unentschieden.
+const NO_WINNER: int = -1
+
+## Sieger oder [constant NO_WINNER].
+var _winner: int = NO_WINNER
+## Ist die Runde vorbei?
+var _over: bool = false
 ## Hatte jede Partei schon einmal Soldaten? (Erst dann zählt "alle gefallen".)
 var _seen_soldiers: Dictionary = {}
 
 
 ## Zählt Punkte und prüft das Rundenende.
 func _physics_process(delta: float) -> void:
-	if _winner >= 0:
+	if _over:
 		return
 	for node in get_tree().get_nodes_in_group(&"capture_points"):
 		var point := node as CapturePoint
@@ -38,7 +43,7 @@ func _physics_process(delta: float) -> void:
 
 ## Schreibt [param faction] [param amount] Punkte gut und prüft den Sieg.
 func add_score(faction: Faction.Id, amount: float) -> void:
-	if _winner >= 0:
+	if _over:
 		return
 	_scores[faction] = minf(float(_scores[faction]) + amount, score_to_win)
 	score_changed.emit(faction, _scores[faction])
@@ -51,17 +56,18 @@ func get_score(faction: Faction.Id) -> float:
 	return _scores[faction]
 
 
-## Liefert den Sieger oder -1, solange die Runde läuft.
+## Liefert den Sieger oder [constant NO_WINNER] (Runde läuft oder unentschieden).
 func get_winner() -> int:
 	return _winner
 
 
 ## Liefert [code]true[/code], wenn die Runde entschieden ist.
 func is_over() -> bool:
-	return _winner >= 0
+	return _over
 
 
 ## Eine Partei ohne lebende Soldaten (nachdem sie welche hatte) verliert.
+## Fallen beide zugleich, endet die Runde unentschieden.
 func _check_elimination() -> void:
 	var alive := { Faction.Id.GERMAN: 0, Faction.Id.SOVIET: 0 }
 	for squad in SquadRegistry.get_all():
@@ -69,16 +75,22 @@ func _check_elimination() -> void:
 	for faction: Faction.Id in alive:
 		if alive[faction] > 0:
 			_seen_soldiers[faction] = true
+	var beaten: Array[Faction.Id] = []
 	for faction: Faction.Id in alive:
 		if alive[faction] == 0 and _seen_soldiers.has(faction):
-			_end(Faction.opponent_of(faction), &"elimination")
-			return
+			beaten.append(faction)
+	if beaten.size() >= 2:
+		_end(NO_WINNER, &"draw")
+	elif beaten.size() == 1:
+		_end(Faction.opponent_of(beaten[0]), &"elimination")
 
 
-## Beendet die Runde mit dem Sieger [param winner].
-func _end(winner: Faction.Id, reason: StringName) -> void:
-	if _winner >= 0:
+## Beendet die Runde mit dem Sieger [param winner] ([constant NO_WINNER] =
+## unentschieden).
+func _end(winner: int, reason: StringName) -> void:
+	if _over:
 		return
+	_over = true
 	_winner = winner
 	match_ended.emit(winner, reason)
 	GameEvents.match_ended.emit(winner, reason)

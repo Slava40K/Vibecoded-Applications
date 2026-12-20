@@ -92,7 +92,11 @@ static func _side_of(forward: Vector3, offset: Vector3) -> Vector3:
 	return side if side.dot(offset) >= 0.0 else -side
 
 
-## Liefert eine feste Richtung für zwei Soldaten am selben Punkt.
+## Liefert eine feste Richtung für zwei Soldaten am selben Punkt: aus der
+## kleineren Instanz-ID berechnet, für den anderen Soldaten umgedreht. So
+## schieben die beiden immer genau auseinander.
 static func _tie_breaker(soldier: Soldier, other: Soldier) -> Vector3:
-	var angle := float((soldier.get_instance_id() - other.get_instance_id()) % 628) / 100.0
-	return Vector3(cos(angle), 0.0, sin(angle))
+	var low := mini(soldier.get_instance_id(), other.get_instance_id())
+	var angle := float(absi(low) % 628) / 100.0
+	var direction := Vector3(cos(angle), 0.0, sin(angle))
+	return direction if soldier.get_instance_id() == low else -direction

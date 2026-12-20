@@ -84,10 +84,13 @@ func _refresh() -> void:
 
 
 ## Rundenende: Ergebnis zeigen und das Spiel anhalten.
-func _on_match_ended(winner: Faction.Id, reason: StringName) -> void:
-	var won := winner == _player_faction
-	var why := "Punktestand erreicht" if reason == &"score" else "alle Gegner ausgeschaltet" if won else "alle eigenen Soldaten gefallen"
-	_end_label.text = "%s\n%s gewinnt (%s)" % ["Sieg!" if won else "Niederlage", Faction.display_name(winner), why]
+func _on_match_ended(winner: int, reason: StringName) -> void:
+	if reason == &"draw":
+		_end_label.text = "Unentschieden\nBeide Seiten haben alle Soldaten verloren"
+	else:
+		var won := winner == _player_faction
+		var why := "Punktestand erreicht" if reason == &"score" else "alle Gegner ausgeschaltet" if won else "alle eigenen Soldaten gefallen"
+		_end_label.text = "%s\n%s gewinnt (%s)" % ["Sieg!" if won else "Niederlage", Faction.display_name(winner), why]
 	_end_panel.visible = true
 	get_tree().paused = true
 
