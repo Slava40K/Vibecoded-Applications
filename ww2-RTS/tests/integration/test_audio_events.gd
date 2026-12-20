@@ -10,7 +10,7 @@ class FakeService extends AudioFacade:
 	func play_at(id: StringName, position: Vector3, _extra_db: float = 0.0) -> void:
 		calls.append([id, position])
 
-	func play_layered(near_id: StringName, _far_id: StringName, position: Vector3) -> void:
+	func play_layered(near_id: StringName, _far_id: StringName, position: Vector3, _extra_db: float = 0.0) -> void:
 		calls.append([near_id, position])
 
 	func has_sound(_id: StringName) -> bool:
@@ -306,7 +306,8 @@ func test_contract_every_audio_file_is_licensed() -> void:
 
 func test_contract_every_sound_folder_is_used_or_known() -> void:
 	# Umgekehrte Richtung: geladene Kennungen folgen dem bekannten Schema.
-	var prefixes := ["weapons/", "impacts/", "voices/de/", "voices/ru/", "foley/", "world/", "ui/", "flyby", "ambience", "music"]
+	# Runde 5: "explosions/" (Handgranaten, 20.12.) ergänzt.
+	var prefixes := ["weapons/", "impacts/", "explosions/", "voices/de/", "voices/ru/", "foley/", "world/", "ui/", "flyby", "ambience", "music"]
 	for id in AudioService.get_sound_ids():
 		var ok := false
 		for prefix: String in prefixes:

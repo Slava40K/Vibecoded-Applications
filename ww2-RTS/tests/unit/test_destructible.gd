@@ -74,7 +74,8 @@ func test_bulletproof_when_zero() -> void:
 func test_knock_down_idempotent_and_hits_during_fall_ignored() -> void:
 	var tree := _make(&"trees")
 	var fallen := watch(GameEvents.tree_or_fence_fallen)
-	var geo := watch(GameEvents.world_geometry_changed)
+	var geo := watch(GameEvents.world_geometry_changed_at)
+	var full := watch(GameEvents.world_geometry_changed)
 	tree.knock_down(Vector3.RIGHT)
 	tree.knock_down(Vector3.LEFT)
 	for i in 100:
@@ -83,7 +84,13 @@ func test_knock_down_idempotent_and_hits_during_fall_ignored() -> void:
 	assert_eq(tree.collision_layer, 0, "keine Kollisionsebene mehr")
 	assert_false(tree.can_be_trampled(), "nicht mehr umlaufbar")
 	await wait_seconds(tree.fall_duration + 0.2)
-	assert_eq(geo["count"], 1, "world_geometry_changed genau einmal nach dem Fall")
+	assert_eq(geo["count"], 1, "world_geometry_changed_at genau einmal nach dem Fall")
+	assert_eq(full["count"], 0, "kein Neuberechnen der ganzen Karte (seit 20.12. nur noch der Bereich)")
+	if geo["count"] == 1:
+		var area: AABB = geo["args"][0][0]
+		assert_true(area.has_point(tree.global_position), "Bereich enthält den Fußpunkt")
+		assert_almost(area.size.x, 2.0 * Destructible.FALLEN_AREA_RADIUS, 0.001, "Bereich so breit wie 2 × FALLEN_AREA_RADIUS")
+		assert_true(area.size.x > 0.0 and area.size.y > 0.0 and area.size.z > 0.0, "Bereich hat Volumen")
 	var shape := tree.get_child(0) as CollisionShape3D
 	assert_true(shape.disabled, "Form deaktiviert")
 
@@ -109,7 +116,7 @@ func test_fall_with_degenerate_directions() -> void:
 func test_zero_fall_duration() -> void:
 	var fence := _make(&"fences")
 	fence.fall_duration = 0.0
-	var geo := watch(GameEvents.world_geometry_changed)
+	var geo := watch(GameEvents.world_geometry_changed_at)
 	fence.knock_down()
 	await wait_frames(3)
 	assert_eq(geo["count"], 1, "Fall mit Dauer 0 wird abgeschlossen")

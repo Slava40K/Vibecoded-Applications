@@ -18,9 +18,12 @@ func _all_alive(squads: Array[Squad]) -> Array[Soldier]:
 	return result
 
 
-func test_start_distance_is_about_255_m() -> void:
+func test_start_distance_is_beyond_sight() -> void:
+	# Runde 5: große Karte, Spieler bei z = +430, Gegner im Graben bei z = −160 (rund 590 m).
+	# Vorgabe: Beim Start sieht niemand niemanden; der Abstand muss über der Sichtweite liegen.
 	var d: float = player_squads()[0].get_center().distance_to(enemy_squads()[0].get_center())
-	assert_between(d, 230.0, 280.0, "Startabstand rund 255 m")
+	assert_true(d > VisionConfig.MAX_SIGHT_RANGE * 1.5, "Startabstand %.0f m deutlich über der Sichtweite %.0f m" % [d, VisionConfig.MAX_SIGHT_RANGE])
+	assert_between(d, 550.0, 650.0, "Startabstand rund 590 m (Startmarker, 20.12.)")
 
 
 func test_nobody_sees_anybody_at_start() -> void:

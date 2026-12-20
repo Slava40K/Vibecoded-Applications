@@ -129,29 +129,30 @@ func test_selector_focus_on_wiped_squad_falls_back() -> void:
 	assert_eq(sel.select(me, focus), other, "aufgeriebener Fokus → nächster lebender Gegner")
 
 
-func test_firing_soldier_visible_to_400m() -> void:
-	# Angepasst in Runde 4 (Sichtsystem): Die Sichtweite steht nicht mehr im Zielwähler
-	# (früher 250 m × 0,45 × 0,7, schießend 400 m), sondern in VisionConfig: liegend in
-	# Deckung 80 m × 0,6 = 48 m, Mündungsfeuer verrät 4 s lang bis 500 m. Der Test läuft
-	# jetzt innerhalb der Sandbox (385 m statt 390 m, die Karte ist 400 m groß) und über
-	# das echte Sichtsystem.
+func test_firing_soldier_revealed_within_flash_range() -> void:
+	# Ursprünglich H-Fund „Schießende auf 390 m unsichtbar“. Runde 4: Sichtsystem; Runde 5:
+	# Sicht und Mündungsfeuer auf 120 m gesenkt (Nutzer). Die Entfernungen kommen jetzt aus
+	# VisionConfig. Der frühere Teil „MP außer Reichweite“ entfällt: Die MP reicht 120 m,
+	# genauso weit wie das Mündungsfeuer.
 	var model := RealisticDetection.new()
-	var enemy := lone_soldier(Faction.Id.SOVIET, Vector3(0, 0, -190))
-	put_in_cover(enemy, sandbox.add_cover(Vector3(0, 0, -190), Vector3.BACK))
+	var flash := minf(VisionConfig.FIRING_REVEAL_RANGE, VisionConfig.MAX_SIGHT_RANGE)
+	var d := flash * 0.9
+	var hidden := VisionConfig.DETECTION_RANGE[Stance.Id.PRONE] * VisionConfig.COVER_FACTOR
+	var enemy := lone_soldier(Faction.Id.SOVIET, Vector3(0, 0, -d / 2.0))
+	put_in_cover(enemy, sandbox.add_cover(Vector3(0, 0, -d / 2.0), Vector3.BACK))
 	await set_stance(enemy, Stance.Id.PRONE)
-	assert_almost(model.max_reach(enemy), 80.0 * 0.6, 0.01, "liegend in Deckung, schießt nicht")
+	assert_almost(model.max_reach(enemy), hidden, 0.01, "liegend in Deckung, schießt nicht")
 	var sel := NearestVisibleTargetSelector.new(LineOfSight.new(sandbox.get_world_3d().direct_space_state))
-	var mg := lone_soldier(Faction.Id.GERMAN, Vector3(0, 0, 195), Vector3.FORWARD, 1)  # MG, 800 m
-	var smg := lone_soldier(Faction.Id.GERMAN, Vector3(3, 0, 195), Vector3.FORWARD, 0)  # MP, 120 m
+	var mg := lone_soldier(Faction.Id.GERMAN, Vector3(0, 0, d / 2.0), Vector3.FORWARD, 1)  # MG, 800 m
+	var smg := lone_soldier(Faction.Id.GERMAN, Vector3(3, 0, d / 2.0), Vector3.FORWARD, 0)  # MP, 120 m
 	await let_vision_run(1.0)
-	assert_null(sel.select(mg, null), "ohne Mündungsfeuer auf 385 m unentdeckt")
+	assert_null(sel.select(mg, null), "ohne Mündungsfeuer auf %.0f m unentdeckt" % d)
 	enemy.get_combat()._since_fired = 0.0
-	assert_almost(model.max_reach(enemy), 500.0, 0.01, "schießend: 500 m")
+	assert_almost(model.max_reach(enemy), maxf(hidden, flash), 0.01, "schießend: Mündungsfeuer-Reichweite")
 	await let_vision_run()
-	assert_true(knows(mg, enemy), "Mündungsfeuer verrät den Schützen auf 385 m")
-	assert_eq(sel.select(mg, null), enemy, "MG sieht Schützen auf 385 m")
+	assert_true(knows(mg, enemy), "Mündungsfeuer verrät den Schützen auf %.0f m" % d)
+	assert_eq(sel.select(mg, null), enemy, "MG kann den Schützen bekämpfen")
 	assert_true(knows(smg, enemy), "auch der MP-Trupp kennt ihn")
-	assert_null(sel.select(smg, null), "MP außer Reichweite")
 
 
 func _resolver(chance: float, seed: int = 3) -> ShotResolver:

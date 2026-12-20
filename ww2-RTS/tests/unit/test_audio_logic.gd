@@ -17,7 +17,7 @@ class FakeService extends AudioFacade:
 	func play_at(id: StringName, position: Vector3, _extra_db: float = 0.0) -> void:
 		calls.append([&"at", id, position])
 
-	func play_layered(near_id: StringName, far_id: StringName, position: Vector3) -> void:
+	func play_layered(near_id: StringName, far_id: StringName, position: Vector3, _extra_db: float = 0.0) -> void:
 		calls.append([&"layered", near_id, far_id, position])
 
 	func has_sound(id: StringName) -> bool:

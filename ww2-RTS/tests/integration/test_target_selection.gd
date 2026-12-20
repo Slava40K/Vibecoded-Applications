@@ -4,12 +4,22 @@ extends "res://tests/framework/integration_case.gd"
 ## Angepasst in Runde 4 an das Sichtsystem: Die Zielwahl kennt keine eigenen Sichtweiten mehr
 ## (früher 250 m × 0,45/0,75 je Haltung × 0,7 in Deckung × 1,6 beim Schießen). Sie wählt nur
 ## noch Gegner, die der eigene Trupp laut [SquadKnowledge] gerade sieht; wer das ist,
-## entscheidet das Sichtsystem mit den Werten aus [VisionConfig] (stehend 400 m, hockend
-## 200 m, liegend 80 m, × 1,25 laufend, × 0,6 in Deckung, Mündungsfeuer 4 s bis 500 m).
+## entscheidet das Sichtsystem mit den Werten aus [VisionConfig] (Runde 5: stehend 85 m,
+## hockend 40 m, liegend 17 m, × 1,25 laufend, × 0,6 in Deckung, Mündungsfeuer 4 s bis
+## 120 m). Die Entfernungen in diesen Tests werden daraus berechnet.
 ## Wo ein Test nur die Auswahl prüft, trägt [method reveal_to] den Gegner direkt ins Lagebild
 ## ein; wo er die Sichtweiten prüft, läuft das echte Sichtsystem.
 
 var sel: NearestVisibleTargetSelector
+
+
+func _r(stance: Stance.Id) -> float:
+	return minf(VisionConfig.DETECTION_RANGE[stance], VisionConfig.MAX_SIGHT_RANGE)
+
+
+## Sicher entdeckt (90 % der Grenze „sicher“).
+func _sure(stance: Stance.Id) -> float:
+	return _r(stance) * VisionConfig.SURE_DETECTION_FRACTION * 0.9
 
 
 func before_each() -> void:
@@ -18,14 +28,15 @@ func before_each() -> void:
 
 
 func test_picks_nearest_enemy_and_ignores_allies_and_dead() -> void:
-	var me := lone_soldier(Faction.Id.GERMAN, Vector3(0, 0, 100))
-	var ally := lone_soldier(Faction.Id.GERMAN, Vector3(0, 0, 90))
-	var dead_enemy := lone_soldier(Faction.Id.SOVIET, Vector3(2, 0, 80))
-	var near := lone_soldier(Faction.Id.SOVIET, Vector3(-5, 0, 40))
-	var far := lone_soldier(Faction.Id.SOVIET, Vector3(5, 0, 0))
+	var d := _sure(Stance.Id.STAND)  # beide lebenden Gegner sicher in Sicht
+	var me := lone_soldier(Faction.Id.GERMAN, Vector3(0, 0, d))
+	var ally := lone_soldier(Faction.Id.GERMAN, Vector3(0, 0, d * 0.9))
+	var dead_enemy := lone_soldier(Faction.Id.SOVIET, Vector3(2, 0, d * 0.8))
+	var near := lone_soldier(Faction.Id.SOVIET, Vector3(-3, 0, d * 0.4))
+	var far := lone_soldier(Faction.Id.SOVIET, Vector3(3, 0, 0))
 	reveal_to(me, dead_enemy)
 	kill(dead_enemy)
-	await let_vision_run()  # 60 m und 100 m auf Stehende: sicher entdeckt (bis 120 m)
+	await let_vision_run()
 	assert_true(knows(me, near) and knows(me, far), "Vorbedingung: beide lebenden Gegner entdeckt")
 	assert_eq(sel.select(me, null), near, "nächster lebender Gegner")
 	assert_ne(sel.select(me, null), ally, "nie ein Kamerad")
@@ -53,39 +64,44 @@ func test_weapon_range_limits() -> void:
 
 
 func test_visibility_by_stance() -> void:
-	# Sichtweiten je Haltung des Ziels laut VisionConfig: liegend 80 m, hockend 200 m,
-	# stehend 400 m (bis 30 % davon wird sicher entdeckt).
-	var me := lone_soldier(Faction.Id.GERMAN, Vector3(0, 0, 100))
-	var enemy := lone_soldier(Faction.Id.SOVIET, Vector3(0, 0, 0))  # 100 m
+	# Sichtweiten je Haltung des Ziels laut VisionConfig (bis 30 % davon wird sicher entdeckt).
+	var d := (_r(Stance.Id.PRONE) + _sure(Stance.Id.STAND)) / 2.0
+	if _r(Stance.Id.PRONE) + 2.0 >= _sure(Stance.Id.STAND):
+		skip("Werte erlauben keinen Abstand zwischen Reichweite liegend und sicher stehend")
+		return
+	var me := lone_soldier(Faction.Id.GERMAN, Vector3(0, 0, d))
+	var enemy := lone_soldier(Faction.Id.SOVIET, Vector3(0, 0, 0))
 	enemy.set_stance_override(Stance.Id.PRONE)  # gilt sofort: nie stehend gesehen
 	await let_vision_run(1.0)
-	assert_null(sel.select(me, null), "Liegender auf 100 m unentdeckt (Reichweite 80 m)")
+	assert_null(sel.select(me, null), "Liegender auf %.0f m unentdeckt (Reichweite %.0f m)" % [d, _r(Stance.Id.PRONE)])
 	await set_stance(enemy, Stance.Id.STAND)
 	await let_vision_run()
-	assert_eq(sel.select(me, null), enemy, "Stehender auf 100 m entdeckt (sicher bis 120 m)")
-	# Hockend: Entdecken bis 200 m, Verfolgen bis 300 m. Erst außer Verfolgungsreichweite
-	# verlieren, dann auf 210 m neu prüfen.
+	assert_eq(sel.select(me, null), enemy, "Stehender auf %.0f m entdeckt" % d)
+	# Hockend: erst außer Verfolgungsreichweite verlieren, dann knapp jenseits der
+	# Entdeckungsreichweite neu prüfen.
+	var crouch := _r(Stance.Id.CROUCH)
+	var track := minf(crouch * VisionConfig.TRACKING_FACTOR, VisionConfig.MAX_SIGHT_RANGE)
 	await set_stance(enemy, Stance.Id.CROUCH)
-	sandbox.place(enemy, Vector3(0, 0, -195))
-	sandbox.place(me, Vector3(0, 0, 120))  # 315 m
+	sandbox.place(me, Vector3(0, 0, track + 5.0))
 	await let_vision_run(1.6)
-	assert_null(sel.select(me, null), "Hockender jenseits von 300 m verloren")
-	sandbox.place(enemy, Vector3(0, 0, -90))  # 210 m
+	assert_null(sel.select(me, null), "Hockender jenseits von %.0f m verloren" % track)
+	sandbox.place(me, Vector3(0, 0, crouch + 5.0))
 	await let_vision_run(1.0)
-	assert_null(sel.select(me, null), "Hockender auf 210 m unentdeckt (Reichweite 200 m)")
+	assert_null(sel.select(me, null), "Hockender auf %.0f m unentdeckt (Reichweite %.0f m)" % [crouch + 5.0, crouch])
 
 
 func test_firing_reveals_position() -> void:
-	var me := lone_soldier(Faction.Id.GERMAN, Vector3(0, 0, 130))
+	var d := minf(VisionConfig.FIRING_REVEAL_RANGE, VisionConfig.MAX_SIGHT_RANGE) * 0.8
+	var me := lone_soldier(Faction.Id.GERMAN, Vector3(0, 0, d))
 	var enemy := lone_soldier(Faction.Id.SOVIET, Vector3(0, 0, 0))
 	enemy.set_stance_override(Stance.Id.PRONE)
 	await let_vision_run(1.0)
-	assert_null(sel.select(me, null), "Liegender auf 130 m unentdeckt")
+	assert_null(sel.select(me, null), "Liegender auf %.0f m unentdeckt" % d)
 	enemy.get_combat()._since_fired = 0.0
 	await let_vision_run()
-	assert_eq(sel.select(me, null), enemy, "nach eigenem Schuss entdeckt (Mündungsfeuer bis 500 m)")
+	assert_eq(sel.select(me, null), enemy, "nach eigenem Schuss entdeckt (Mündungsfeuer)")
 	enemy.get_combat()._since_fired = VisionConfig.FIRING_REVEAL_TIME + 0.01
-	await let_vision_run(1.6)  # 130 m liegt jenseits der Verfolgungsreichweite 80 m × 1,5
+	await let_vision_run(1.6)  # liegt jenseits der Verfolgungsreichweite auf Liegende
 	assert_null(sel.select(me, null), "nach 4 s wieder unentdeckt")
 
 
@@ -93,10 +109,10 @@ func test_visibility_range_values() -> void:
 	var model := RealisticDetection.new()
 	var enemy := lone_soldier(Faction.Id.SOVIET, Vector3(0, 0, 0))
 	await set_stance(enemy, Stance.Id.STAND)
-	assert_almost(model.max_reach(enemy), 400.0, 0.01, "offen stehend")
+	assert_almost(model.max_reach(enemy), _r(Stance.Id.STAND), 0.01, "offen stehend")
 	put_in_cover(enemy, sandbox.add_cover(Vector3.ZERO, Vector3.BACK))
 	await set_stance(enemy, Stance.Id.PRONE)
-	assert_almost(model.max_reach(enemy), 80.0 * 0.6, 0.01, "liegend in Deckung")
+	assert_almost(model.max_reach(enemy), VisionConfig.DETECTION_RANGE[Stance.Id.PRONE] * VisionConfig.COVER_FACTOR, 0.01, "liegend in Deckung")
 
 
 func test_wall_hides_target() -> void:

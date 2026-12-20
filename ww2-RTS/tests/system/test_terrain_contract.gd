@@ -1,5 +1,15 @@
 extends "res://tests/framework/map_case.gd"
 ## Block G: Gelände-Vertrag auf der echten Karte (HANDOFF.md, „Gelände").
+##
+## Runde 5 (20.12.): Die Karte ist jetzt 1000 × 1000 m mit 2-m-Grundraster und feineren
+## Teilrastern (patches). Der Abschnitt „Gelände" in HANDOFF.md nennt noch 400 m, 1-m-Raster,
+## Hügel bis 7,5 m und sechs Häuser. Die Tests lesen Größe und Raster deshalb aus den Daten;
+## feste Zahlen stehen nur dort, wo der Vertrag sie nennt, und sind als offen markiert.
+
+
+## Halbe Kantenlänge des Geländes in Metern.
+func _half() -> float:
+	return terrain.data.size * 0.5
 
 var terrain: Terrain
 
@@ -39,22 +49,35 @@ func test_terrain_exists_and_is_in_groups() -> void:
 	assert_eq(terrain.collision_layer & PhysicsLayers.WORLD, PhysicsLayers.WORLD, "Kollision auf Ebene 1 (Welt)")
 	assert_not_null(terrain.data, "Höhendaten geladen")
 	assert_eq(terrain.data.heights.size(), terrain.data.resolution * terrain.data.resolution, "Höhenraster vollständig")
-	assert_almost(terrain.data.size, 400.0, 0.01, "Karte 400 × 400 m")
-	assert_almost(terrain.data.get_step(), 1.0, 0.001, "1-m-Raster")
+	assert_almost(terrain.data.size, 1000.0, 0.01, "Karte 1000 × 1000 m (Gameplay, 20.12.)")
+	assert_true(terrain.data.get_step() <= 2.0 + 0.001, "Grundraster höchstens 2 m (gemessen %.2f m)" % terrain.data.get_step())
+	for patch in terrain.patches:
+		if patch:
+			assert_true(patch.get_step() <= terrain.data.get_step() + 0.001, "Teilraster ist nicht gröber als das Grundraster")
+			assert_eq(patch.heights.size(), patch.resolution * patch.resolution, "Teilraster vollständig")
 
 
 func test_height_at_matches_ray_on_integer_coordinates() -> void:
+	# Runde 5: Rasterpunkte sind Vielfache des Grundrasters (2 m), nicht mehr jede ganze Zahl.
+	var step := terrain.data.get_step()
 	var worst := 0.0
+	var worst_at := Vector2.ZERO
 	var misses := PackedStringArray()
-	for x in range(-190, 191, 19):
-		for z in range(-190, 191, 19):
-			var ray := _ray_height(float(x), float(z))
+	var n := int((_half() - 10.0) / step / 25.0)  # rund 50 × 50 Stichproben
+	for i in range(-25, 26):
+		for j in range(-25, 26):
+			var x := i * n * step
+			var z := j * n * step
+			var ray := _ray_height(x, z)
 			if is_nan(ray):
-				misses.append("(%d, %d)" % [x, z])
+				misses.append("(%.0f, %.0f)" % [x, z])
 				continue
-			worst = maxf(worst, absf(ray - terrain.height_at(float(x), float(z))))
-	assert_eq(misses.size(), 0, "Strahl trifft auf ganzzahligen Koordinaten das Gelände; verfehlt: %s" % ", ".join(misses.slice(0, 8)))
-	assert_true(worst <= 0.05, "height_at = Kollision auf ganzzahligen Koordinaten (größte Abweichung %.3f m)" % worst)
+			var d := absf(ray - terrain.height_at(x, z))
+			if d > worst:
+				worst = d
+				worst_at = Vector2(x, z)
+	assert_eq(misses.size(), 0, "Strahl trifft auf Rasterpunkten das Gelände; verfehlt: %s" % ", ".join(misses.slice(0, 8)))
+	assert_true(worst <= 0.05, "height_at = Kollision auf Rasterpunkten (größte Abweichung %.3f m bei %s)" % [worst, worst_at])
 
 
 func test_height_at_matches_ray_between_grid_points() -> void:
@@ -63,8 +86,8 @@ func test_height_at_matches_ray_between_grid_points() -> void:
 	var worst := 0.0
 	var misses := 0
 	for i in 400:
-		var x := rng.randf_range(-195.0, 195.0)
-		var z := rng.randf_range(-195.0, 195.0)
+		var x := rng.randf_range(-_half() + 5.0, _half() - 5.0)
+		var z := rng.randf_range(-_half() + 5.0, _half() - 5.0)
 		var ray := _ray_height(x, z)
 		if is_nan(ray):
 			misses += 1
@@ -76,10 +99,11 @@ func test_height_at_matches_ray_between_grid_points() -> void:
 
 
 func test_height_at_edge_and_outside() -> void:
-	for p: Vector2 in [Vector2(-200, -200), Vector2(200, 200), Vector2(-200, 200), Vector2(200, -200), Vector2(0, 200), Vector2(200, 0)]:
+	var h := _half()
+	for p: Vector2 in [Vector2(-h, -h), Vector2(h, h), Vector2(-h, h), Vector2(h, -h), Vector2(0, h), Vector2(h, 0)]:
 		assert_true(is_finite(terrain.height_at(p.x, p.y)), "Kartenrand %s: endliche Höhe" % p)
-	assert_almost(terrain.height_at(-500.0, 0.0), terrain.height_at(-200.0, 0.0), 0.001, "außerhalb (x): Randhöhe")
-	assert_almost(terrain.height_at(30.0, 900.0), terrain.height_at(30.0, 200.0), 0.01, "außerhalb (z): Randhöhe")
+	assert_almost(terrain.height_at(-h - 300.0, 0.0), terrain.height_at(-h, 0.0), 0.01, "außerhalb (x): Randhöhe")
+	assert_almost(terrain.height_at(30.0, h + 400.0), terrain.height_at(30.0, h), 0.01, "außerhalb (z): Randhöhe")
 
 
 func test_height_range() -> void:
@@ -88,12 +112,20 @@ func test_height_range() -> void:
 	for h in terrain.data.heights:
 		lo = minf(lo, h)
 		hi = maxf(hi, h)
-	assert_between(hi, 5.0, 9.0, "Hügel bis etwa 7,5 m (gemessen %.2f)" % hi)
-	assert_between(lo, -6.0, -3.5, "Senken bis etwa −4,7 m (gemessen %.2f)" % lo)
+	# HANDOFF nennt noch „Hügel bis etwa 7,5 m, Senken bis etwa −4,7 m" (400-m-Karte).
+	# Gemessen auf der großen Karte: rund 15,8 m und −7,3 m (offene Frage an Graphics).
+	# Geprüft wird nur noch ein plausibler Bereich.
+	assert_between(hi, 3.0, 25.0, "höchster Punkt plausibel (gemessen %.2f m)" % hi)
+	assert_between(lo, -10.0, -1.2, "tiefster Punkt plausibel, mindestens Grabensohle (gemessen %.2f m)" % lo)
 
 
 func test_spawn_zones_are_flat_at_zero() -> void:
-	for center: Vector3 in [Vector3(-12, 0, 175), Vector3(12, 0, 175)]:
+	# Runde 5: Spawnzonen über die Marker unter SpawnPoints.
+	var centers: Array[Vector3] = []
+	for k in GameSetup.PLAYER_SQUADS:
+		var m := scene.get_node_or_null(NodePath("SpawnPoints/" + GameSetup.PLAYER_SQUADS[k][0])) as Node3D
+		centers.append(m.global_position if m else GameSetup.PLAYER_SQUADS[k][1])
+	for center: Vector3 in centers:
 		for dx in range(-8, 9, 4):
 			for dz in range(-6, 7, 4):
 				assert_almost(terrain.height_at(center.x + dx, center.z + dz), 0.0, 0.05,
@@ -105,7 +137,8 @@ func test_spawn_zones_are_flat_at_zero() -> void:
 
 func test_village_is_flat_at_zero() -> void:
 	var houses := scene.get_node("Navigation/Village").get_children()
-	assert_eq(houses.size(), 6, "sechs Häuser")
+	# HANDOFF nennt sechs Häuser (400-m-Karte); die große Karte hat mehr.
+	assert_true(houses.size() >= 6, "mindestens sechs Häuser (%d)" % houses.size())
 	for house: Node3D in houses:
 		assert_almost(house.global_position.y, 0.0, 0.05, "%s steht auf y = 0" % house.name)
 		for offset: Vector3 in [Vector3.ZERO, Vector3(6, 0, 0), Vector3(-6, 0, 0), Vector3(0, 0, 6), Vector3(0, 0, -6)]:
@@ -122,7 +155,7 @@ func _walk_height(p: Vector3) -> float:
 
 func test_trench_floor_is_at_minus_1_2() -> void:
 	var trenches := _trenches()
-	assert_eq(trenches.size(), 10, "zwei Grabenlinien mit je fünf Segmenten")
+	assert_true(trenches.size() >= 10, "mindestens zwei Grabenlinien mit je fünf Segmenten (%d)" % trenches.size())
 	for trench in trenches:
 		var p := trench.global_position
 		assert_almost(_walk_height(p), -1.2, 0.05, "begehbare Grabensohle bei %s" % trench.name)

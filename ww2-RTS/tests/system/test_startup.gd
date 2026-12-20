@@ -21,7 +21,9 @@ func test_move_before_navigation_ready_does_not_collapse_to_origin() -> void:
 		scene.free()
 		return
 	assert_false(nav.is_nav_ready, "Vorbedingung: Wegfindung noch nicht fertig")
-	var target := Vector3(-12, 0, 150)
+	# Runde 5: Ziel 30 m vor dem eigenen Startpunkt (Startmarker auf der großen Karte).
+	var target := squads[0].get_center() + Vector3(0, 0, -30)
+	target.y = 0.0
 	squads[0].execute_move(target, Vector3(0, 0, -1), false)
 	await wait_frames(2)
 	var near_origin := 0
@@ -34,7 +36,8 @@ func test_move_before_navigation_ready_does_not_collapse_to_origin() -> void:
 		await get_tree().physics_frame
 		t += 1
 	await wait_seconds(15.0)
-	assert_true(squads[0].get_center().distance_to(target) < 6.0, "Trupp am befohlenen Ziel (Mitte %s)" % squads[0].get_center())
+	var c := squads[0].get_center()
+	assert_true(Vector2(c.x - target.x, c.z - target.z).length() < 6.0, "Trupp am befohlenen Ziel (Mitte %s)" % squads[0].get_center())
 	get_tree().current_scene = null
 	scene.free()
 	await wait_frames(2)

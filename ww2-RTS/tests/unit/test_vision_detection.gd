@@ -1,11 +1,15 @@
 extends "res://tests/framework/test_case.gd"
 ## Unit-Tests für RealisticDetection und VisionConfig (Block A, Sichtsystem).
 ##
-## Vorgabe (docs/ARCHITEKTUR.md, „Sicht“): Reichweite = Haltung des Ziels (stehend 400 m,
-## hockend 200 m, liegend 80 m) × 1,25 wenn es läuft × 0,6 in Deckung × Restsicht der Linie,
-## höchstens 500 m. Bis 30 % der Reichweite wird sicher entdeckt, danach sinkt die Chance
-## je Prüfung linear auf 10 % an der Grenze. Mündungsfeuer verrät 4 s lang bis 500 m
-## (× Restsicht). Verfolgen bis zum 1,5-Fachen der Reichweite.
+## Vorgabe (docs/ARCHITEKTUR.md, „Sicht“): Reichweite = Haltung des Ziels × 1,25 wenn es
+## läuft × 0,6 in Deckung × Restsicht der Linie, höchstens MAX_SIGHT_RANGE. Bis 30 % der
+## Reichweite wird sicher entdeckt, danach sinkt die Chance je Prüfung linear auf 10 % an
+## der Grenze. Mündungsfeuer verrät 4 s lang bis FIRING_REVEAL_RANGE (× Restsicht).
+## Verfolgen bis zum 1,5-Fachen der Reichweite.
+##
+## Die Entfernungen werden vom Nutzer oft neu abgestimmt (zuletzt 19.12.2026: 120 m Sicht,
+## stehend 85, hockend 40, liegend 17 m). Deshalb sind sie nur in
+## test_config_contract_values fest eingetragen; alle anderen Tests rechnen aus VisionConfig.
 ##
 ## Die Soldaten stehen ohne Trupp und ohne Physik in einem leeren Knoten (Attrappen-Welt).
 
@@ -45,6 +49,16 @@ func _in_cover(s: Soldier) -> Soldier:
 	return s
 
 
+## Grundreichweite der Haltung (offenes Gelände, unbewegt).
+func _r(stance: Stance.Id) -> float:
+	return VisionConfig.DETECTION_RANGE[stance]
+
+
+## Reichweite nach Vorgabe, auf die Obergrenze gedeckelt.
+func _cap(reach: float) -> float:
+	return minf(reach, VisionConfig.MAX_SIGHT_RANGE)
+
+
 func _fired(s: Soldier, seconds_ago: float = 0.0) -> Soldier:
 	s.get_combat()._since_fired = seconds_ago
 	return s
@@ -52,11 +66,12 @@ func _fired(s: Soldier, seconds_ago: float = 0.0) -> Soldier:
 
 # ---------------------------------------------------------------- VisionConfig (Vertragswerte)
 
+## Vom Nutzer festgelegte Werte (Stand 19.12.2026). Ändern sie sich, wird nur dieser Test angepasst.
 func test_config_contract_values() -> void:
-	assert_eq(VisionConfig.MAX_SIGHT_RANGE, 500.0, "Sicht höchstens 500 m")
-	assert_eq(VisionConfig.DETECTION_RANGE[Stance.Id.STAND], 400.0, "stehend 400 m")
-	assert_eq(VisionConfig.DETECTION_RANGE[Stance.Id.CROUCH], 200.0, "hockend 200 m")
-	assert_eq(VisionConfig.DETECTION_RANGE[Stance.Id.PRONE], 80.0, "liegend 80 m")
+	assert_eq(VisionConfig.MAX_SIGHT_RANGE, 120.0, "Sicht höchstens 120 m")
+	assert_eq(VisionConfig.DETECTION_RANGE[Stance.Id.STAND], 85.0, "stehend 85 m")
+	assert_eq(VisionConfig.DETECTION_RANGE[Stance.Id.CROUCH], 40.0, "hockend 40 m")
+	assert_eq(VisionConfig.DETECTION_RANGE[Stance.Id.PRONE], 17.0, "liegend 17 m")
 	assert_eq(VisionConfig.MOVING_FACTOR, 1.25, "laufend × 1,25")
 	assert_eq(VisionConfig.COVER_FACTOR, 0.6, "in Deckung × 0,6")
 	assert_eq(VisionConfig.FOLIAGE_VISIBILITY, 0.5, "Baum lässt 50 % durch")
@@ -65,13 +80,24 @@ func test_config_contract_values() -> void:
 	assert_eq(VisionConfig.SURE_DETECTION_FRACTION, 0.3, "sicher bis 30 %")
 	assert_eq(VisionConfig.EDGE_DETECTION_CHANCE, 0.1, "10 % an der Grenze")
 	assert_eq(VisionConfig.FIRING_REVEAL_TIME, 4.0, "Mündungsfeuer 4 s")
-	assert_eq(VisionConfig.FIRING_REVEAL_RANGE, 500.0, "Mündungsfeuer bis 500 m")
+	assert_eq(VisionConfig.FIRING_REVEAL_RANGE, 120.0, "Mündungsfeuer bis 120 m")
 	assert_eq(VisionConfig.TRACKING_FACTOR, 1.5, "Verfolgen 1,5-fach")
 	assert_eq(VisionConfig.CHECK_RATE_HZ, 4.0, "4 Prüfungen je Soldat und Sekunde")
 	assert_eq(VisionConfig.CONTACT_TIMEOUT, 1.0, "Kontakt verfällt nach 1 s")
 	assert_eq(VisionConfig.MEMORY_TIME, 30.0, "letzte Position 30 s")
 	for stance: int in Stance.Id.values():
 		assert_true(VisionConfig.DETECTION_RANGE.has(stance), "Reichweite für Haltung %d vorhanden" % stance)
+
+
+## Innere Stimmigkeit, unabhängig von den konkreten Zahlen.
+func test_config_is_consistent() -> void:
+	assert_true(_r(Stance.Id.STAND) > _r(Stance.Id.CROUCH), "Stehende sieht man weiter als Hockende")
+	assert_true(_r(Stance.Id.CROUCH) > _r(Stance.Id.PRONE), "Hockende weiter als Liegende")
+	assert_true(_r(Stance.Id.STAND) <= VisionConfig.MAX_SIGHT_RANGE, "Grundreichweite nie über der Obergrenze")
+	assert_true(VisionConfig.FIRING_REVEAL_RANGE <= VisionConfig.MAX_SIGHT_RANGE, "Mündungsfeuer nie über der Obergrenze")
+	assert_true(VisionConfig.FIRING_REVEAL_RANGE >= _r(Stance.Id.STAND), "Mündungsfeuer verrät mindestens so weit wie Stehen")
+	assert_between(VisionConfig.SURE_DETECTION_FRACTION, 0.0, 1.0, "Anteil sichere Entdeckung")
+	assert_between(VisionConfig.EDGE_DETECTION_CHANCE, 0.0, 1.0, "Chance an der Grenze")
 
 
 func test_model_is_a_detection_model() -> void:
@@ -81,45 +107,49 @@ func test_model_is_a_detection_model() -> void:
 # ---------------------------------------------------------------- max_reach
 
 func test_max_reach_per_stance() -> void:
-	assert_almost(model.max_reach(_soldier(Stance.Id.STAND)), 400.0, 0.001, "stehend")
-	assert_almost(model.max_reach(_soldier(Stance.Id.CROUCH)), 200.0, 0.001, "hockend")
-	assert_almost(model.max_reach(_soldier(Stance.Id.PRONE)), 80.0, 0.001, "liegend")
+	for stance: Stance.Id in [Stance.Id.STAND, Stance.Id.CROUCH, Stance.Id.PRONE]:
+		assert_almost(model.max_reach(_soldier(stance)), _cap(_r(stance)), 0.001, "Haltung %d" % stance)
 
 
 func test_max_reach_moving() -> void:
-	assert_almost(model.max_reach(_moving(_soldier(Stance.Id.CROUCH))), 250.0, 0.001, "hockend laufend 200 × 1,25")
-	assert_almost(model.max_reach(_moving(_soldier(Stance.Id.PRONE))), 100.0, 0.001, "kriechend 80 × 1,25")
+	var f := VisionConfig.MOVING_FACTOR
+	assert_almost(model.max_reach(_moving(_soldier(Stance.Id.CROUCH))), _cap(_r(Stance.Id.CROUCH) * f), 0.001, "hockend laufend × 1,25")
+	assert_almost(model.max_reach(_moving(_soldier(Stance.Id.PRONE))), _cap(_r(Stance.Id.PRONE) * f), 0.001, "kriechend × 1,25")
+	assert_true(model.max_reach(_moving(_soldier(Stance.Id.PRONE))) > model.max_reach(_soldier(Stance.Id.PRONE)), "Bewegung verrät")
 
 
 func test_max_reach_in_cover() -> void:
-	assert_almost(model.max_reach(_in_cover(_soldier(Stance.Id.STAND))), 240.0, 0.001, "stehend in Deckung 400 × 0,6")
-	assert_almost(model.max_reach(_in_cover(_soldier(Stance.Id.CROUCH))), 120.0, 0.001, "hockend in Deckung")
-	assert_almost(model.max_reach(_in_cover(_soldier(Stance.Id.PRONE))), 48.0, 0.001, "liegend in Deckung")
-
-
-func test_max_reach_capped_at_500() -> void:
-	assert_almost(model.max_reach(_moving(_soldier(Stance.Id.STAND))), 500.0, 0.001, "stehend laufend 400 × 1,25 = 500")
-	assert_almost(model.max_reach(_fired(_moving(_soldier(Stance.Id.STAND)))), 500.0, 0.001, "laufend und schießend: nie über 500 m")
+	var f := VisionConfig.COVER_FACTOR
 	for stance: Stance.Id in [Stance.Id.STAND, Stance.Id.CROUCH, Stance.Id.PRONE]:
-		for s: Soldier in [_soldier(stance), _moving(_soldier(stance)), _fired(_soldier(stance)), _in_cover(_soldier(stance))]:
-			assert_true(model.max_reach(s) <= VisionConfig.MAX_SIGHT_RANGE, "Deckel 500 m (Haltung %d)" % stance)
+		assert_almost(model.max_reach(_in_cover(_soldier(stance))), _cap(_r(stance) * f), 0.001, "in Deckung × 0,6 (Haltung %d)" % stance)
+
+
+func test_max_reach_capped() -> void:
+	var standing_moving := _r(Stance.Id.STAND) * VisionConfig.MOVING_FACTOR
+	assert_almost(model.max_reach(_moving(_soldier(Stance.Id.STAND))), _cap(standing_moving), 0.001, "stehend laufend")
+	assert_almost(model.max_reach(_fired(_moving(_soldier(Stance.Id.STAND)))), _cap(maxf(standing_moving, VisionConfig.FIRING_REVEAL_RANGE)), 0.001, "laufend und schießend")
+	for stance: Stance.Id in [Stance.Id.STAND, Stance.Id.CROUCH, Stance.Id.PRONE]:
+		for s: Soldier in [_soldier(stance), _moving(_soldier(stance)), _fired(_soldier(stance)), _in_cover(_soldier(stance)), _fired(_moving(_soldier(stance)))]:
+			assert_true(model.max_reach(s) <= VisionConfig.MAX_SIGHT_RANGE, "Deckel MAX_SIGHT_RANGE (Haltung %d)" % stance)
 
 
 func test_max_reach_with_muzzle_flash() -> void:
 	var prone := _in_cover(_soldier(Stance.Id.PRONE))
-	assert_almost(model.max_reach(prone), 48.0, 0.001, "ohne Schuss")
+	var hidden := _cap(_r(Stance.Id.PRONE) * VisionConfig.COVER_FACTOR)
+	var flash := _cap(maxf(hidden, VisionConfig.FIRING_REVEAL_RANGE))
+	assert_almost(model.max_reach(prone), hidden, 0.001, "ohne Schuss")
 	_fired(prone, 0.0)
-	assert_almost(model.max_reach(prone), 500.0, 0.001, "gerade geschossen: 500 m")
-	_fired(prone, 3.99)
-	assert_almost(model.max_reach(prone), 500.0, 0.001, "nach 3,99 s noch verraten")
-	_fired(prone, 4.0)
-	assert_almost(model.max_reach(prone), 48.0, 0.001, "nach 4 s nicht mehr")
+	assert_almost(model.max_reach(prone), flash, 0.001, "gerade geschossen")
+	_fired(prone, VisionConfig.FIRING_REVEAL_TIME - 0.01)
+	assert_almost(model.max_reach(prone), flash, 0.001, "kurz vor Ablauf noch verraten")
+	_fired(prone, VisionConfig.FIRING_REVEAL_TIME)
+	assert_almost(model.max_reach(prone), hidden, 0.001, "nach Ablauf nicht mehr")
 
 
 func test_never_fired_is_not_revealed() -> void:
 	var s := _soldier(Stance.Id.PRONE)
 	assert_true(s.get_seconds_since_fired() > 1000.0, "Vorbedingung: nie geschossen")
-	assert_almost(model.max_reach(s), 80.0, 0.001, "nie geschossen: Grundreichweite")
+	assert_almost(model.max_reach(s), _r(Stance.Id.PRONE), 0.001, "nie geschossen: Grundreichweite")
 
 
 # ---------------------------------------------------------------- chance_within
@@ -153,28 +183,26 @@ func test_chance_zero_beyond_reach() -> void:
 # ---------------------------------------------------------------- detection_chance
 
 func test_detection_chance_open_field() -> void:
-	var s := _soldier(Stance.Id.STAND)
-	assert_eq(model.detection_chance(100.0, s, 1.0), 1.0, "100 m: sicher")
-	assert_almost(model.detection_chance(260.0, s, 1.0), 0.55, 0.0001, "260 m")
-	assert_almost(model.detection_chance(400.0, s, 1.0), 0.1, 0.0001, "400 m: 10 %")
-	assert_eq(model.detection_chance(401.0, s, 1.0), 0.0, "401 m: nie")
-	var crouch := _soldier(Stance.Id.CROUCH)
-	assert_eq(model.detection_chance(60.0, crouch, 1.0), 1.0, "hockend 60 m sicher")
-	assert_almost(model.detection_chance(200.0, crouch, 1.0), 0.1, 0.0001, "hockend 200 m: 10 %")
-	assert_eq(model.detection_chance(255.0, crouch, 1.0), 0.0, "hockend 255 m (Startabstand): nie")
-	var prone := _soldier(Stance.Id.PRONE)
-	assert_eq(model.detection_chance(24.0, prone, 1.0), 1.0, "liegend 24 m sicher")
-	assert_eq(model.detection_chance(81.0, prone, 1.0), 0.0, "liegend 81 m: nie")
+	var sure := VisionConfig.SURE_DETECTION_FRACTION
+	var edge := VisionConfig.EDGE_DETECTION_CHANCE
+	for stance: Stance.Id in [Stance.Id.STAND, Stance.Id.CROUCH, Stance.Id.PRONE]:
+		var s := _soldier(stance)
+		var r := _cap(_r(stance))
+		assert_eq(model.detection_chance(r * sure * 0.99, s, 1.0), 1.0, "knapp unter 30 %%: sicher (Haltung %d)" % stance)
+		assert_almost(model.detection_chance(r * (1.0 + sure) / 2.0, s, 1.0), (1.0 + edge) / 2.0, 0.0001, "Mitte des Abfalls (Haltung %d)" % stance)
+		assert_almost(model.detection_chance(r, s, 1.0), edge, 0.0001, "an der Grenze 10 %% (Haltung %d)" % stance)
+		assert_eq(model.detection_chance(r + 1.0, s, 1.0), 0.0, "1 m dahinter: nie (Haltung %d)" % stance)
 
 
 func test_detection_chance_scales_with_visibility() -> void:
 	var s := _soldier(Stance.Id.STAND)
-	# Ein Baum: Restsicht 0,5 → Reichweite 200 m.
-	assert_eq(model.detection_chance(60.0, s, 0.5), 1.0, "hinter einem Baum sicher bis 60 m")
-	assert_almost(model.detection_chance(200.0, s, 0.5), 0.1, 0.0001, "hinter einem Baum Grenze 200 m")
-	assert_eq(model.detection_chance(201.0, s, 0.5), 0.0, "hinter einem Baum 201 m: nie")
-	# Ein Zaun: Restsicht 0,85 → Reichweite 340 m.
-	assert_almost(model.detection_chance(340.0, s, 0.85), 0.1, 0.0001, "hinter einem Zaun Grenze 340 m")
+	var r := _r(Stance.Id.STAND)
+	var tree := VisionConfig.FOLIAGE_VISIBILITY
+	assert_eq(model.detection_chance(r * tree * 0.3, s, tree), 1.0, "hinter einem Baum sicher bis 30 % der halben Reichweite")
+	assert_almost(model.detection_chance(r * tree, s, tree), 0.1, 0.0001, "hinter einem Baum Grenze bei halber Reichweite")
+	assert_eq(model.detection_chance(r * tree + 1.0, s, tree), 0.0, "hinter einem Baum 1 m dahinter: nie")
+	var fence := VisionConfig.FENCE_VISIBILITY
+	assert_almost(model.detection_chance(r * fence, s, fence), 0.1, 0.0001, "hinter einem Zaun Grenze bei 85 %")
 
 
 func test_detection_chance_zero_below_min_visibility() -> void:
@@ -186,29 +214,37 @@ func test_detection_chance_zero_below_min_visibility() -> void:
 
 func test_detection_chance_zero_beyond_max_sight() -> void:
 	var s := _fired(_moving(_soldier(Stance.Id.STAND)))
-	assert_eq(model.detection_chance(500.01, s, 1.0), 0.0, "über 500 m sieht niemand")
-	assert_eq(model.detection_chance(500.0, s, 1.0), 1.0, "genau 500 m schießend: sicher")
+	var m := VisionConfig.MAX_SIGHT_RANGE
+	assert_eq(model.detection_chance(m + 0.01, s, 1.0), 0.0, "über der Obergrenze sieht niemand")
+	assert_eq(model.detection_chance(m, s, 1.0), 1.0, "genau an der Obergrenze schießend (Mündungsfeuer reicht bis zur Obergrenze)")
+	assert_eq(model.detection_chance(m * 10.0, s, 1.0), 0.0, "weit dahinter")
 
 
 func test_detection_chance_muzzle_flash() -> void:
 	var prone := _fired(_in_cover(_soldier(Stance.Id.PRONE)))
-	assert_eq(model.detection_chance(450.0, prone, 1.0), 1.0, "Schütze auf 450 m sicher entdeckt")
-	assert_eq(model.detection_chance(250.0, prone, 0.5), 1.0, "hinter einem Baum bis 250 m")
-	assert_eq(model.detection_chance(251.0, prone, 0.5), 0.0, "hinter einem Baum 251 m: nicht mehr")
-	_fired(prone, 4.0)
-	assert_eq(model.detection_chance(450.0, prone, 1.0), 0.0, "4 s nach dem Schuss nicht mehr")
-	assert_eq(model.detection_chance(10.0, prone, 1.0), 1.0, "aber nah weiterhin (48 m × 30 %)")
+	var flash := minf(VisionConfig.FIRING_REVEAL_RANGE, VisionConfig.MAX_SIGHT_RANGE)
+	var hidden := _r(Stance.Id.PRONE) * VisionConfig.COVER_FACTOR
+	var tree := VisionConfig.FOLIAGE_VISIBILITY
+	assert_eq(model.detection_chance(flash * 0.95, prone, 1.0), 1.0, "Schütze bei 95 % der Mündungsfeuer-Reichweite sicher entdeckt")
+	assert_eq(model.detection_chance(VisionConfig.FIRING_REVEAL_RANGE * tree, prone, tree), 1.0, "hinter einem Baum bis zur halben Reichweite")
+	assert_eq(model.detection_chance(VisionConfig.FIRING_REVEAL_RANGE * tree + 1.0, prone, tree), 0.0, "hinter einem Baum 1 m dahinter: nicht mehr")
+	_fired(prone, VisionConfig.FIRING_REVEAL_TIME)
+	assert_eq(model.detection_chance(flash * 0.95, prone, 1.0), 0.0, "nach Ablauf nicht mehr")
+	assert_eq(model.detection_chance(hidden * VisionConfig.SURE_DETECTION_FRACTION * 0.9, prone, 1.0), 1.0, "aber nah weiterhin (unter 30 % der Grundreichweite)")
 
 
 # ---------------------------------------------------------------- tracking_reach
 
 func test_tracking_reach_is_one_and_a_half() -> void:
-	assert_almost(model.tracking_reach(_soldier(Stance.Id.CROUCH)), 300.0, 0.001, "hockend 200 × 1,5")
-	assert_almost(model.tracking_reach(_soldier(Stance.Id.PRONE)), 120.0, 0.001, "liegend 80 × 1,5")
-	assert_almost(model.tracking_reach(_in_cover(_soldier(Stance.Id.STAND))), 360.0, 0.001, "stehend in Deckung 240 × 1,5")
-	assert_almost(model.tracking_reach(_in_cover(_soldier(Stance.Id.PRONE))), 72.0, 0.001, "liegend in Deckung 48 × 1,5")
+	var f := VisionConfig.TRACKING_FACTOR
+	assert_almost(model.tracking_reach(_soldier(Stance.Id.CROUCH)), _cap(_r(Stance.Id.CROUCH) * f), 0.001, "hockend × 1,5")
+	assert_almost(model.tracking_reach(_soldier(Stance.Id.PRONE)), _cap(_r(Stance.Id.PRONE) * f), 0.001, "liegend × 1,5")
+	assert_almost(model.tracking_reach(_in_cover(_soldier(Stance.Id.STAND))), _cap(_r(Stance.Id.STAND) * VisionConfig.COVER_FACTOR * f), 0.001, "stehend in Deckung × 1,5")
+	assert_almost(model.tracking_reach(_in_cover(_soldier(Stance.Id.PRONE))), _cap(_r(Stance.Id.PRONE) * VisionConfig.COVER_FACTOR * f), 0.001, "liegend in Deckung × 1,5")
 
 
-func test_tracking_reach_capped_at_500() -> void:
-	assert_almost(model.tracking_reach(_soldier(Stance.Id.STAND)), 500.0, 0.001, "stehend 600 → 500")
-	assert_almost(model.tracking_reach(_fired(_soldier(Stance.Id.PRONE))), 500.0, 0.001, "schießend 750 → 500")
+func test_tracking_reach_capped() -> void:
+	assert_almost(model.tracking_reach(_soldier(Stance.Id.STAND)), _cap(_r(Stance.Id.STAND) * VisionConfig.TRACKING_FACTOR), 0.001, "stehend")
+	assert_almost(model.tracking_reach(_fired(_soldier(Stance.Id.PRONE))), VisionConfig.MAX_SIGHT_RANGE, 0.001, "schießend: Obergrenze")
+	for s: Soldier in [_soldier(Stance.Id.STAND), _moving(_soldier(Stance.Id.STAND)), _fired(_soldier(Stance.Id.CROUCH))]:
+		assert_true(model.tracking_reach(s) <= VisionConfig.MAX_SIGHT_RANGE, "nie über der Obergrenze")
