@@ -380,6 +380,9 @@ def build_props(net, H, rng):
         k = 2.0
         while k < s.length - 1.5:
             p = s.a + u * k + n * side * (s.hw - 0.45)
+            if s.da + (s.db - s.da) * k / s.length < 1.0:     # Rampe am Ende: zu flach (QA K5)
+                k += 8.0
+                continue
             covers.append((p[0], H(p[0], p[1]), p[1], _rot_facing(s.front), 1, 0.9))
             k += 8.0
     # Unterstände an der Rückwand der zweiten Linie

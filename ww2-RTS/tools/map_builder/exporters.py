@@ -98,7 +98,6 @@ class GodotSceneExporter(MapExporter):
                              for k, vals in model.trench_props.items() if vals)
             sc.node("TrenchProps", "Node3D", ".", {"script": 'ExtResource("%s")' % ps, "instances": "{%s}" % inst})
         self._covers(sc, "TrenchCover", model.covers.get("TrenchCover", []), cp)
-        self._covers(sc, "FlagCover", model.covers.get("FlagCover", []), cp)
         sc.node("SpawnPoints", "Node3D", ".")
         for name, m in model.markers.items():
             sc.node(name, "Marker3D", "SpawnPoints", {"transform": transform(m.x, m.y, m.z, m.rot)})

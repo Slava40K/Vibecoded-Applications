@@ -71,11 +71,11 @@
     {"punkte": [[-229, 208], [-229, 220]], "luecken": 0.2}
   ],
 
-  // [x, z, Drehung] oder [x, z, Drehung, Schutz]: mit Schutz zwei Deckungspunkte dahinter
+  // [x, z, Drehung]; Deckungspunkte bringt der Baustein selbst mit
   "sandsaecke": [
     [-8, 28, 0], [8, 30, 0], [-25, -30, 180], [25, -32, 180],
     [245, -215, 180], [255, -290, 180], [-245, 270, 0], [-255, 190, 0],
-    [-10, 4, 0, 0.6], [10, -4, 180, 0.6], [4, 10, 0, 0.6], [-4, -10, 180, 0.6]   // rund um die Flagge
+    [-10, 4, 0], [10, -4, 180], [4, 10, 0], [-4, -10, 180]   // rund um die Flagge
   ],
 
   "graeben": {

@@ -231,8 +231,50 @@ class TrenchLayer(MapLayer):
         import random
         props, covers = trenches.build_props(model.network, model.height_at, random.Random(seed))
         model.trench_props = props
+        moved = dropped = 0
         for (x, y, z, rot, kind, prot) in covers:
-            model.add_cover("TrenchCover", CoverSpot(x, y, z, rot, kind, prot))
+            spot = CoverSpot(x, y, z, rot, kind, prot)
+            if kind == 1 and not self._wall_in_front(model, spot):
+                spot = self._shift_to_wall(model, spot)
+                if spot is None:
+                    dropped += 1
+                    continue
+                moved += 1
+            model.add_cover("TrenchCover", spot)
+        if moved or dropped:
+            model.note("Grabendeckung: %d Punkte zur Wand verschoben, %d ohne Wand entfernt" % (moved, dropped))
+
+    #: Ein hoher Deckungspunkt braucht in Blickrichtung bis zu dieser Entfernung (m) …
+    WALL_REACH = 4.0
+    #: … Gelände, das so hoch über seiner Sohle liegt (m) (QA-Befunde K4, K5).
+    WALL_HEIGHT = 1.25
+
+    @classmethod
+    def _wall_in_front(cls, model, c) -> bool:
+        """Liegt vor dem Deckungspunkt (lokale −Z) eine Grabenwand, die einen Stehenden deckt?"""
+        a = math.radians(c.rot)
+        fx, fz = -math.sin(a), -math.cos(a)
+        d = 0.5
+        while d <= cls.WALL_REACH + 1e-6:
+            if model.height_at(c.x + fx * d, c.z + fz * d) >= c.y + cls.WALL_HEIGHT:
+                return True
+            d += 0.25
+        return False
+
+    @classmethod
+    def _shift_to_wall(cls, model, c):
+        """Schiebt den Punkt seitlich entlang des Grabens (bis 3 m), bis eine Wand davor liegt; sonst None."""
+        a = math.radians(c.rot)
+        sx, sz = math.cos(a), -math.sin(a)          # lokale +X: quer zur Blickrichtung
+        for off in (1.0, -1.0, 1.5, -1.5, 2.0, -2.0, 2.5, -2.5, 3.0, -3.0):
+            x, z = c.x + sx * off, c.z + sz * off
+            y = model.height_at(x, z)
+            if abs(y - c.y) > 0.15:                 # nicht auf Rampe oder Wand
+                continue
+            cand = CoverSpot(x, y, z, c.rot, c.kind, c.protection)
+            if cls._wall_in_front(model, cand):
+                return cand
+        return None
 
 
 # ---------------------------------------------------------------- Objekte
@@ -251,8 +293,17 @@ class VillageLayer(MapLayer):
 
 
 class FenceLayer(MapLayer):
-    """Zäune entlang von Linien, ein Element alle 3 m, zufällige Lücken (``zaeune``)."""
+    """Zäune entlang von Linien, ein Element alle 3 m, zufällige Lücken (``zaeune``).
+
+    Kein Zaunelement näher als :attr:`SANDBAG_CLEARANCE` an einer Sandsackstellung,
+    sonst steht der Zaun auf den Säcken statt auf dem Boden (QA-Befund K1)."""
     key = "zaeune"
+    SANDBAG_CLEARANCE = 2.0
+
+    @classmethod
+    def _near_sandbags(cls, model, x, z):
+        r2 = cls.SANDBAG_CLEARANCE ** 2
+        return any((b.x - x) ** 2 + (b.z - z) ** 2 < r2 for b in model.sandbags)
 
     def place(self, model):
         for i, f in enumerate(self.spec.section("zaeune", [])):
@@ -267,29 +318,22 @@ class FenceLayer(MapLayer):
                     t = k / max(steps, 1)
                     x = x0 + (x1 - x0) * t
                     z = z0 + (z1 - z0) * t
-                    if rng.random() > gap and not model.terrain.crater_at(x, z, 1.0):
+                    if rng.random() > gap and not model.terrain.crater_at(x, z, 1.0) and not self._near_sandbags(model, x, z):
                         model.fences.append(Placed(x, z, rot + rng.uniform(-3, 3)))
 
 
 class SandbagLayer(MapLayer):
-    """Sandsackstellungen ``[x, z, Drehung]`` oder ``[x, z, Drehung, Schutz]``.
+    """Sandsackstellungen ``[x, z, Drehung]``; die Wölbung (lokale −Z) zeigt zum Feind (``sandsaecke``).
 
-    Mit Schutzwert entstehen dahinter zwei Deckungspunkte (Gruppe ``FlagCover``),
-    die in Richtung der Stellung (lokale −Z) schauen (``sandsaecke``)."""
+    Deckungspunkte bringt der Baustein ``scenes/environment/sandbags.tscn`` selbst mit;
+    eigene Punkte daneben würden dieselben Plätze verdoppeln (QA-Befund K3, 20.12.2026)."""
     key = "sandsaecke"
 
-    def place(self, model):
+    def plan(self, model):
         for i, b in enumerate(self.spec.section("sandsaecke", [])):
-            x, z, rot = float(b[0]), float(b[1]), float(b[2]) if len(b) > 2 else 0.0
-            model.sandbags.append(Placed(x, z, rot))
-            if len(b) > 3:
-                prot = float(b[3])
-                t = math.radians(rot)
-                c, s = math.cos(t), math.sin(t)
-                for dx in (-0.8, 0.8):
-                    lx, lz = dx, 0.9
-                    cx, cz = x + c * lx + s * lz, z - s * lx + c * lz
-                    model.add_cover("FlagCover", CoverSpot(cx, model.height_at(cx, cz), cz, rot, 0, prot))
+            if not 2 <= len(b) <= 3:
+                raise SpecError("sandsaecke[%d]: erwartet [x, z] oder [x, z, Drehung]" % i)
+            model.sandbags.append(Placed(float(b[0]), float(b[1]), float(b[2]) if len(b) > 2 else 0.0))
 
 
 class ForestLayer(MapLayer):
@@ -391,4 +435,4 @@ def default_layers(spec: MapSpec) -> list[MapLayer]:
     dann die Krater, zuletzt werden die Gräben in das verkraterte Gelände gegraben."""
     return [FlatZoneLayer(spec), StartZoneLayer(spec), VillageLayer(spec), RoadLayer(spec), FieldLayer(spec),
             ReliefLayer(spec), CraterLayer(spec), TrenchLayer(spec),
-            FenceLayer(spec), SandbagLayer(spec), ForestLayer(spec), AtmosphereLayer(spec), MarkerLayer(spec)]
+            SandbagLayer(spec), FenceLayer(spec), ForestLayer(spec), AtmosphereLayer(spec), MarkerLayer(spec)]

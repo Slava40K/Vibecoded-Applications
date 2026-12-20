@@ -71,7 +71,7 @@ JSON, `//`-Kommentare erlaubt. Koordinaten in Metern, Ursprung in der Kartenmitt
 | `felder` | Flächen (Farbmaske, keine Bäume) |
 | `doerfer` | `{name, eben, haeuser: [[x, z, Drehung], ...]}` |
 | `zaeune` | `{punkte, luecken}` (Anteil fehlender Elemente, ein Element je 3 m) |
-| `sandsaecke` | `[x, z, Drehung]` oder `[x, z, Drehung, Schutz]`: mit Schutz zwei Deckungspunkte dahinter (Gruppe `FlagCover`) |
+| `sandsaecke` | `[x, z, Drehung]`, Wölbung (lokale −Z) zum Feind; die Deckungspunkte bringt der Baustein selbst mit. Zäune halten 2 m Abstand |
 | `graeben.stellungen` | ganze Stellung einer Seite: `seite` (`sued`/`nord`), `feuerlinie` `[[x0, x1, z], ...]` (Abschnitte von West nach Ost, Zinnenform mit 10-m-Buchten), `mg_buchten`, `ausfall_buchten` (Nummern der Buchten), `verbindungsgraeben_x`, `zweite_linie` `[x0, x1, z]` |
 | `graeben.linien` | freie Gräben entlang beliebiger Punkte (z. B. schräg aus einer Skizze): `{punkte, art: feuerlinie/verbindung, feind: nord/sued/ost/west, breite_m, rampen: beide/anfang/ende/keine}` |
 | `graeben.seed` | Zufall für Grabenausbau (Verschalung, Sandsäcke, Draht) |
@@ -83,11 +83,11 @@ JSON, `//`-Kommentare erlaubt. Koordinaten in Metern, Ursprung in der Kartenmitt
 | `marker` | `PlayerSquad1/2`, `EnemySquad1/2`, `Flag` (Pflicht) und `EnemyPosition1/2`: `{x, z, blick}` oder `{graben: nord/sued, nahe_x}` (Feuerbucht der Stellung nahe x) |
 | `kamera` | Startposition der Kamera `{x, z}` |
 
-Platzierungsregeln: Bäume halten 3 m Abstand untereinander, 10 m zu Häusern, 6 m zu Gräben, stehen nicht auf Straßenbändern, Feldern, Startzonen und in Kratern, und nicht in den äußeren 10 m. Krater halten Abstand zu Gräben (Radius + 6 m), Häusern und Startzonen.
+Platzierungsregeln: Hohe Grabendeckungen (HIGH) brauchen in Blickrichtung bis 4 m eine Wand, die 1,25 m über ihre Sohle reicht; sonst schiebt der Generator sie bis 3 m seitlich oder lässt sie weg (Bericht im Lauf). Auf den Rampen an den Enden der zweiten Linie gibt es keine Deckungspunkte. Bäume halten 3 m Abstand untereinander, 10 m zu Häusern, 6 m zu Gräben, stehen nicht auf Straßenbändern, Feldern, Startzonen und in Kratern, und nicht in den äußeren 10 m. Krater halten Abstand zu Gräben (Radius + 6 m), Häusern und Startzonen.
 
 ## Was der Generator in der Szene anfasst
 
-Er schreibt die ganze Szene neu, übernimmt aber aus der Vorlage unverändert: `WorldEnvironment`, `Sun`, `PostFX` (Graphics), den Knoten `Navigation` mit seinem NavigationMesh und Skript sowie `Units`, `HUD` (mit allen Kindern), `PlayerController`, `GameSetup`, `DebugTools` (Gameplay-Logic). Selbst erzeugt: `Navigation/Ground`, `Village`, `Fences`, `Fortifications`, `Trees`, `Atmosphere`, `OuterGround`, `Craters`, `TrenchProps`, `TrenchCover`, `FlagCover`, `SpawnPoints`, `RTSCamera`.
+Er schreibt die ganze Szene neu, übernimmt aber aus der Vorlage unverändert: `WorldEnvironment`, `Sun`, `PostFX` (Graphics), den Knoten `Navigation` mit seinem NavigationMesh und Skript sowie `Units`, `HUD` (mit allen Kindern), `PlayerController`, `GameSetup`, `DebugTools` (Gameplay-Logic). Selbst erzeugt: `Navigation/Ground`, `Village`, `Fences`, `Fortifications`, `Trees`, `Atmosphere`, `OuterGround`, `Craters`, `TrenchProps`, `TrenchCover`, `SpawnPoints`, `RTSCamera`.
 
 ## Aufbau des Generators (`tools/map_builder/`)
 

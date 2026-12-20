@@ -388,7 +388,7 @@ transform = Transform3D(-0.0235, 0, -0.9997, 0, 1, 0, 0.9997, 0, -0.0235, -5.5, 
 transform = Transform3D(0.0391, 0, -0.9992, 0, 1, 0, 0.9992, 0, 0.0391, -5.5, 0, -12)
 
 [node name="Fence9" parent="Navigation/Fences" instance=ExtResource("248")]
-transform = Transform3D(0.0147, 0, -0.9999, 0, 1, 0, 0.9999, 0, 0.0147, -5.5, 0, -9)
+transform = Transform3D(-0.0495, 0, -0.9988, 0, 1, 0, 0.9988, 0, -0.0495, -5.5, 0, -6)
 
 [node name="Fence10" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0434, 0, -0.9991, 0, 1, 0, 0.9991, 0, 0.0434, -5.5, 0, 6)
@@ -499,411 +499,402 @@ transform = Transform3D(0.0374, 0, -0.9993, 0, 1, 0, 0.9993, 0, 0.0374, 244.5, 0
 transform = Transform3D(-0.0221, 0, -0.9998, 0, 1, 0, 0.9998, 0, -0.0221, 244.5, 0, -218)
 
 [node name="Fence46" parent="Navigation/Fences" instance=ExtResource("248")]
-transform = Transform3D(-0.0464, 0, -0.9989, 0, 1, 0, 0.9989, 0, -0.0464, 244.5, 0, -215)
-
-[node name="Fence47" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0094, 0, -1, 0, 1, 0, 1, 0, -0.0094, -255.5, 0, 195)
 
-[node name="Fence48" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence47" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0075, 0, -1, 0, 1, 0, 1, 0, -0.0075, -255.5, 0, 198.0455)
 
-[node name="Fence49" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence48" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0011, 0, -1, 0, 1, 0, 1, 0, 0.0011, -255.5, 0, 204.1364)
 
-[node name="Fence50" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence49" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0132, 0, -0.9999, 0, 1, 0, 0.9999, 0, -0.0132, -255.5, 0, 207.1818)
 
-[node name="Fence51" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence50" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0281, 0, -0.9996, 0, 1, 0, 0.9996, 0, -0.0281, -255.5, 0, 210.2273)
 
-[node name="Fence52" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence51" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0169, 0, -0.9999, 0, 1, 0, 0.9999, 0, -0.0169, -255.5, 0, 213.2727)
 
-[node name="Fence53" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence52" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0239, 0, -0.9997, 0, 1, 0, 0.9997, 0, -0.0239, -255.5, 0, 216.3182)
 
-[node name="Fence54" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence53" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0093, 0, -1, 0, 1, 0, 1, 0, 0.0093, -255.5, 0, 222.4091)
 
-[node name="Fence55" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence54" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0326, 0, -0.9995, 0, 1, 0, 0.9995, 0, -0.0326, -255.5, 0, 225.4545)
 
-[node name="Fence56" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence55" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0154, 0, -0.9999, 0, 1, 0, 0.9999, 0, -0.0154, -255.5, 0, 228.5)
 
-[node name="Fence57" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence56" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0353, 0, -0.9994, 0, 1, 0, 0.9994, 0, 0.0353, -255.5, 0, 231.5455)
 
-[node name="Fence58" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence57" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0017, 0, -1, 0, 1, 0, 1, 0, 0.0017, -255.5, 0, 234.5909)
 
-[node name="Fence59" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence58" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.018, 0, -0.9998, 0, 1, 0, 0.9998, 0, 0.018, -255.5, 0, 237.6364)
 
-[node name="Fence60" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence59" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0181, 0, -0.9998, 0, 1, 0, 0.9998, 0, 0.0181, -255.5, 0, 240.6818)
 
-[node name="Fence61" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence60" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0523, 0, -0.9986, 0, 1, 0, 0.9986, 0, 0.0523, -255.5, 0, 243.7273)
 
-[node name="Fence62" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence61" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0152, 0, -0.9999, 0, 1, 0, 0.9999, 0, 0.0152, -255.5, 0, 246.7727)
 
-[node name="Fence63" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence62" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0419, 0, -0.9991, 0, 1, 0, 0.9991, 0, 0.0419, -255.5, 0, 249.8182)
 
-[node name="Fence64" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence63" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0246, 0, -0.9997, 0, 1, 0, 0.9997, 0, -0.0246, -255.5, 0, 252.8636)
 
-[node name="Fence65" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence64" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0224, 0, -0.9998, 0, 1, 0, 0.9998, 0, 0.0224, -255.5, 0, 255.9091)
 
-[node name="Fence66" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence65" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0302, 0, -0.9995, 0, 1, 0, 0.9995, 0, 0.0302, -255.5, 0, 258.9545)
 
-[node name="Fence67" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence66" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0025, 0, -1, 0, 1, 0, 1, 0, -0.0025, -255.5, 0, 262)
 
-[node name="Fence68" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence67" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0051, 0, -1, 0, 1, 0, 1, 0, -0.0051, 5.5, 0, -45)
 
-[node name="Fence69" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence68" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0033, 0, -1, 0, 1, 0, 1, 0, -0.0033, 5.5, 0, -42)
 
-[node name="Fence70" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence69" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0504, 0, -0.9987, 0, 1, 0, 0.9987, 0, -0.0504, 5.5, 0, -39)
 
-[node name="Fence71" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence70" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0202, 0, -0.9998, 0, 1, 0, 0.9998, 0, -0.0202, 5.5, 0, -36)
 
-[node name="Fence72" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence71" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0281, 0, -0.9996, 0, 1, 0, 0.9996, 0, 0.0281, 5.5, 0, -33)
 
-[node name="Fence73" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence72" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0329, 0, -0.9995, 0, 1, 0, 0.9995, 0, -0.0329, 5.5, 0, -30)
 
-[node name="Fence74" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence73" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0206, 0, -0.9998, 0, 1, 0, 0.9998, 0, 0.0206, 5.5, 0, -27)
 
-[node name="Fence75" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence74" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0475, 0, -0.9989, 0, 1, 0, 0.9989, 0, -0.0475, 5.5, 0, -24)
 
-[node name="Fence76" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence75" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0137, 0, -0.9999, 0, 1, 0, 0.9999, 0, -0.0137, 5.5, 0, -21)
 
-[node name="Fence77" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence76" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0349, 0, -0.9994, 0, 1, 0, 0.9994, 0, -0.0349, 5.5, 0, -18)
 
-[node name="Fence78" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence77" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0124, 0, -0.9999, 0, 1, 0, 0.9999, 0, -0.0124, 5.5, 0, -15)
 
-[node name="Fence79" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence78" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0382, 0, -0.9993, 0, 1, 0, 0.9993, 0, 0.0382, 5.5, 0, -12)
 
-[node name="Fence80" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence79" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0168, 0, -0.9999, 0, 1, 0, 0.9999, 0, 0.0168, 5.5, 0, -6)
 
-[node name="Fence81" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence80" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0484, 0, -0.9988, 0, 1, 0, 0.9988, 0, 0.0484, 5.5, 0.0365, 6)
 
-[node name="Fence82" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence81" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0463, 0, -0.9989, 0, 1, 0, 0.9989, 0, 0.0463, 5.5, 0, 12)
 
-[node name="Fence83" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence82" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0021, 0, -1, 0, 1, 0, 1, 0, -0.0021, 5.5, 0, 18)
 
-[node name="Fence84" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence83" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0491, 0, -0.9988, 0, 1, 0, 0.9988, 0, -0.0491, 5.5, 0, 21)
 
-[node name="Fence85" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence84" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0413, 0, -0.9991, 0, 1, 0, 0.9991, 0, 0.0413, 5.5, 0, 24)
 
-[node name="Fence86" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence85" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0002, 0, -1, 0, 1, 0, 1, 0, 0.0002, 5.5, 0, 27)
 
-[node name="Fence87" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence86" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0486, 0, -0.9988, 0, 1, 0, 0.9988, 0, -0.0486, 5.5, 0, 30)
 
-[node name="Fence88" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence87" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.044, 0, -0.999, 0, 1, 0, 0.999, 0, -0.044, 5.5, 0, 33)
 
-[node name="Fence89" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence88" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0411, 0, -0.9992, 0, 1, 0, 0.9992, 0, -0.0411, 5.5, 0, 36)
 
-[node name="Fence90" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence89" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0357, 0, -0.9994, 0, 1, 0, 0.9994, 0, -0.0357, 5.5, 0, 39)
 
-[node name="Fence91" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence90" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0308, 0, -0.9995, 0, 1, 0, 0.9995, 0, 0.0308, 5.5, 0, 42)
 
-[node name="Fence92" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence91" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0104, 0, -0.9999, 0, 1, 0, 0.9999, 0, 0.0104, 5.5, 0, 45)
 
+[node name="Fence92" parent="Navigation/Fences" instance=ExtResource("248")]
+transform = Transform3D(-0.0193, 0, -0.9998, 0, 1, 0, 0.9998, 0, -0.0193, 255.5, 0, -287)
+
 [node name="Fence93" parent="Navigation/Fences" instance=ExtResource("248")]
-transform = Transform3D(-0.0323, 0, -0.9995, 0, 1, 0, 0.9995, 0, -0.0323, 255.5, 0, -290)
+transform = Transform3D(0.0512, 0, -0.9987, 0, 1, 0, 0.9987, 0, 0.0512, 255.5, 0, -284)
 
 [node name="Fence94" parent="Navigation/Fences" instance=ExtResource("248")]
-transform = Transform3D(0.0079, 0, -1, 0, 1, 0, 1, 0, 0.0079, 255.5, 0, -287)
+transform = Transform3D(-0.0207, 0, -0.9998, 0, 1, 0, 0.9998, 0, -0.0207, 255.5, 0, -281)
 
 [node name="Fence95" parent="Navigation/Fences" instance=ExtResource("248")]
-transform = Transform3D(-0.0115, 0, -0.9999, 0, 1, 0, 0.9999, 0, -0.0115, 255.5, 0, -284)
+transform = Transform3D(-0.025, 0, -0.9997, 0, 1, 0, 0.9997, 0, -0.025, 255.5, 0, -278)
 
 [node name="Fence96" parent="Navigation/Fences" instance=ExtResource("248")]
-transform = Transform3D(-0.0173, 0, -0.9999, 0, 1, 0, 0.9999, 0, -0.0173, 255.5, 0, -281)
+transform = Transform3D(0.0072, 0, -1, 0, 1, 0, 1, 0, 0.0072, 255.5, 0, -275)
 
 [node name="Fence97" parent="Navigation/Fences" instance=ExtResource("248")]
-transform = Transform3D(-0.0198, 0, -0.9998, 0, 1, 0, 0.9998, 0, -0.0198, 255.5, 0, -278)
+transform = Transform3D(0.0211, 0, -0.9998, 0, 1, 0, 0.9998, 0, 0.0211, 255.5, 0, -272)
 
 [node name="Fence98" parent="Navigation/Fences" instance=ExtResource("248")]
-transform = Transform3D(-0.0025, 0, -1, 0, 1, 0, 1, 0, -0.0025, 255.5, 0, -275)
+transform = Transform3D(0.0088, 0, -1, 0, 1, 0, 1, 0, 0.0088, 255.5, 0, -269)
 
 [node name="Fence99" parent="Navigation/Fences" instance=ExtResource("248")]
-transform = Transform3D(0.0413, 0, -0.9991, 0, 1, 0, 0.9991, 0, 0.0413, 255.5, 0, -272)
+transform = Transform3D(0.0521, 0, -0.9986, 0, 1, 0, 0.9986, 0, 0.0521, 255.5, 0, -266)
 
 [node name="Fence100" parent="Navigation/Fences" instance=ExtResource("248")]
-transform = Transform3D(0.0022, 0, -1, 0, 1, 0, 1, 0, 0.0022, 255.5, 0, -269)
+transform = Transform3D(0.0052, 0, -1, 0, 1, 0, 1, 0, 0.0052, 255.5, 0, -263)
 
 [node name="Fence101" parent="Navigation/Fences" instance=ExtResource("248")]
-transform = Transform3D(0.0198, 0, -0.9998, 0, 1, 0, 0.9998, 0, 0.0198, 255.5, 0, -266)
+transform = Transform3D(-0.0325, 0, -0.9995, 0, 1, 0, 0.9995, 0, -0.0325, 255.5, 0, -257)
 
 [node name="Fence102" parent="Navigation/Fences" instance=ExtResource("248")]
-transform = Transform3D(-0.0446, 0, -0.999, 0, 1, 0, 0.999, 0, -0.0446, 255.5, 0, -263)
+transform = Transform3D(-0.027, 0, -0.9996, 0, 1, 0, 0.9996, 0, -0.027, 255.5, 0, -254)
 
 [node name="Fence103" parent="Navigation/Fences" instance=ExtResource("248")]
-transform = Transform3D(-0.0325, 0, -0.9995, 0, 1, 0, 0.9995, 0, -0.0325, 255.5, 0, -260)
+transform = Transform3D(0.0129, 0, -0.9999, 0, 1, 0, 0.9999, 0, 0.0129, 255.5, 0, -251)
 
 [node name="Fence104" parent="Navigation/Fences" instance=ExtResource("248")]
-transform = Transform3D(-0.027, 0, -0.9996, 0, 1, 0, 0.9996, 0, -0.027, 255.5, 0, -257)
+transform = Transform3D(-0.0054, 0, -1, 0, 1, 0, 1, 0, -0.0054, 255.5, 0, -248)
 
 [node name="Fence105" parent="Navigation/Fences" instance=ExtResource("248")]
-transform = Transform3D(0.0129, 0, -0.9999, 0, 1, 0, 0.9999, 0, 0.0129, 255.5, 0, -254)
+transform = Transform3D(0.0384, 0, -0.9993, 0, 1, 0, 0.9993, 0, 0.0384, 255.5, 0, -245)
 
 [node name="Fence106" parent="Navigation/Fences" instance=ExtResource("248")]
-transform = Transform3D(-0.0054, 0, -1, 0, 1, 0, 1, 0, -0.0054, 255.5, 0, -251)
+transform = Transform3D(-0.0447, 0, -0.999, 0, 1, 0, 0.999, 0, -0.0447, 255.5, 0, -242)
 
 [node name="Fence107" parent="Navigation/Fences" instance=ExtResource("248")]
-transform = Transform3D(0.0384, 0, -0.9993, 0, 1, 0, 0.9993, 0, 0.0384, 255.5, 0, -248)
+transform = Transform3D(-0.0453, 0, -0.999, 0, 1, 0, 0.999, 0, -0.0453, 255.5, 0, -239)
 
 [node name="Fence108" parent="Navigation/Fences" instance=ExtResource("248")]
-transform = Transform3D(-0.0447, 0, -0.999, 0, 1, 0, 0.999, 0, -0.0447, 255.5, 0, -245)
+transform = Transform3D(0.0225, 0, -0.9997, 0, 1, 0, 0.9997, 0, 0.0225, 255.5, 0, -236)
 
 [node name="Fence109" parent="Navigation/Fences" instance=ExtResource("248")]
-transform = Transform3D(-0.0453, 0, -0.999, 0, 1, 0, 0.999, 0, -0.0453, 255.5, 0, -242)
+transform = Transform3D(-0.0462, 0, -0.9989, 0, 1, 0, 0.9989, 0, -0.0462, 255.5, 0, -233)
 
 [node name="Fence110" parent="Navigation/Fences" instance=ExtResource("248")]
-transform = Transform3D(0.0225, 0, -0.9997, 0, 1, 0, 0.9997, 0, 0.0225, 255.5, 0, -239)
+transform = Transform3D(-0.0386, 0, -0.9993, 0, 1, 0, 0.9993, 0, -0.0386, 255.5, 0, -230)
 
 [node name="Fence111" parent="Navigation/Fences" instance=ExtResource("248")]
-transform = Transform3D(-0.0462, 0, -0.9989, 0, 1, 0, 0.9989, 0, -0.0462, 255.5, 0, -236)
+transform = Transform3D(0.0509, 0, -0.9987, 0, 1, 0, 0.9987, 0, 0.0509, 255.5, 0, -227)
 
 [node name="Fence112" parent="Navigation/Fences" instance=ExtResource("248")]
-transform = Transform3D(-0.0386, 0, -0.9993, 0, 1, 0, 0.9993, 0, -0.0386, 255.5, 0, -233)
+transform = Transform3D(0.0161, 0, -0.9999, 0, 1, 0, 0.9999, 0, 0.0161, 255.5, 0, -224)
 
 [node name="Fence113" parent="Navigation/Fences" instance=ExtResource("248")]
-transform = Transform3D(0.0509, 0, -0.9987, 0, 1, 0, 0.9987, 0, 0.0509, 255.5, 0, -230)
+transform = Transform3D(-0.0375, 0, -0.9993, 0, 1, 0, 0.9993, 0, -0.0375, 255.5, 0, -218)
 
 [node name="Fence114" parent="Navigation/Fences" instance=ExtResource("248")]
-transform = Transform3D(0.0161, 0, -0.9999, 0, 1, 0, 0.9999, 0, 0.0161, 255.5, 0, -227)
+transform = Transform3D(-0.0366, 0, -0.9993, 0, 1, 0, 0.9993, 0, -0.0366, 255.5, 0, -215)
 
 [node name="Fence115" parent="Navigation/Fences" instance=ExtResource("248")]
-transform = Transform3D(-0.0375, 0, -0.9993, 0, 1, 0, 0.9993, 0, -0.0375, 255.5, 0, -221)
-
-[node name="Fence116" parent="Navigation/Fences" instance=ExtResource("248")]
-transform = Transform3D(-0.0366, 0, -0.9993, 0, 1, 0, 0.9993, 0, -0.0366, 255.5, 0, -218)
-
-[node name="Fence117" parent="Navigation/Fences" instance=ExtResource("248")]
-transform = Transform3D(-0.0206, 0, -0.9998, 0, 1, 0, 0.9998, 0, -0.0206, 255.5, 0, -215)
-
-[node name="Fence118" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0112, 0, -0.9999, 0, 1, 0, 0.9999, 0, 0.0112, -244.5, 0, 198.0455)
 
-[node name="Fence119" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence116" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0453, 0, -0.999, 0, 1, 0, 0.999, 0, -0.0453, -244.5, 0, 201.0909)
 
-[node name="Fence120" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence117" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0197, 0, -0.9998, 0, 1, 0, 0.9998, 0, 0.0197, -244.5, 0, 207.1818)
 
-[node name="Fence121" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence118" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0215, 0, -0.9998, 0, 1, 0, 0.9998, 0, -0.0215, -244.5, 0, 210.2273)
 
-[node name="Fence122" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence119" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.025, 0, -0.9997, 0, 1, 0, 0.9997, 0, 0.025, -244.5, 0, 213.2727)
 
-[node name="Fence123" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence120" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0442, 0, -0.999, 0, 1, 0, 0.999, 0, -0.0442, -244.5, 0, 216.3182)
 
-[node name="Fence124" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence121" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0377, 0, -0.9993, 0, 1, 0, 0.9993, 0, 0.0377, -244.5, 0, 219.3636)
 
-[node name="Fence125" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence122" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0168, 0, -0.9999, 0, 1, 0, 0.9999, 0, 0.0168, -244.5, 0, 222.4091)
 
-[node name="Fence126" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence123" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0245, 0, -0.9997, 0, 1, 0, 0.9997, 0, 0.0245, -244.5, 0, 225.4545)
 
-[node name="Fence127" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence124" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0056, 0, -1, 0, 1, 0, 1, 0, 0.0056, -244.5, 0, 228.5)
 
-[node name="Fence128" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence125" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0035, 0, -1, 0, 1, 0, 1, 0, -0.0035, -244.5, 0, 231.5455)
 
-[node name="Fence129" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence126" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0045, 0, -1, 0, 1, 0, 1, 0, 0.0045, -244.5, 0, 234.5909)
 
-[node name="Fence130" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence127" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0214, 0, -0.9998, 0, 1, 0, 0.9998, 0, 0.0214, -244.5, 0, 237.6364)
 
-[node name="Fence131" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence128" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0218, 0, -0.9998, 0, 1, 0, 0.9998, 0, 0.0218, -244.5, 0, 240.6818)
 
-[node name="Fence132" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence129" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0028, 0, -1, 0, 1, 0, 1, 0, -0.0028, -244.5, 0, 243.7273)
 
-[node name="Fence133" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence130" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0293, 0, -0.9996, 0, 1, 0, 0.9996, 0, 0.0293, -244.5, 0, 246.7727)
 
-[node name="Fence134" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence131" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0251, 0, -0.9997, 0, 1, 0, 0.9997, 0, -0.0251, -244.5, 0, 249.8182)
 
-[node name="Fence135" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence132" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0332, 0, -0.9994, 0, 1, 0, 0.9994, 0, 0.0332, -244.5, 0, 252.8636)
 
-[node name="Fence136" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence133" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0285, 0, -0.9996, 0, 1, 0, 0.9996, 0, -0.0285, -244.5, 0, 255.9091)
 
-[node name="Fence137" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence134" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0041, 0, -1, 0, 1, 0, 1, 0, -0.0041, -244.5, 0, 258.9545)
 
-[node name="Fence138" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence135" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0475, 0, -0.9989, 0, 1, 0, 0.9989, 0, -0.0475, -244.5, 0, 262)
 
-[node name="Fence139" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence136" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0347, 0, -0.9994, 0, 1, 0, 0.9994, 0, -0.0347, -27, 0, -18)
 
-[node name="Fence140" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence137" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.004, 0, -1, 0, 1, 0, 1, 0, 0.004, -27, 0, -15)
 
-[node name="Fence141" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence138" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0369, 0, -0.9993, 0, 1, 0, 0.9993, 0, -0.0369, -27, 0, -12)
 
-[node name="Fence142" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence139" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0506, 0, -0.9987, 0, 1, 0, 0.9987, 0, 0.0506, -27, 0, -9)
 
-[node name="Fence143" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence140" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0434, 0, -0.9991, 0, 1, 0, 0.9991, 0, 0.0434, -27, 0, -6)
 
-[node name="Fence144" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence141" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0161, 0, -0.9999, 0, 1, 0, 0.9999, 0, -0.0161, 25, 0, -14)
 
-[node name="Fence145" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence142" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0503, 0, -0.9987, 0, 1, 0, 0.9987, 0, -0.0503, 25, 0, -8)
 
-[node name="Fence146" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence143" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0335, 0, -0.9994, 0, 1, 0, 0.9994, 0, 0.0335, -25, 0, 8)
 
-[node name="Fence147" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence144" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0215, 0, -0.9998, 0, 1, 0, 0.9998, 0, 0.0215, -25, 0, 11)
 
-[node name="Fence148" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence145" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0254, 0, -0.9997, 0, 1, 0, 0.9997, 0, -0.0254, -25, 0, 14)
 
-[node name="Fence149" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence146" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0508, 0, -0.9987, 0, 1, 0, 0.9987, 0, 0.0508, -25, 0, 17)
 
-[node name="Fence150" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence147" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0147, 0, -0.9999, 0, 1, 0, 0.9999, 0, -0.0147, -25, 0, 20)
 
-[node name="Fence151" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence148" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0455, 0, -0.999, 0, 1, 0, 0.999, 0, -0.0455, 26, 0, 7)
 
-[node name="Fence152" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence149" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0373, 0, -0.9993, 0, 1, 0, 0.9993, 0, 0.0373, 26, 0, 10)
 
-[node name="Fence153" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence150" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.03, 0, -0.9995, 0, 1, 0, 0.9995, 0, 0.03, 26, 0, 13)
 
-[node name="Fence154" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence151" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0354, 0, -0.9994, 0, 1, 0, 0.9994, 0, -0.0354, 26, 0, 16)
 
-[node name="Fence155" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence152" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0378, 0, -0.9993, 0, 1, 0, 0.9993, 0, -0.0378, 229, 0, -273)
 
-[node name="Fence156" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence153" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0002, 0, -1, 0, 1, 0, 1, 0, -0.0002, 229, 0, -270)
 
-[node name="Fence157" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence154" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0302, 0, -0.9995, 0, 1, 0, 0.9995, 0, 0.0302, 229, 0, -267)
 
-[node name="Fence158" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence155" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0197, 0, -0.9998, 0, 1, 0, 0.9998, 0, 0.0197, 229, 0, -264)
 
-[node name="Fence159" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence156" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0407, 0, -0.9992, 0, 1, 0, 0.9992, 0, -0.0407, 271, 0, -274)
 
-[node name="Fence160" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence157" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0486, 0, -0.9988, 0, 1, 0, 0.9988, 0, 0.0486, 271, 0, -265)
 
-[node name="Fence161" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence158" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0237, 0, -0.9997, 0, 1, 0, 0.9997, 0, 0.0237, 271, 0, -262)
 
-[node name="Fence162" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence159" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0436, 0, -0.999, 0, 1, 0, 0.999, 0, -0.0436, 229, 0, -243)
 
-[node name="Fence163" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence160" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0216, 0, -0.9998, 0, 1, 0, 0.9998, 0, 0.0216, 229, 0, -240)
 
-[node name="Fence164" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence161" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0261, 0, -0.9997, 0, 1, 0, 0.9997, 0, 0.0261, 229, 0, -237)
 
-[node name="Fence165" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence162" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0086, 0, -1, 0, 1, 0, 1, 0, 0.0086, 271, 0, -241)
 
-[node name="Fence166" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence163" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0081, 0, -1, 0, 1, 0, 1, 0, 0.0081, 271, 0, -238)
 
-[node name="Fence167" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence164" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0318, 0, -0.9995, 0, 1, 0, 0.9995, 0, 0.0318, -271, 0, 234)
 
-[node name="Fence168" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence165" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0434, 0, -0.9991, 0, 1, 0, 0.9991, 0, -0.0434, -271, 0, 240)
 
-[node name="Fence169" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence166" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0031, 0, -1, 0, 1, 0, 1, 0, 0.0031, -271, 0, 243)
 
-[node name="Fence170" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence167" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0053, 0, -1, 0, 1, 0, 1, 0, -0.0053, -271, 0, 246)
 
-[node name="Fence171" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence168" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0164, 0, -0.9999, 0, 1, 0, 0.9999, 0, 0.0164, -229, 0, 232)
 
-[node name="Fence172" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence169" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0419, 0, -0.9991, 0, 1, 0, 0.9991, 0, 0.0419, -229, 0, 235)
 
-[node name="Fence173" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence170" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0488, 0, -0.9988, 0, 1, 0, 0.9988, 0, 0.0488, -229, 0, 238)
 
-[node name="Fence174" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence171" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0087, 0, -1, 0, 1, 0, 1, 0, -0.0087, -229, 0, 241)
 
-[node name="Fence175" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence172" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0436, 0, -0.999, 0, 1, 0, 0.999, 0, -0.0436, -271, 0, 209)
 
-[node name="Fence176" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence173" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0305, 0, -0.9995, 0, 1, 0, 0.9995, 0, -0.0305, -271, 0, 218)
 
-[node name="Fence177" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence174" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0418, 0, -0.9991, 0, 1, 0, 0.9991, 0, -0.0418, -229, 0, 208)
 
-[node name="Fence178" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence175" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0219, 0, -0.9998, 0, 1, 0, 0.9998, 0, 0.0219, -229, 0, 211)
 
-[node name="Fence179" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence176" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0346, 0, -0.9994, 0, 1, 0, 0.9994, 0, 0.0346, -229, 0, 214)
 
-[node name="Fence180" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence177" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(0.0031, 0, -1, 0, 1, 0, 1, 0, 0.0031, -229, 0, 217)
 
-[node name="Fence181" parent="Navigation/Fences" instance=ExtResource("248")]
+[node name="Fence178" parent="Navigation/Fences" instance=ExtResource("248")]
 transform = Transform3D(-0.0434, 0, -0.9991, 0, 1, 0, 0.9991, 0, -0.0434, -229, 0, 220)
 
 [node name="Fortifications" type="Node3D" parent="Navigation"]
@@ -4887,7 +4878,7 @@ cover_type = 1
 protection = 0.9
 
 [node name="Cover20" type="Marker3D" parent="TrenchCover"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -211, -1.9338, 139.35)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -209.5, -1.8968, 139.35)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
@@ -4935,7 +4926,7 @@ cover_type = 1
 protection = 0.9
 
 [node name="Cover28" type="Marker3D" parent="TrenchCover"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -156.5, -2.7149, 139.35)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -157.5, -2.6651, 139.35)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
@@ -4995,7 +4986,7 @@ cover_type = 1
 protection = 0.9
 
 [node name="Cover38" type="Marker3D" parent="TrenchCover"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -97, -2.7765, 139.35)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -95.5, -2.7004, 139.35)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
@@ -5061,7 +5052,7 @@ cover_type = 1
 protection = 0.9
 
 [node name="Cover49" type="Marker3D" parent="TrenchCover"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.5, -1.7598, 131.35)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20.5, -1.8221, 131.35)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
@@ -5139,7 +5130,7 @@ cover_type = 1
 protection = 0.9
 
 [node name="Cover62" type="Marker3D" parent="TrenchCover"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 59, -0.2129, 131.35)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60.5, -0.2329, 131.35)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
@@ -5187,7 +5178,7 @@ cover_type = 1
 protection = 0.9
 
 [node name="Cover70" type="Marker3D" parent="TrenchCover"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 121.5, -1.5806, 145.35)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 120.5, -1.5494, 145.35)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
@@ -5247,7 +5238,7 @@ cover_type = 1
 protection = 0.9
 
 [node name="Cover80" type="Marker3D" parent="TrenchCover"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 181, -2.2928, 145.35)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 182.5, -2.3305, 145.35)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
@@ -5337,7 +5328,7 @@ cover_type = 1
 protection = 0.9
 
 [node name="Cover95" type="Marker3D" parent="TrenchCover"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -189, 2.4598, -147.35)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -190.5, 2.5567, -147.35)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
@@ -5385,7 +5376,7 @@ cover_type = 1
 protection = 0.9
 
 [node name="Cover103" type="Marker3D" parent="TrenchCover"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -134.5, 2.1313, -147.35)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -135.5, 2.2335, -147.35)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
@@ -5445,7 +5436,7 @@ cover_type = 1
 protection = 0.9
 
 [node name="Cover113" type="Marker3D" parent="TrenchCover"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -60, 0.5612, -157.35)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -61.5, 0.5693, -157.35)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
@@ -5511,7 +5502,7 @@ cover_type = 1
 protection = 0.9
 
 [node name="Cover124" type="Marker3D" parent="TrenchCover"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 13.5, -0.8203, -157.35)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 12.5, -0.9206, -157.35)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
@@ -5553,7 +5544,7 @@ cover_type = 1
 protection = 0.9
 
 [node name="Cover131" type="Marker3D" parent="TrenchCover"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 54, 1.2987, -157.35)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 52.5, 1.2629, -157.35)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
@@ -5601,7 +5592,7 @@ cover_type = 1
 protection = 0.9
 
 [node name="Cover139" type="Marker3D" parent="TrenchCover"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 116.5, 0.1834, -144.35)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 115.5, 0.2526, -144.35)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
@@ -5661,7 +5652,7 @@ cover_type = 1
 protection = 0.9
 
 [node name="Cover149" type="Marker3D" parent="TrenchCover"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 176, -0.8941, -144.35)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 174.5, -0.8355, -144.35)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
@@ -5709,726 +5700,652 @@ cover_type = 1
 protection = 0.9
 
 [node name="Cover157" type="Marker3D" parent="TrenchCover"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -164.8221, -2.168, 233.5271)
-script = ExtResource("253")
-cover_type = 1
-protection = 0.9
-
-[node name="Cover158" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -157.9197, -2.8235, 234.6919)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover159" type="Marker3D" parent="TrenchCover"]
+[node name="Cover158" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -150.0313, -2.5613, 236.023)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover160" type="Marker3D" parent="TrenchCover"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -146.461, -2.3372, 235.7446)
+[node name="Cover159" type="Marker3D" parent="TrenchCover"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -147.461, -2.3679, 235.7446)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover161" type="Marker3D" parent="TrenchCover"]
+[node name="Cover160" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -138.8811, -1.8501, 233.1863)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover162" type="Marker3D" parent="TrenchCover"]
+[node name="Cover161" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -134.1935, -1.7474, 233.0237)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover163" type="Marker3D" parent="TrenchCover"]
+[node name="Cover162" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -126.6135, -1.6945, 235.5819)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover164" type="Marker3D" parent="TrenchCover"]
+[node name="Cover163" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -122.7573, -1.5888, 235.7446)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover165" type="Marker3D" parent="TrenchCover"]
+[node name="Cover164" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -115.1774, -1.3514, 233.1863)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover166" type="Marker3D" parent="TrenchCover"]
+[node name="Cover165" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -110.4898, -1.2071, 233.0237)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover167" type="Marker3D" parent="TrenchCover"]
+[node name="Cover166" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -102.9098, -1.1809, 235.5819)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover168" type="Marker3D" parent="TrenchCover"]
+[node name="Cover167" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -99.0536, -1.2191, 235.7446)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover169" type="Marker3D" parent="TrenchCover"]
+[node name="Cover168" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -91.4737, -1.3504, 233.1863)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover170" type="Marker3D" parent="TrenchCover"]
+[node name="Cover169" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -86.786, -1.3868, 233.0237)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover171" type="Marker3D" parent="TrenchCover"]
+[node name="Cover170" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -79.2061, -1.29, 235.5819)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover172" type="Marker3D" parent="TrenchCover"]
+[node name="Cover171" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -75.3499, -1.3142, 235.7446)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover173" type="Marker3D" parent="TrenchCover"]
+[node name="Cover172" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -67.77, -1.603, 233.1863)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover174" type="Marker3D" parent="TrenchCover"]
+[node name="Cover173" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -63.0823, -1.859, 233.0237)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover175" type="Marker3D" parent="TrenchCover"]
+[node name="Cover174" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -55.5024, -2.208, 235.5819)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover176" type="Marker3D" parent="TrenchCover"]
+[node name="Cover175" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -51.6462, -2.3111, 235.7446)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover177" type="Marker3D" parent="TrenchCover"]
+[node name="Cover176" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -44.0663, -2.29, 233.1863)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover178" type="Marker3D" parent="TrenchCover"]
+[node name="Cover177" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -39.3786, -2.2085, 233.0237)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover179" type="Marker3D" parent="TrenchCover"]
+[node name="Cover178" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -31.7987, -1.9193, 235.5819)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover180" type="Marker3D" parent="TrenchCover"]
+[node name="Cover179" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -27.9425, -1.8072, 235.7446)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover181" type="Marker3D" parent="TrenchCover"]
+[node name="Cover180" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20.3626, -1.6116, 233.1863)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover182" type="Marker3D" parent="TrenchCover"]
+[node name="Cover181" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.6749, -1.4242, 233.0237)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover183" type="Marker3D" parent="TrenchCover"]
+[node name="Cover182" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.095, -1.2066, 235.5819)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover184" type="Marker3D" parent="TrenchCover"]
+[node name="Cover183" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2388, -1.2, 235.7446)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover185" type="Marker3D" parent="TrenchCover"]
+[node name="Cover184" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.3411, -1.2, 233.1863)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover186" type="Marker3D" parent="TrenchCover"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.0288, -1.2182, 233.0237)
+[node name="Cover185" type="Marker3D" parent="TrenchCover"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.0288, -1.2001, 233.0237)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover187" type="Marker3D" parent="TrenchCover"]
+[node name="Cover186" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.6087, -1.4846, 235.5819)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover188" type="Marker3D" parent="TrenchCover"]
+[node name="Cover187" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19.4649, -1.8228, 235.7446)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover189" type="Marker3D" parent="TrenchCover"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27.0448, -2.6029, 233.1863)
+[node name="Cover188" type="Marker3D" parent="TrenchCover"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28.0448, -2.6616, 233.1863)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover190" type="Marker3D" parent="TrenchCover"]
+[node name="Cover189" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 31.7325, -2.8223, 233.0237)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover191" type="Marker3D" parent="TrenchCover"]
+[node name="Cover190" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 39.3124, -2.8714, 235.5819)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover192" type="Marker3D" parent="TrenchCover"]
+[node name="Cover191" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 43.1686, -2.9721, 235.7446)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover193" type="Marker3D" parent="TrenchCover"]
+[node name="Cover192" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 50.7485, -3.2863, 233.1863)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover194" type="Marker3D" parent="TrenchCover"]
+[node name="Cover193" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 55.4362, -3.3265, 233.0237)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover195" type="Marker3D" parent="TrenchCover"]
+[node name="Cover194" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 63.0161, -3.3273, 235.5819)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover196" type="Marker3D" parent="TrenchCover"]
+[node name="Cover195" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 66.8723, -3.3868, 235.7446)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover197" type="Marker3D" parent="TrenchCover"]
+[node name="Cover196" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 74.4523, -3.4241, 233.1863)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover198" type="Marker3D" parent="TrenchCover"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 79.1399, -3.3739, 233.0237)
+[node name="Cover197" type="Marker3D" parent="TrenchCover"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 80.6399, -3.2422, 233.0237)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover199" type="Marker3D" parent="TrenchCover"]
+[node name="Cover198" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 86.7198, -3.211, 235.5819)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover200" type="Marker3D" parent="TrenchCover"]
+[node name="Cover199" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 90.576, -3.1493, 235.7446)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover201" type="Marker3D" parent="TrenchCover"]
+[node name="Cover200" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 98.156, -3.0809, 233.1863)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover202" type="Marker3D" parent="TrenchCover"]
+[node name="Cover201" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 102.8436, -2.8904, 233.0237)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover203" type="Marker3D" parent="TrenchCover"]
+[node name="Cover202" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 110.4235, -2.1781, 235.5819)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover204" type="Marker3D" parent="TrenchCover"]
+[node name="Cover203" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 114.2797, -1.8021, 235.7446)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover205" type="Marker3D" parent="TrenchCover"]
+[node name="Cover204" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 121.8597, -1.1714, 233.1863)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover206" type="Marker3D" parent="TrenchCover"]
+[node name="Cover205" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 126.5473, -0.8361, 233.0237)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover207" type="Marker3D" parent="TrenchCover"]
+[node name="Cover206" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 134.1272, -0.4948, 235.5819)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover208" type="Marker3D" parent="TrenchCover"]
+[node name="Cover207" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 137.9834, -0.4289, 235.7446)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover209" type="Marker3D" parent="TrenchCover"]
+[node name="Cover208" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 145.5634, -0.313, 233.1863)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover210" type="Marker3D" parent="TrenchCover"]
+[node name="Cover209" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 150.2284, -0.284, 232.6919)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover211" type="Marker3D" parent="TrenchCover"]
+[node name="Cover210" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 158.1169, 0.0065, 234.023)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover212" type="Marker3D" parent="TrenchCover"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 162.0803, 0.6521, 234.6919)
-script = ExtResource("253")
-cover_type = 1
-protection = 0.9
-
-[node name="Cover213" type="Marker3D" parent="TrenchCover"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -175.0385, 5.2074, -240.191)
-script = ExtResource("253")
-cover_type = 1
-protection = 0.9
-
-[node name="Cover214" type="Marker3D" parent="TrenchCover"]
+[node name="Cover211" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -168.136, 4.1818, -239.0263)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover215" type="Marker3D" parent="TrenchCover"]
+[node name="Cover212" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -160.2476, 3.8742, -237.6951)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover216" type="Marker3D" parent="TrenchCover"]
+[node name="Cover213" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -156.0453, 3.6545, -238.0237)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover217" type="Marker3D" parent="TrenchCover"]
+[node name="Cover214" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -148.4654, 3.414, -240.5819)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover218" type="Marker3D" parent="TrenchCover"]
+[node name="Cover215" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -144.6092, 3.3657, -240.7446)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover219" type="Marker3D" parent="TrenchCover"]
+[node name="Cover216" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -137.0292, 3.2312, -238.1863)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover220" type="Marker3D" parent="TrenchCover"]
+[node name="Cover217" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -132.3416, 3.3386, -238.0237)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover221" type="Marker3D" parent="TrenchCover"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -124.7617, 3.5066, -240.5819)
+[node name="Cover218" type="Marker3D" parent="TrenchCover"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -123.7617, 3.5229, -240.5819)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover222" type="Marker3D" parent="TrenchCover"]
+[node name="Cover219" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -120.9055, 3.5386, -240.7446)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover223" type="Marker3D" parent="TrenchCover"]
+[node name="Cover220" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -113.3255, 3.5148, -238.1863)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover224" type="Marker3D" parent="TrenchCover"]
+[node name="Cover221" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -108.6379, 3.5058, -238.0237)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover225" type="Marker3D" parent="TrenchCover"]
+[node name="Cover222" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -101.058, 3.2322, -240.5819)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover226" type="Marker3D" parent="TrenchCover"]
+[node name="Cover223" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -97.2018, 2.9591, -240.7446)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover227" type="Marker3D" parent="TrenchCover"]
+[node name="Cover224" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -89.6218, 2.3328, -238.1863)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover228" type="Marker3D" parent="TrenchCover"]
+[node name="Cover225" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -84.9342, 2.0744, -238.0237)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover229" type="Marker3D" parent="TrenchCover"]
+[node name="Cover226" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -77.3543, 1.863, -240.5819)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover230" type="Marker3D" parent="TrenchCover"]
+[node name="Cover227" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -73.4981, 1.7019, -240.7446)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover231" type="Marker3D" parent="TrenchCover"]
+[node name="Cover228" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -65.9181, 1.3682, -238.1863)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover232" type="Marker3D" parent="TrenchCover"]
+[node name="Cover229" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -61.2305, 1.2953, -238.0237)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover233" type="Marker3D" parent="TrenchCover"]
+[node name="Cover230" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -53.6506, 1.1709, -240.5819)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover234" type="Marker3D" parent="TrenchCover"]
+[node name="Cover231" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -49.7944, 0.9274, -240.7446)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover235" type="Marker3D" parent="TrenchCover"]
+[node name="Cover232" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -42.2144, 0.2901, -238.1863)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover236" type="Marker3D" parent="TrenchCover"]
+[node name="Cover233" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -37.5268, 0.0512, -238.0237)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover237" type="Marker3D" parent="TrenchCover"]
+[node name="Cover234" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -29.9469, -0.3154, -240.5819)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover238" type="Marker3D" parent="TrenchCover"]
+[node name="Cover235" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -26.0906, -0.5963, -240.7446)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover239" type="Marker3D" parent="TrenchCover"]
+[node name="Cover236" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -18.5107, -0.9325, -238.1863)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover240" type="Marker3D" parent="TrenchCover"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -13.8231, -1.108, -238.0237)
+[node name="Cover237" type="Marker3D" parent="TrenchCover"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -15.3231, -1.0669, -238.0237)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover241" type="Marker3D" parent="TrenchCover"]
+[node name="Cover238" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -6.2431, -1.2, -240.5819)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover242" type="Marker3D" parent="TrenchCover"]
+[node name="Cover239" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -2.3869, -1.2, -240.7446)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover243" type="Marker3D" parent="TrenchCover"]
+[node name="Cover240" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 5.193, -1.2, -238.1863)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover244" type="Marker3D" parent="TrenchCover"]
+[node name="Cover241" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 9.8806, -1.1897, -238.0237)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover245" type="Marker3D" parent="TrenchCover"]
+[node name="Cover242" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 17.4606, -1.1964, -240.5819)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover246" type="Marker3D" parent="TrenchCover"]
+[node name="Cover243" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 21.3168, -1.1974, -240.7446)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover247" type="Marker3D" parent="TrenchCover"]
+[node name="Cover244" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 28.8967, -1.1907, -238.1863)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover248" type="Marker3D" parent="TrenchCover"]
+[node name="Cover245" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 33.5843, -1.1899, -238.0237)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover249" type="Marker3D" parent="TrenchCover"]
+[node name="Cover246" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 41.1643, -1.2015, -240.5819)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover250" type="Marker3D" parent="TrenchCover"]
+[node name="Cover247" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 45.0205, -1.2029, -240.7446)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover251" type="Marker3D" parent="TrenchCover"]
+[node name="Cover248" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 52.6004, -1.2321, -238.1863)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover252" type="Marker3D" parent="TrenchCover"]
+[node name="Cover249" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 57.288, -1.2458, -238.0237)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover253" type="Marker3D" parent="TrenchCover"]
+[node name="Cover250" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 64.868, -1.2136, -240.5819)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover254" type="Marker3D" parent="TrenchCover"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 68.7242, -1.2313, -240.7446)
+[node name="Cover251" type="Marker3D" parent="TrenchCover"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 70.7242, -1.2239, -240.7446)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover255" type="Marker3D" parent="TrenchCover"]
+[node name="Cover252" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 76.3041, -1.2631, -238.1863)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover256" type="Marker3D" parent="TrenchCover"]
+[node name="Cover253" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 80.9917, -1.2416, -238.0237)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover257" type="Marker3D" parent="TrenchCover"]
+[node name="Cover254" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 88.5717, -1.1986, -240.5819)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover258" type="Marker3D" parent="TrenchCover"]
+[node name="Cover255" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 92.4279, -1.1951, -240.7446)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover259" type="Marker3D" parent="TrenchCover"]
+[node name="Cover256" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 100.0078, -1.1413, -238.1863)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover260" type="Marker3D" parent="TrenchCover"]
+[node name="Cover257" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 104.6954, -1.12, -238.0237)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover261" type="Marker3D" parent="TrenchCover"]
+[node name="Cover258" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 112.2754, -1.1833, -240.5819)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover262" type="Marker3D" parent="TrenchCover"]
+[node name="Cover259" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 116.1316, -1.1853, -240.7446)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover263" type="Marker3D" parent="TrenchCover"]
+[node name="Cover260" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 123.7115, -1.1099, -238.1863)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover264" type="Marker3D" parent="TrenchCover"]
+[node name="Cover261" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 128.3991, -1.1059, -238.0237)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover265" type="Marker3D" parent="TrenchCover"]
+[node name="Cover262" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 135.9791, -1.1818, -240.5819)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover266" type="Marker3D" parent="TrenchCover"]
+[node name="Cover263" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 140.0121, -1.1889, -241.0263)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
 
-[node name="Cover267" type="Marker3D" parent="TrenchCover"]
+[node name="Cover264" type="Marker3D" parent="TrenchCover"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 147.9006, -1.1581, -239.6951)
 script = ExtResource("253")
 cover_type = 1
 protection = 0.9
-
-[node name="Cover268" type="Marker3D" parent="TrenchCover"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 151.864, -0.7943, -239.0263)
-script = ExtResource("253")
-cover_type = 1
-protection = 0.9
-
-[node name="FlagCover" type="Node3D" parent="."]
-
-[node name="Cover0" type="Marker3D" parent="FlagCover"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.8, 0, 4.9)
-script = ExtResource("253")
-cover_type = 0
-protection = 0.6
-
-[node name="Cover1" type="Marker3D" parent="FlagCover"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.2, 0, 4.9)
-script = ExtResource("253")
-cover_type = 0
-protection = 0.6
-
-[node name="Cover2" type="Marker3D" parent="FlagCover"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 10.8, 0, -4.9)
-script = ExtResource("253")
-cover_type = 0
-protection = 0.6
-
-[node name="Cover3" type="Marker3D" parent="FlagCover"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 9.2, 0, -4.9)
-script = ExtResource("253")
-cover_type = 0
-protection = 0.6
-
-[node name="Cover4" type="Marker3D" parent="FlagCover"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.2, 0, 10.9)
-script = ExtResource("253")
-cover_type = 0
-protection = 0.6
-
-[node name="Cover5" type="Marker3D" parent="FlagCover"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.8, 0, 10.9)
-script = ExtResource("253")
-cover_type = 0
-protection = 0.6
-
-[node name="Cover6" type="Marker3D" parent="FlagCover"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -3.2, 0, -10.9)
-script = ExtResource("253")
-cover_type = 0
-protection = 0.6
-
-[node name="Cover7" type="Marker3D" parent="FlagCover"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -4.8, 0, -10.9)
-script = ExtResource("253")
-cover_type = 0
-protection = 0.6
 
 [node name="SpawnPoints" type="Node3D" parent="."]
 
