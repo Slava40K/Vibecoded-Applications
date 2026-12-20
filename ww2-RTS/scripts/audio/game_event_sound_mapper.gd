@@ -25,7 +25,7 @@ extends RefCounted
 ## soldier_dismembered(soldier: Soldier, position: Vector3, part: StringName)
 ## flag_captured(faction: int, position: Vector3)          # -1 neutralisiert, sonst Faction.Id
 ## flag_contested(contested: bool, position: Vector3)
-## match_ended(winner: Faction.Id, reason: StringName)     # danach ist das Spiel pausiert
+## match_ended(winner: int, reason: StringName)            # -1 + &"draw" = Unentschieden; danach Pause
 ## [/codeblock]
 ## Signale, die es (noch) nicht gibt, werden übersprungen; so läuft der
 ## Dienst schon vor Schritt 3 der Spiellogik ohne Fehler.
@@ -188,7 +188,15 @@ func _on_flag_contested(contested: bool, _position: Vector3) -> void:
 		_service.play_ui(&"ui/flag_contested")
 
 
+## Grund des Rundenendes bei Unentschieden (beide Seiten im selben Bild ausgelöscht).
+const DRAW_REASON: StringName = &"draw"
+
+
 ## Rundenende: laufende Gefechtsklänge beenden, dann Sieg- oder Niederlagen-Fanfare.
-func _on_match_ended(winner: Faction.Id, _reason: StringName) -> void:
+## Bei Unentschieden ([param winner] < 0 oder [param reason] == [constant DRAW_REASON])
+## bleibt es still: weder Sieg noch Niederlage.
+func _on_match_ended(winner: int, reason: StringName) -> void:
 	_service.stop_combat_sounds()
-	_service.play_ui(&"music/victory" if int(winner) == player_faction() else &"music/defeat")
+	if winner < 0 or reason == DRAW_REASON:
+		return
+	_service.play_ui(&"music/victory" if winner == player_faction() else &"music/defeat")
