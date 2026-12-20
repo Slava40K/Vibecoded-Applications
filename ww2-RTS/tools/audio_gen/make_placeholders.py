@@ -438,6 +438,9 @@ PHRASES = {
         "suppressed": ["Kopf runter!", "Deckung!"],
         "grenade_throw": ["Handgranate!", "Granate raus!"],
         "grenade_warning": ["Granate!", "Achtung, Granate!"],
+        "run": ["Lauf!", "Schnell, Marsch!"],
+        "stop": ["Halt!", "Stehen bleiben!"],
+        "rejoin": ["Sammeln!", "Zu mir!"],
     },
     "ru": {
         "move": ["Есть!", "Вперёд!"],
@@ -449,6 +452,9 @@ PHRASES = {
         "suppressed": ["Ложись!", "Голову ниже!"],
         "grenade_throw": ["Граната пошла!", "Бросаю!"],
         "grenade_warning": ["Граната!", "Ложись, граната!"],
+        "run": ["Бегом!", "Быстрее!"],
+        "stop": ["Стой!", "Стоять!"],
+        "rejoin": ["Ко мне!", "Собраться!"],
     },
 }
 ESPEAK_VOICE = {"de": "mb-de6", "ru": "ru"}
