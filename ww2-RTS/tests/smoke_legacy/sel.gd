@@ -1,0 +1,33 @@
+extends Node
+func _ready() -> void:
+	_run.call_deferred()
+func _run() -> void:
+	var scene: Node = load("res://scenes/maps/test_map.tscn").instantiate()
+	get_tree().root.add_child(scene)
+	get_tree().current_scene = scene
+	for i in 10: await get_tree().physics_frame
+	var pc: PlayerController = scene.get_node("PlayerController")
+	var sq: Array[Squad] = SquadRegistry.get_player_squads()
+	pc.get_selection().select_only(sq[0])
+	pc.get_selection().toggle(sq[1])
+	print("sel ", pc.get_selection().get_squads().size())
+	pc.get_selection().clear()
+	pc._select_in_rect(Rect2(0,0,2000,2000), false)
+	pc._select_in_rect(Rect2(0,0,2000,2000), true)
+	pc._select_at(Vector2(5,5), false)
+	pc._select_at(Vector2(5,5), true)
+	pc._select_by_hotkey(1)
+	print("sel2 ", pc.get_selection().get_squads().size())
+	pc._issue(StanceCommand.new(Stance.Id.CROUCH))
+	pc._issue(MoveCommand.new(Vector3(0,0,100)))
+	pc._issue(AttackCommand.new(SquadRegistry.get_squads_of(Faction.Id.SOVIET)[0]))
+	pc._toggle_hold_fire()
+	print("hold ", sq[0].is_holding_fire(), " ", sq[1].is_holding_fire())
+	pc._toggle_hold_fire()
+	print("hold ", sq[0].is_holding_fire())
+	print("picker ", pc._picker.enemy_squad_at(Vector2(1,1)))
+	var btn: SquadButton = scene.get_node("HUD/SquadPanel").get_child(0)
+	sq[0].execute_fire_mode(true)
+	print("btn ", btn.text.replace("\n", " | "))
+	print("DONE")
+	get_tree().quit()
