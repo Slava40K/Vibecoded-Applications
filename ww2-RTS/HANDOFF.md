@@ -37,6 +37,10 @@ Spielbare Karte, 1–2 Infanterie-Trupps (8–12 Mann) pro Seite, Spieler gegen 
 - Schritt 4 (Gameplay-Logic): Gegner-KI (vorrücken, Deckung, Feuer erwidern, Rückzug) und Siegbedingung.
 - Grafik (Graphics-Modelling): Platzhalter durch echte Low-Poly-Modelle ersetzen (Soldaten, Waffen, Häuser, Bäume, Zäune), Animationen (gehen, rennen, hocken, liegen, schießen, sterben), Gelände mit eingegrabenen Gräben, Licht und Shader.
 
+## Konzept Strategiekarte und Kampagnen (Entwurf, 21.12.2026)
+- `KONZEPT_STRATEGIEKARTE.md` beschreibt die geplante 2D-Strategiekarte, datengetriebene Kampagnen (zuerst Stalingrad, später Kursk und Pazifik) und die Schnittstelle zum 3D-Gefecht (`BattleRequest`, `BattleResult`, `BattleGateway`). Es ist ein Entwurf zur Abstimmung: Nichts davon ist umgesetzt, die Verträge gelten noch nicht. Offene Fragen an den Nutzer stehen in Abschnitt 11, die Umsetzungsreihenfolge in Abschnitt 10.
+- Das ponytail-Plugin war auf diesem Konto nicht verfügbar und wurde nicht benutzt.
+
 ## Code-Richtlinien (Vorgabe des Nutzers)
 - Strikt objektorientiert (SOLID, Kapselung, Programmieren gegen Schnittstellen).
 - GoF-Entwurfsmuster („Design Patterns: Elements of Reusable Object-Oriented Software“) wo immer sinnvoll einsetzen.
