@@ -44,7 +44,7 @@ Geändert:
 
 ## Beim Zusammenführen mit `gameplay/trupps-verstaerkung` beachten
 
-Bewusst **nicht** angefasst wurden die Dateien, die der Gameplay-Zweig ändert: `scenes/maps/test_map.tscn`, `assets/terrain/test_map_terrain.tres`, `project.godot`, `README.md`, `docs/*`, `maps_src/*`, `tools/map_builder/*`, `scripts/graphics/soldier_meshes.gd`, `scripts/units/*`, `scripts/combat/shot_resolver.gd`, `scripts/core/game_events.gd`, Audio und Icons. Es sollte also keine Konflikte geben, außer möglicherweise einer Zeile in `HANDOFF.md` (dort beide Fassungen behalten).
+Bewusst **nicht** angefasst wurden die Dateien, die der Gameplay-Zweig ändert: `scenes/maps/test_map.tscn`, `assets/terrain/test_map_terrain.tres`, `project.godot`, `README.md`, `docs/*`, `maps_src/*`, `tools/map_builder/*`, `scripts/graphics/soldier_meshes.gd`, `scripts/units/*`, `scripts/combat/shot_resolver.gd`, `scripts/core/game_events.gd`, Audio und Icons. Eine Probe-Zusammenführung mit dem Stand `413a71e` des Gameplay-Zweigs lief ohne Konflikt durch (`HANDOFF.md` führt Git automatisch zusammen). Im zusammengeführten Stand lud das Projekt ohne Skriptfehler, und die Tests für Kampfeffekte (6), Bausteine in der Szene (16) und Modelle (29) liefen grün. Der Gesamtlauf aller Tests wurde im zusammengeführten Stand nicht wiederholt.
 
 Worauf es ankommt:
 1. **Drei Flaggen und neue Kartenobjekte** bekommen das neue Aussehen ohne weitere Arbeit, solange die Karte die Bausteine aus `scenes/environment/` instanziert. Der Bodenbewuchs liest die Gelände-Masken zur Laufzeit und passt sich einer neu erzeugten Karte an.
