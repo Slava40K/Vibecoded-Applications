@@ -47,6 +47,12 @@ var _holding_fire: bool = false
 var _focus_ref: WeakRef = null
 ## Gemeinsames Lagebild: welche Gegner der Trupp gerade sieht.
 var _knowledge: SquadKnowledge = SquadKnowledge.new()
+## Spielzeit, ab der wieder ein Soldat des Trupps eine Granate werfen darf.
+var _next_grenade_time: float = 0.0
+
+
+## Kleinster Abstand zwischen zwei Granatenwürfen desselben Trupps (s).
+const GRENADE_INTERVAL: float = 6.0
 
 
 # ================================================================ Erzeugung
@@ -192,6 +198,16 @@ func get_focus_target() -> Squad:
 	if target == null or target.get_alive_strength() == 0:
 		return null
 	return target
+
+
+## Fragt an, ob ein Soldat jetzt eine Granate werfen darf (höchstens ein Wurf
+## je [constant GRENADE_INTERVAL] Sekunden). Liefert [code]true[/code] und
+## sperrt den Trupp bis dahin, wenn ja. [param now] = Spielzeit in Sekunden.
+func claim_grenade_throw(now: float) -> bool:
+	if now < _next_grenade_time:
+		return false
+	_next_grenade_time = now + GRENADE_INTERVAL
+	return true
 
 
 ## Liefert das gemeinsame Lagebild des Trupps (gefüllt vom [VisionSystem]).

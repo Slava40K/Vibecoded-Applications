@@ -1,4 +1,4 @@
-import sys, os, random
+import sys, os, random, math
 sys.path.insert(0, os.path.dirname(__file__))
 from scene import *
 import terrain_gen
@@ -14,7 +14,6 @@ cam.node("Camera3D", "Camera3D", "Pivot", {"transform": tf(0, 0, 60), "fov": "50
 cam.save(os.path.join(ROOT, "scenes/camera/rts_camera.tscn"))
 
 # ---------------- Test map ----------------
-SIZE = 400.0
 sc = Scene()
 E = lambda n: sc.add_ext("PackedScene", "res://scenes/environment/%s.tscn" % n)
 house, tree, fence, trench, bags = E("house"), E("tree"), E("fence"), E("trench"), E("sandbags")
@@ -45,28 +44,42 @@ navscript = sc.add_ext("Script", "res://scripts/world/nav_region.gd")
 sc.node("Navigation", "NavigationRegion3D", ".", {"navigation_mesh": 'SubResource("%s")' % navmesh, "script": 'ExtResource("%s")' % navscript})
 
 # ---------------- Gelände (Höhen, Krater, Gräben, Farbmasken) ----------------
-houses = [(-18, -12, 90), (16, -14, -90), (-16, 14, 90), (17, 13, -90), (-40, -4, 0), (40, 2, 180)]
-player_trenches = [(-20 + i * 10, 75, 0) for i in range(5)]
-enemy_trenches = [(-20 + i * 10, -80, 180) for i in range(5)]
-T = terrain_gen.Terrain()
-FLAT = [(-55, 55, -30, 30),        # Dorf
-        (-7, 7, -200, 200),        # Straße Nord-Süd
-        (-75, 95, -6, 6),          # Straße Ost-West
-        (-40, 40, 155, 200),       # Spawn Spieler
-        (-40, 40, -108, -68),      # Spawn Gegner und Gegnergraben
-        (-36, 36, 66, 86)]         # Spielergraben
-T.hills(FLAT)
+SIZE = 1000.0
+T = terrain_gen.Terrain(SIZE)
+houses = [(-18, -12, 90), (16, -14, -90), (-16, 14, 90), (17, 13, -90), (-40, -4, 0), (40, 2, 180),   # Dorf Mitte
+          (238, -270, 90), (262, -268, -90), (238, -240, 90), (262, -238, -90),                     # Weiler Nordost
+          (-262, 240, 90), (-238, 238, -90), (-262, 212, 90), (-238, 214, -90)]                     # Weiler Südwest
+trench_lines = {
+    "PlayerTrench": [(-20 + i * 10, 150, 0) for i in range(5)],
+    "EnemyTrench": [(-20 + i * 10, -160, 180) for i in range(5)],
+    "EnemyTrenchNorth": [(230 + i * 10, -330, 180) for i in range(5)],
+}
+FINE = [(-30, 30, 120, 180), (-30, 30, -190, -130), (220, 280, -360, -300)]   # 1-m-Kacheln an den Gräben
+FLAT = [(-60, 60, -35, 35), (210, 290, -370, -210), (-290, -210, 190, 300),     # Dorf, Weiler (mit Graben)
+        (-7, 7, -500, 500), (-450, 450, -6, 6), (-7, 257, -256, -244), (243, 257, -256, 6), (-257, -243, -6, 262),  # Straßen
+        (-60, 60, 385, 485), (-60, 60, -485, -385),                              # Spawnzonen
+        (-42, 42, 108, 192), (-42, 42, -202, -118)]                              # Grabenzonen
+RIDGES = [(-390, 0, 800, 45, 13, 90), (360, -260, 260, 60, 10, 30), (-180, 380, 300, 50, 7, 0), (150, 330, 260, 40, 6, 120)]
+T.hills(FLAT, RIDGES)
+T.fine_rects = FINE
 # Wege und Felder als Farbmasken
-T.paint_rect("road", -3, 3, -200, 200)
-T.paint_rect("road", -70, 90, -2.5, 2.5)
-T.paint_rect("field", -70, -20, 20, 90)
-T.paint_rect("field", 30, 90, 37.5, 82.5)
-T.paint_rect("field", 15, 85, -80, -40)
-# Krater: Artillerie (groß) und Mörser (klein), vor allem im Niemandsland
+for r in [(-3, 3, -500, 500), (-450, 450, -2.5, 2.5), (0, 250, -252.5, -247.5), (247, 253, -250, 0), (-253, -247, 0, 260)]:
+    T.paint_rect("road", *r)
+FIELDS = [(-150, -60, 30, 120), (60, 160, 40, 110), (40, 140, -120, -50), (-160, -80, -140, -60),
+          (170, 235, -200, -140), (-200, -140, 150, 210), (-120, -30, 250, 330), (40, 150, 280, 360), (300, 420, -420, -330)]
+for r in FIELDS:
+    T.paint_rect("field", *r)
+# Krater
 crng = random.Random(1943)
+def near_trench(x, z, pad):
+    for line in trench_lines.values():
+        for (tx, tz, _r) in line:
+            if abs(x - tx) < 5 + pad and abs(z - tz) < 4 + pad:
+                return True
+    return False
 def crater_ok(x, z, r):
-    if abs(z - 75) < 8 + r or abs(z + 80) < 8 + r: return False          # Grabenlinien
-    if z > 150 or (-110 < z < -66 and abs(x) < 45): return False         # Spawnzonen
+    if near_trench(x, z, r + 6): return False
+    if abs(z) > 380 and abs(x) < 70: return False                         # Spawnzonen
     for (hx, hz, _) in houses:
         if abs(x - hx) < 9 + r and abs(z - hz) < 9 + r: return False
     for (cx, cz, cr, _) in T.craters:
@@ -74,96 +87,127 @@ def crater_ok(x, z, r):
     return True
 def place_craters(count, rmin, rmax, x0, x1, z0, z1):
     tries = 0
-    while count > 0 and tries < 2000:
+    while count > 0 and tries < 5000:
         tries += 1
         r = crng.uniform(rmin, rmax); x = crng.uniform(x0, x1); z = crng.uniform(z0, z1)
         if crater_ok(x, z, r):
             T.add_crater(x, z, r, r * crng.uniform(0.2, 0.28)); count -= 1
-place_craters(12, 3.0, 4.5, -60, 70, -65, 62)    # Artillerie im Niemandsland
-place_craters(30, 1.4, 2.2, -70, 80, -70, 68)    # Mörser im Niemandsland
-place_craters(8, 1.4, 2.2, -60, 60, -30, 30)     # Mörser im Dorf
-place_craters(6, 2.5, 4.0, -165, 160, -165, 140) # vereinzelt im Rest der Karte
-for (x, z, r) in player_trenches + enemy_trenches:
-    T.carve_trench(x, z, r)
-T.save(os.path.join(ROOT, "assets/terrain/test_map_terrain.tres"))
+place_craters(45, 3.0, 4.5, -380, 380, -145, 135)    # Artillerie im Niemandsland
+place_craters(130, 1.8, 2.6, -400, 400, -150, 140)   # Mörser im Niemandsland
+place_craters(15, 1.8, 2.6, -60, 60, -35, 35)        # Mörser im Dorf
+place_craters(25, 1.8, 2.6, 200, 300, -380, -200)    # um den Nordost-Weiler
+place_craters(25, 2.5, 4.0, -460, 460, -460, 460)    # vereinzelt
+for line in trench_lines.values():
+    for (x, z, r) in line:
+        T.carve_trench(x, z, r)
+terrain_files = T.save(os.path.join(ROOT, "assets/terrain"), "test_map_terrain")
 H = T.height_at
 
 terrain_script = sc.add_ext("Script", "res://scripts/graphics/terrain.gd")
-terrain_data = sc.add_ext("Resource", "res://assets/terrain/test_map_terrain.tres")
+terrain_data = sc.add_ext("Resource", "res://assets/terrain/" + terrain_files[0])
+patch_refs = ", ".join('ExtResource("%s")' % sc.add_ext("Resource", "res://assets/terrain/" + fn) for fn in terrain_files[1:])
 sc.node("Ground", "StaticBody3D", "Navigation", {"script": 'ExtResource("%s")' % terrain_script,
-    "data": 'ExtResource("%s")' % terrain_data, "material": 'ExtResource("%s")' % terrain_mat}, groups=["ground"])
+    "data": 'ExtResource("%s")' % terrain_data, "patches": "Array[ExtResource(\"%s\")]([%s])" % (sc.add_ext("Script", "res://scripts/graphics/terrain_data.gd"), patch_refs),
+    "material": 'ExtResource("%s")' % terrain_mat}, groups=["ground"])
 
-# Village
+# Häuser
 sc.node("Village", "Node3D", "Navigation")
 for i, (x, z, r) in enumerate(houses):
     sc.node("House%d" % i, None, "Navigation/Village", {"transform": tf(x, H(x, z), z, r)}, instance=house)
 
-# Fences: along the main road and around gardens
+# Zäune: entlang der Straßen in den Dörfern und um Gärten
 sc.node("Fences", "Node3D", "Navigation")
 n = 0
+def fence_line(x0, z0, x1, z1, gap_prob=0.12):
+    global n
+    length = math.hypot(x1 - x0, z1 - z0); steps = int(length // 3)
+    rot = math.degrees(math.atan2(-(z1 - z0), (x1 - x0)))
+    for k in range(steps + 1):
+        t = k / max(steps, 1)
+        x = x0 + (x1 - x0) * t; z = z0 + (z1 - z0) * t
+        if rng.random() > gap_prob and not T.crater_at(x, z, 1.0):
+            sc.node("Fence%d" % n, None, "Navigation/Fences", {"transform": tf(x, H(x, z), z, rot + rng.uniform(-3, 3))}, instance=fence); n += 1
 for side in (-5.5, 5.5):
-    z = -45.0
-    while z <= 45.0:
-        if not (-5 < z < 5) and rng.random() > 0.12:   # gap at crossroads, random gaps
-            sc.node("Fence%d" % n, None, "Navigation/Fences", {"transform": tf(side, H(side, z), z, 90 + rng.uniform(-3, 3))}, instance=fence); n += 1
-        z += 3.0
-for (hx, hz, r) in houses[:4]:
-    # small garden fence behind each house (away from road)
-    gx = hx + (-9 if hx < 0 else 9)
-    for k in range(-2, 3):
-        sc.node("Fence%d" % n, None, "Navigation/Fences", {"transform": tf(gx, H(gx, hz + k * 3), hz + k * 3, 90)}, instance=fence); n += 1
+    fence_line(side, -45, side, -6); fence_line(side, 6, side, 45)
+    fence_line(250 + side, -290, 250 + side, -215)
+    fence_line(-250 + side, 195, -250 + side, 262)
+for (hx, hz, r) in houses:
+    if 30 < abs(hx) < 50: continue                     # Häuser am Dorfrand ohne Garten
+    road_x = 0 if abs(hx) < 100 else (250 if hx > 0 else -250)
+    gx = hx + (-9 if hx < road_x else 9)
+    fence_line(gx, hz - 6, gx, hz + 6, 0.2)
 
-# Trench lines: player south (faces north), enemy north (faces south)
+# Gräben: Spieler im Süden (schaut nach Norden), Gegner im Norden (schaut nach Süden)
 sc.node("Fortifications", "Node3D", "Navigation")
-for i, (x, z, r) in enumerate(player_trenches):
-    sc.node("PlayerTrench%d" % i, None, "Navigation/Fortifications", {"transform": tf(x, 0, z, r)}, instance=trench)
-for i, (x, z, r) in enumerate(enemy_trenches):
-    sc.node("EnemyTrench%d" % i, None, "Navigation/Fortifications", {"transform": tf(x, 0, z, r)}, instance=trench)
-bag_spots = [(-8, 28, 0), (8, 30, 0), (-25, -30, 180), (25, -32, 180), (3, -6, 180), (-3, 6, 0)]
+for name, line in trench_lines.items():
+    for i, (x, z, r) in enumerate(line):
+        sc.node("%s%d" % (name, i), None, "Navigation/Fortifications", {"transform": tf(x, 0, z, r)}, instance=trench)
+bag_spots = [(-8, 28, 0), (8, 30, 0), (-25, -30, 180), (25, -32, 180), (3, -6, 180), (-3, 6, 0),
+             (245, -215, 180), (255, -290, 180), (-245, 270, 0), (-255, 190, 0), (-60, 140, 0), (60, 142, 0), (-55, -150, 180), (55, -152, 180)]
 for i, (x, z, r) in enumerate(bag_spots):
     sc.node("Sandbags%d" % i, None, "Navigation/Fortifications", {"transform": tf(x, H(x, z), z, r)}, instance=bags)
 
-# Trees: two woods + tree lines
+# Bäume: Wälder, Baumreihen, einzelne Bäume
 sc.node("Trees", "Node3D", "Navigation")
 placed = []
+from collections import defaultdict
+grid = defaultdict(list)
 def free(x, z):
-    if abs(x) < 8: return False                      # road
-    if abs(z) < 5 and -70 < x < 90: return False      # east-west road
+    if abs(x) > 490 or abs(z) > 490: return False
+    if abs(x) < 9: return False                                           # Straße Nord-Süd
+    if abs(z) < 6 and abs(x) < 455: return False                          # Straße Ost-West
+    if abs(z + 250) < 6 and 0 < x < 256: return False
+    if abs(x - 250) < 7 and -256 < z < 6: return False
+    if abs(x + 250) < 7 and -6 < z < 266: return False
     for (hx, hz, _) in houses:
-        if abs(x - hx) < 9 and abs(z - hz) < 9: return False
-    if -30 < x < 30 and (70 < z < 80 or -85 < z < -75): return False  # trenches
+        if abs(x - hx) < 10 and abs(z - hz) < 10: return False
+    if near_trench(x, z, 6): return False
+    if abs(z) > 380 and abs(x) < 70: return False
+    for (x0, x1, z0, z1) in FIELDS:
+        if x0 < x < x1 and z0 < z < z1: return False
     if T.crater_at(x, z): return False
-    for (px, pz) in placed:
-        if (px - x) ** 2 + (pz - z) ** 2 < 9: return False
+    gx, gz = int(x // 4), int(z // 4)
+    for dx in (-1, 0, 1):
+        for dz in (-1, 0, 1):
+            for (px, pz) in grid[(gx + dx, gz + dz)]:
+                if (px - x) ** 2 + (pz - z) ** 2 < 9: return False
     return True
 def add_tree(x, z):
     if not free(x, z): return
-    placed.append((x, z))
-    s = rng.uniform(0.8, 1.3)
+    placed.append((x, z)); grid[(int(x // 4), int(z // 4))].append((x, z))
+    s = rng.uniform(0.8, 1.35)
     sc.node("Tree%d" % len(placed), None, "Navigation/Trees", {"transform": tf(x, H(x, z) - 0.15, z, rng.uniform(0, 360), (s, s * rng.uniform(0.9, 1.15), s))}, instance=tree)
-for _ in range(140):   # west forest
-    add_tree(rng.uniform(-170, -75), rng.uniform(-120, 110))
-for _ in range(60):    # north-east wood
-    add_tree(rng.uniform(70, 140), rng.uniform(-110, -20))
-for k in range(25):    # tree line along the east-west road
-    add_tree(-60 + k * 6 + rng.uniform(-1, 1), 9 + rng.uniform(-1, 1))
-for k in range(12):    # scattered
-    add_tree(rng.uniform(-60, 160), rng.uniform(-170, 170))
+def forest(x0, x1, z0, z1, count):
+    for _ in range(count):
+        add_tree(rng.uniform(x0, x1), rng.uniform(z0, z1))
+forest(-480, -300, -420, 380, 420)    # großer Wald im Westen auf dem Höhenzug
+forest(300, 480, -120, 260, 190)      # Wald im Osten
+forest(-260, -90, -470, -310, 90)     # Wald im Norden
+forest(140, 300, 150, 300, 70)        # Wäldchen im Südosten
+forest(60, 200, -440, -330, 60)       # Wäldchen bei den Feldern im Norden
+forest(-120, -40, -95, -45, 25)       # Gehölz im Niemandsland
+forest(70, 130, 170, 230, 25)         # Gehölz vor der Spielerstellung
+for k in range(60):                   # Baumreihe an der Ost-West-Straße
+    add_tree(-200 + k * 7 + rng.uniform(-1, 1), 10 + rng.uniform(-1, 1))
+for k in range(30):                   # Baumreihe an der Straße zum Nordost-Weiler
+    add_tree(256 + 5 + rng.uniform(-1, 1), -240 + k * 8 + rng.uniform(-1, 1))
+for k in range(50):                   # einzelne Bäume
+    add_tree(rng.uniform(-480, 480), rng.uniform(-480, 480))
 
 # Stimmung: Rauchsäulen und Farbkorrektur über das ganze Bild
 smoke = sc.add_ext("PackedScene", "res://scenes/environment/smoke_column.tscn")
 postfx = sc.add_ext("PackedScene", "res://scenes/environment/post_fx.tscn")
 sc.node("Atmosphere", "Node3D", ".")
-sc.node("SmokeHouse1", None, "Atmosphere", {"transform": tf(16, H(16, -14) + 2, -14)}, instance=smoke)
-sc.node("SmokeHouse5", None, "Atmosphere", {"transform": tf(40, H(40, 2) + 2, 2)}, instance=smoke)
-sc.node("SmokeFar", None, "Atmosphere", {"transform": tf(110, H(110, -150), -150, 0, (1.6, 1.6, 1.6))}, instance=smoke)
+for name, x, z, s_ in (("SmokeHouse1", 16, -14, 1.0), ("SmokeHouse5", 40, 2, 1.0), ("SmokeHamletNE", 262, -268, 1.2),
+                       ("SmokeFar1", 110, -180, 1.6), ("SmokeFar2", -320, -60, 1.8), ("SmokeFar3", 380, 60, 1.6)):
+    sc.node(name, None, "Atmosphere", {"transform": tf(x, H(x, z) + 2, z, 0, (s_, s_, s_))}, instance=smoke)
 sc.node("PostFX", None, ".", instance=postfx)
 
-# Randfläche rund um das 400-m-Gelände bis zum Horizont (nur Optik, keine Kollision)
+# Randfläche rund um das Gelände bis zum Horizont (nur Optik, keine Kollision)
 outer_mat = sc.add_ext("Material", "res://assets/materials/terrain_outer.tres")
 sc.node("OuterGround", "Node3D", ".")
-for name, sx, sz, x, z in (("North", 3400, 1500, 0, -950), ("South", 3400, 1500, 0, 950),
-                           ("West", 1500, 400, -950, 0), ("East", 1500, 400, 950, 0)):
+for name, sx, sz, x, z in (("North", 5000, 2000, 0, -1500), ("South", 5000, 2000, 0, 1500),
+                           ("West", 2000, 1000, -1500, 0), ("East", 2000, 1000, 1500, 0)):
     pm = sc.add_sub("PlaneMesh", {"material": 'ExtResource("%s")' % outer_mat, "size": "Vector2(%s, %s)" % (f(sx), f(sz))})
     sc.node(name, "MeshInstance3D", "OuterGround", {"transform": tf(x, 0, z), "mesh": 'SubResource("%s")' % pm, "cast_shadow": "0"})
 
@@ -179,8 +223,16 @@ for (cx, cz, r, d) in T.craters:
             "script": 'ExtResource("%s")' % cp_script, "cover_type": "0", "protection": "0.5"})
         k += 1
 
+# Startpunkte für GameSetup (lokale -Z zeigt zum Feind)
+sc.node("SpawnPoints", "Node3D", ".")
+for name, x, z, r in (("PlayerSquad1", -15, 430, 0), ("PlayerSquad2", 15, 430, 0),
+                      ("EnemySquad1", -15, -430, 180), ("EnemySquad2", 15, -430, 180),
+                      ("EnemyPosition1", -10, -160, 180), ("EnemyPosition2", 10, -160, 180)):
+    y = H(x, z) if not name.startswith("EnemyPosition") else -1.2
+    sc.node(name, "Marker3D", "SpawnPoints", {"transform": tf(x, y, z, r)})
+
 # Camera
-sc.node("RTSCamera", None, ".", {"transform": tf(0, 0, 160)}, instance=camscene)
+sc.node("RTSCamera", None, ".", {"transform": tf(0, 0, 440), "map_half_extent": "Vector2(500, 500)"}, instance=camscene)
 
 # Units + game logic
 sc.node("Units", "Node3D", ".")

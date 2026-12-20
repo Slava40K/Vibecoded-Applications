@@ -56,8 +56,8 @@ func _play_next_shot() -> void:
 
 ## Spielt den nächsten übrigen Klang (alles außer Waffen und Umgebungsteppich).
 func _play_next_other() -> void:
-	var ids := _service.get_sound_ids().filter(func(id: StringName) -> bool:
-		return not String(id).begins_with("weapons/") and not String(id).begins_with("ambience/"))
+	var ids := _service.get_sound_ids().filter(func(sound_id: StringName) -> bool:
+		return not String(sound_id).begins_with("weapons/") and not String(sound_id).begins_with("ambience/"))
 	if ids.is_empty():
 		print("AudioTestBench: keine Sounds gefunden")
 		return

@@ -21,6 +21,8 @@ static func configure(builder: SoundLibraryBuilder) -> SoundLibraryBuilder:
 		.set_default_preset(_cue(AudioBuses.AMBIENCE, 0.0, 8.0, 0, 0.0, 20500.0)) \
 		.add_preset("weapons", _cue(AudioBuses.WEAPONS, 0.0, 30.0, 10, 0.0, 8000.0)) \
 		.add_preset("*/far", _cue(AudioBuses.WEAPONS, -2.0, 150.0, 8, 0.0, 20500.0)) \
+		.add_preset("explosions", _cue(AudioBuses.WEAPONS, 0.0, 50.0, 20, 0.0, 7000.0)) \
+		.add_preset("explosions/grenade/far", _cue(AudioBuses.WEAPONS, 0.0, 200.0, 18, 0.0, 20500.0)) \
 		.add_preset("impacts", _cue(AudioBuses.WEAPONS, -6.0, 6.0, 4, 0.03, 9000.0)) \
 		.add_preset("flyby", _cue(AudioBuses.WEAPONS, -3.0, 4.0, 3, 0.05, 20500.0)) \
 		.add_preset("voices", _voice_cue()) \

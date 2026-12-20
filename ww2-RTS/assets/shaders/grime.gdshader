@@ -20,14 +20,20 @@ uniform float roughness_value : hint_range(0.0, 1.0) = 0.95;
 uniform bool local_pattern = false;
 // Eigenleuchten als Anteil der Farbe: hebt Figuren (Soldaten) vom dunklen Boden ab.
 uniform float self_light : hint_range(0.0, 1.0) = 0.0;
+// Abdunkeln nach Vertex-Farbe (Rot-Kanal, 1 = hell): Falten, Nähte, Ritzen der Soldatenmodelle.
+uniform float vertex_tone : hint_range(0.0, 1.0) = 0.0;
 
 group_uniforms Pixel;
 uniform float texel_density = 8.0;          // Pixel pro Meter
 uniform float dither_amount : hint_range(0.0, 2.0) = 1.0;
 uniform int light_steps : hint_range(2, 8) = 4;
+// > 0: Pixel werden nie kleiner als so viele Bildschirmpixel (wie beim Gelände,
+// mit weicher Überblendung zwischen den Stufen). Für kleine Figuren wie Soldaten,
+// damit der Pixel-Look auch aus der Ferne sichtbar bleibt. 0 = feste Pixelgröße.
+uniform float min_texel_px = 0.0;
 
-// Bodenhöhe unter diesem Objekt; setzt terrain.gd beim Start.
-instance uniform float ground_y = 0.0;
+// Bodenhöhe unter diesem Objekt; terrain.gd setzt beim Start Materialkopien je 0,5-m-Stufe.
+uniform float ground_y = 0.0;
 
 varying vec3 wp;
 varying vec3 np;
@@ -41,25 +47,20 @@ void vertex() {
 	pn = local_pattern ? NORMAL : wn;
 }
 
-void fragment() {
-	// Grundfarbe entsättigen und abdunkeln, Palette ableiten
-	vec3 base = albedo;
-	float l = dot(base, vec3(0.299, 0.587, 0.114));
-	base = mix(vec3(l), base, saturation) * brightness;
+// Pixel-Muster einer Stufe mit "dens" Pixeln pro Meter. Rauschen und Zufall
+// hängen an der Pixelmitte in Metern, damit gröbere Stufen zur feineren passen.
+vec3 grime_level(vec2 uv, float dens, vec3 an, vec3 base, float vtone, out float d) {
 	vec3 c0 = base * vec3(0.66, 0.68, 0.7);
 	vec3 c1 = base * 0.8;
 	vec3 c2 = base;
 	vec3 c3 = mix(base * 1.22, vec3(0.5, 0.47, 0.4), 0.15);
+	vec2 texel = floor(uv * dens);
+	vec2 p = (texel + 0.5) / dens;
+	vec2 fine = floor(p * texel_density);
+	d = bayer4(fine);
 
-	// Ebene für die Pixel-Textur nach der stärksten Normalenachse wählen
-	vec3 an = abs(pn);
-	vec2 uv = an.y > max(an.x, an.z) ? np.xz : (an.x > an.z ? np.zy : np.xy);
-	vec2 texel = floor(uv * texel_density);
-	vec2 p = (texel + 0.5) / texel_density;
-	float d = bayer4(texel);
-	light_dither = d;
-
-	float tone = px_tone(p * texel_density * 0.25) + (px_hash2(texel) - 0.5) * 0.06;
+	float tone = px_tone(p * texel_density * 0.25) + (px_hash2(fine) - 0.5) * 0.06;
+	tone -= vtone;
 	// Dreckflecken senken den Ton
 	float g = px_noise(p * grime_scale) * 0.6 + px_noise(p * grime_scale * 4.0) * 0.4;
 	tone -= smoothstep(1.0 - grime_amount - 0.1, 1.0 - grime_amount + 0.1, g) * 0.35;
@@ -75,11 +76,47 @@ void fragment() {
 	vec3 m1 = dirt_color * 0.8;
 	vec3 m2 = dirt_color;
 	vec3 m3 = dirt_color * 1.25;
-	col = mix(col, px_palette4(m0, m1, m2, m3, tone, d, dither_amount), mud);
+	return mix(col, px_palette4(m0, m1, m2, m3, tone, d, dither_amount), mud);
+}
+
+void fragment() {
+	// Grundfarbe entsättigen und abdunkeln
+	vec3 base = albedo;
+	float l = dot(base, vec3(0.299, 0.587, 0.114));
+	base = mix(vec3(l), base, saturation) * brightness;
+	float vtone = (1.0 - COLOR.r) * vertex_tone;
+
+	// Ebene für die Pixel-Textur nach der stärksten Normalenachse wählen
+	vec3 an = abs(pn);
+	vec2 uv = an.y > max(an.x, an.z) ? np.xz : (an.x > an.z ? np.zy : np.xy);
+	float mpp = length(fwidth(uv));
+	vec3 col;
+	float d;
+	if (min_texel_px > 0.0) {
+		float lodf = max(0.0, log2(max(mpp * texel_density * min_texel_px, 1e-4)));
+		float l0 = floor(lodf);
+		float blend = smoothstep(0.15, 0.85, lodf - l0);
+		float d0;
+		float d1;
+		vec3 a = grime_level(uv, texel_density / exp2(l0), an, base, vtone, d0);
+		vec3 b = grime_level(uv, texel_density / exp2(l0 + 1.0), an, base, vtone, d1);
+		col = mix(a, b, blend);
+		d = mix(d0, d1, blend);
+	} else {
+		col = grime_level(uv, texel_density, an, base, vtone, d);
+		// Weit weg werden die Pixel kleiner als ein Bildschirmpixel und flimmern.
+		// Dann zur mittleren Farbe überblenden und das Licht nicht mehr dithern.
+		float far_fade = smoothstep(0.45, 0.9, mpp * texel_density);
+		float mud_soft = step(wp.y - ground_y, dirt_height) * step(0.001, dirt_height);
+		vec3 flat_col = mix(base * 0.88, dirt_color * 0.9, mud_soft);
+		col = mix(col, flat_col, far_fade);
+		d = mix(d, 0.5, far_fade);
+	}
+	light_dither = d;
 
 	ALBEDO = col;
 	EMISSION = col * self_light;
-	ROUGHNESS = mix(roughness_value, 0.55, mud * 0.6);
+	ROUGHNESS = roughness_value;
 	SPECULAR = 0.25;
 }
 

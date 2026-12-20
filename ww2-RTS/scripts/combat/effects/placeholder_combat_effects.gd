@@ -8,7 +8,16 @@ extends Node
 ## dieselben Signale abonniert und dieser Autoload entfernt wird.
 ##
 ## Effekte: Leuchtspur ([signal GameEvents.bullet_path]), Mündungsblitz
-## ([signal GameEvents.shot_fired]), Einschlagwolke ([signal GameEvents.bullet_impact]).
+## ([signal GameEvents.shot_fired]), Einschlagwolke ([signal GameEvents.bullet_impact]),
+## Explosion ([signal GameEvents.explosion]): Gibt es die Explosionsszene von
+## "Graphics-Modelling" ([constant EXPLOSION_SCENE]), wird sie gezeigt, sonst
+## ein Platzhalter-Feuerball.
+
+## Explosionsszene von "Graphics-Modelling" (entfernt sich selbst).
+const EXPLOSION_SCENE: String = "res://scenes/effects/grenade_explosion.tscn"
+## Dauer und größter Radius des Platzhalter-Feuerballs.
+const BLAST_DURATION: float = 0.5
+const BLAST_RADIUS: float = 2.5
 
 ## Sichtbare Fluggeschwindigkeit der Leuchtspur in m/s (langsamer als echt, damit man sie sieht).
 const TRACER_SPEED: float = 700.0
@@ -32,6 +41,8 @@ var _tracer_prototype: MeshInstance3D
 var _flash_prototype: Node3D
 ## Vorlagen der Einschlagwolken je Oberfläche.
 var _puff_prototypes: Dictionary = {}
+## Explosionsszene von "Graphics-Modelling" oder [code]null[/code].
+var _explosion_scene: PackedScene = null
 
 
 ## Baut die Vorlagen und abonniert die Kampfereignisse.
@@ -43,6 +54,9 @@ func _ready() -> void:
 	GameEvents.bullet_path.connect(_on_bullet_path)
 	GameEvents.shot_fired.connect(_on_shot_fired)
 	GameEvents.bullet_impact.connect(_on_bullet_impact)
+	GameEvents.explosion.connect(_on_explosion)
+	if ResourceLoader.exists(EXPLOSION_SCENE):
+		_explosion_scene = load(EXPLOSION_SCENE) as PackedScene
 
 
 ## Gibt die nie angezeigten Vorlagen frei.
@@ -88,6 +102,47 @@ func _on_bullet_impact(position: Vector3, surface: StringName) -> void:
 	var tween := puff.create_tween()
 	tween.tween_property(puff, "scale", Vector3.ONE * 3.0, PUFF_DURATION)
 	tween.tween_callback(puff.queue_free)
+
+
+## Explosion: Szene von "Graphics-Modelling" oder Platzhalter-Feuerball mit Licht.
+func _on_explosion(position: Vector3, power: float) -> void:
+	var world := _world_root()
+	if world == null:
+		return
+	if _explosion_scene:
+		var effect := _explosion_scene.instantiate() as Node3D
+		if &"power" in effect:
+			effect.set(&"power", power)
+		world.add_child(effect)
+		effect.global_position = position
+		return
+	var ball := _build_blast()
+	world.add_child(ball)
+	ball.global_position = position
+	var tween := ball.create_tween()
+	tween.tween_property(ball, ^"scale", Vector3.ONE * BLAST_RADIUS * power, BLAST_DURATION)
+	tween.parallel().tween_property(ball.get_child(0), ^"light_energy", 0.0, BLAST_DURATION)
+	tween.tween_callback(ball.queue_free)
+
+
+## Baut den Platzhalter-Feuerball (Einheitskugel mit Licht).
+static func _build_blast() -> Node3D:
+	var root := Node3D.new()
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.7, 0.35)
+	light.light_energy = 8.0
+	light.omni_range = 12.0
+	root.add_child(light)
+	var sphere := SphereMesh.new()
+	sphere.radius = 1.0
+	sphere.height = 2.0
+	sphere.material = _unshaded(Color(1.0, 0.6, 0.2))
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = sphere
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mesh)
+	root.scale = Vector3.ONE * 0.2
+	return root
 
 
 ## Liefert den Knoten, unter dem Effekte erscheinen (die aktuelle Szene).

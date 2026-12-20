@@ -11,6 +11,7 @@ extends CharacterBody3D
 ## - [CoverReservation]: Reservieren und Beziehen von Deckungsplätzen
 ## - [SoldierHealth]: gesund, verwundet, gefallen
 ## - [SoldierCombat]: Ziel suchen, zielen, feuern, Niederhaltung
+## - [SoldierGrenadier]: Handgranaten werfen
 ## - [SoldierModel]: Aussehen und Animation (gehört "Graphics-Modelling")
 ## - [SelectionRing]: Auswahlanzeige
 ##
@@ -29,24 +30,37 @@ signal died(direction: Vector3)
 const TURN_SPEED: float = 10.0
 ## Erdbeschleunigung in m/s².
 const GRAVITY: float = 9.8
-## Höchste Stufe, die der Soldat ohne Rampe hinaufsteigt (m). Passt zu
-## [code]agent_max_climb[/code] des Navigationsnetzes (0,3 m), damit jede Stufe,
-## über die die Wegfindung führt, auch körperlich begehbar ist.
-const MAX_STEP_HEIGHT: float = 0.35
+## Höchste Stufe, die der Soldat ohne Rampe hinaufsteigt (m). Bewusst höher als
+## [code]agent_max_climb[/code] des Navigationsnetzes (0,3 m): Durch das Raster
+## des Netzes (Zellhöhe 0,25 m) führt die Wegfindung auch über etwas höhere
+## Kanten, etwa seitlich von der Grabenrampe auf die Rampenwand (rund 0,4 m).
+## Jede Stufe, über die ein Weg führt, muss körperlich begehbar sein.
+const MAX_STEP_HEIGHT: float = 0.5
+## Prüfhöhen beim Stufensteigen (m), aufsteigend bis [constant MAX_STEP_HEIGHT].
+const STEP_HEIGHTS: Array[float] = [0.15, 0.3, MAX_STEP_HEIGHT]
+## Höchstzahl der Netz-Polygone, die eine Wegsuche durchsucht (große Karte).
+const PATH_SEARCH_MAX_POLYGONS: int = 100000
 ## Kleinster Vorschub beim Stufensteigen (m): mehr als der Kapselradius, damit die
 ## runde Unterseite ganz auf der Stufe landet und nicht auf der Kante sitzen bleibt
 ## (sonst kämen langsame, kriechende Verwundete nie hinauf).
 const STEP_FORWARD: float = BODY_RADIUS + 0.05
 ## Ab dieser waagerechten Geschwindigkeit gilt der Soldat als laufend (m/s).
 const MOVING_THRESHOLD: float = 0.05
-## Radius der Kollisionskapsel in Metern.
-const BODY_RADIUS: float = 0.3
+## Radius der Kollisionskapsel in Metern (Schulterbreite rund 0,5 m). Schmaler
+## als der Abstand, den das Navigationsnetz zu Wänden hält, damit Soldaten in
+## Türen und an der Grabenrampe nicht an der Laibung hängen bleiben: Das Netz
+## hält wegen seines 0,25-m-Rasters an dünnen Wänden oft nur 0,3 m Abstand.
+const BODY_RADIUS: float = 0.25
 ## Höhe der Kollisionskapsel in Metern.
 const BODY_HEIGHT: float = 1.8
 ## Geschwindigkeitsfaktor für Verwundete.
 const WOUNDED_SPEED_FACTOR: float = 0.6
 ## Geschwindigkeit beim Rennen (Doppel-Rechtsklick) in m/s, unabhängig von der Haltung.
 const RUN_SPEED: float = 4.5
+## So lange (s) bleibt ein Soldat liegen, der sich vor einer Granate hinwirft.
+const DIVE_DURATION: float = 4.0
+## Niederhaltung, die das Bemerken einer Granate auslöst (Soldat duckt sich).
+const GRENADE_ALARM_SUPPRESSION: float = 0.6
 ## Abstand der Mündung vor dem Körper, falls das Modell keine Mündung liefert (m).
 const MUZZLE_FORWARD: float = 0.7
 
@@ -71,6 +85,12 @@ var _states: SoldierStateMachine = SoldierStateMachine.new()
 var _health: SoldierHealth = SoldierHealth.new()
 ## Kampfverhalten (wird in [method _ready] erzeugt, braucht die Spielwelt).
 var _combat: SoldierCombat
+## Handgranaten (wird in [method _ready] erzeugt).
+var _grenadier: SoldierGrenadier
+## Restzeit (s), in der sich der Soldat vor einer Granate flach hingeworfen hat.
+var _dive_left: float = 0.0
+## Granaten (Instanz-IDs), vor denen der Soldat schon reagiert hat.
+var _noticed_grenades: Dictionary = {}
 ## Zufallsgenerator für Treffer.
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -131,6 +151,7 @@ func _build_combat() -> void:
 	var los := LineOfSight.new(get_world_3d().direct_space_state)
 	var resolver := ShotResolver.new(RealisticHitChance.new(), los)
 	_combat = SoldierCombat.new(self, NearestVisibleTargetSelector.new(los), resolver)
+	_grenadier = SoldierGrenadier.new(self)
 	_combat.fired.connect(_on_fired)
 	_combat.get_weapon_handler().reload_started.connect(_call_model.bind(&"play_reload"))
 	_combat.get_suppression_state().became_suppressed.connect(
@@ -153,8 +174,13 @@ func _build_navigation_agent() -> NavigationAgent3D:
 	var agent := NavigationAgent3D.new()
 	agent.radius = BODY_RADIUS
 	agent.height = BODY_HEIGHT
-	agent.path_desired_distance = 0.7
+	# Großzügig, weil das Netz bis zu 0,7 m über dem Boden liegt; Ecken wertet
+	# der [SoldierMotor] selbst waagerecht und genau aus.
+	agent.path_desired_distance = 1.0
 	agent.target_desired_distance = SoldierMotor.ARRIVE_DISTANCE
+	# Auf der großen Karte führen weite Wege über viele Netz-Polygone;
+	# die Standardgrenze (4096) bricht solche Suchen sonst vorzeitig ab.
+	agent.path_search_max_polygons = PATH_SEARCH_MAX_POLYGONS
 	add_child(agent)
 	return agent
 
@@ -279,7 +305,53 @@ func receive_hit(direction: Vector3) -> void:
 		_die(direction)
 	else:
 		GameEvents.soldier_hit.emit(self, global_position)
-		_call_model(&"play_hit")
+		_call_model(&"play_hit", [direction])
+
+
+## Verarbeitet die Wirkung einer Explosion aus Richtung [param direction]:
+## [param lethal] = sofort tot, sonst wie ein Treffer. [param parts] sind die
+## abgerissenen Körperteile (siehe [GrenadeBlast]); sie werden vor dem Tod am
+## Modell abgetrennt und je Teil gemeldet.
+func receive_blast(direction: Vector3, lethal: bool, parts: Array[StringName] = []) -> void:
+	if not is_alive():
+		return
+	if not lethal:
+		receive_hit(direction)
+		return
+	for part in parts:
+		if _model.has_method(&"dismember"):
+			_model.call(&"dismember", part, direction)
+		GameEvents.soldier_dismembered.emit(self, global_position, part)
+	_health.kill()
+	_die(direction)
+
+
+## Bemerkt eine gelandete Granate bei [param point] vom Typ [param data], die
+## in [param fuse_left] Sekunden explodiert, und reagiert nach [param delay]
+## Sekunden (Schrecksekunde, siehe [GrenadeAlarm]). Jede Granate nur einmal.
+func notice_grenade(point: Vector3, data: GrenadeData, fuse_left: float, delay: float) -> void:
+	var key := point.snapped(Vector3(0.5, 0.5, 0.5))
+	if not is_alive() or _noticed_grenades.has(key):
+		return
+	_noticed_grenades[key] = true
+	get_tree().create_timer(delay, false, true).timeout.connect(
+		_evade_grenade.bind(point, data, fuse_left - delay))
+
+
+## Reaktion auf eine Granate: warnen, ducken und Deckung suchen
+## ([GrenadeEscape]). Der bisherige Befehl ist damit beendet.
+func _evade_grenade(point: Vector3, data: GrenadeData, time_left: float) -> void:
+	if not is_alive():
+		return
+	GameEvents.grenade_warning.emit(self, point)
+	_combat.add_suppression(GRENADE_ALARM_SUPPRESSION)
+	var escape := GrenadeEscape.new(get_world_3d().direct_space_state).find(self, point, data, time_left)
+	match escape["action"]:
+		GrenadeEscape.Action.MOVE:
+			move_to(escape["destination"], _ordered_facing, escape["cover"], true)
+		GrenadeEscape.Action.DIVE:
+			halt()
+			_dive_left = DIVE_DURATION
 
 
 ## Erhöht die Niederhaltung um [param amount] (knappe Fehlschüsse).
@@ -311,6 +383,21 @@ func get_seconds_since_fired() -> float:
 ## Liefert das Kampfverhalten.
 func get_combat() -> SoldierCombat:
 	return _combat
+
+
+## Liefert die Granatenverwaltung.
+func get_grenadier() -> SoldierGrenadier:
+	return _grenadier
+
+
+## Liefert die Zahl der verbleibenden Handgranaten.
+func get_grenade_count() -> int:
+	return _grenadier.get_count() if _grenadier else 0
+
+
+## Liefert das Modell (Vertrag mit "Graphics-Modelling").
+func get_model() -> SoldierModel:
+	return _model
 
 
 ## Liefert den Geschwindigkeitsfaktor (Verwundete laufen langsamer).
@@ -422,11 +509,16 @@ func _physics_process(delta: float) -> void:
 	var desired := state.physics_update(delta)
 	# Der Zustand kann während physics_update gewechselt haben (z. B. Ankunft).
 	state = _states.get_current()
-	_combat.update(delta, state.can_engage() and not is_holding_fire() and not _running)
+	var may_engage := state.can_engage() and not is_holding_fire() and not _running
+	_combat.update(delta, may_engage and not _grenadier.is_throwing())
+	_grenadier.update(delta, may_engage and is_alive() and not state.is_moving() and not _combat.is_pinned() and _dive_left <= 0.0)
+	_dive_left = maxf(_dive_left - delta, 0.0)
 
 	var horizontal_speed := desired.length()
 	var moving := horizontal_speed > MOVING_THRESHOLD
 	var automatic := _lowered_when_suppressed(Stance.Id.STAND if moving else state.get_automatic_stance())
+	if _dive_left > 0.0 and is_alive():
+		automatic = Stance.Id.PRONE
 	var stance := _posture.resolve(automatic, is_alive() and _combat.is_pinned(), _running and moving)
 
 	_turn_towards(desired if moving else _look_direction(), delta)
@@ -438,8 +530,12 @@ func _physics_process(delta: float) -> void:
 		_model.update_pose(stance, horizontal_speed, delta)
 
 
-## Liefert die Blickrichtung im Stand: zum Ziel, sonst die befohlene Richtung.
+## Liefert die Blickrichtung im Stand: zum Wurfziel, zum Ziel, sonst die befohlene Richtung.
 func _look_direction() -> Vector3:
+	if _grenadier.is_throwing() and is_alive():
+		var to_throw := _grenadier.get_throw_target() - global_position
+		to_throw.y = 0.0
+		return to_throw
 	var target := _combat.get_target()
 	if target and is_alive():
 		var to_target := target.global_position - global_position
@@ -470,6 +566,7 @@ func _trample_fences() -> void:
 ## Auswahl entfernen, Ereignisse melden.
 func _die(direction: Vector3) -> void:
 	_combat.stop()
+	_grenadier.cancel()
 	release_cover()
 	_posture.set_override(Stance.AUTOMATIC)
 	change_state(SoldierDeadState.new(self))
@@ -489,9 +586,16 @@ func _on_fired() -> void:
 
 ## Ruft [param method] am Modell auf, falls "Graphics-Modelling" sie
 ## bereits anbietet (vereinbarte, optionale Erweiterung der Schnittstelle).
-func _call_model(method: StringName, args: Array = []) -> void:
+## Nimmt die Methode weniger Argumente an (ältere Fassung), werden die
+## überzähligen weggelassen.
+func call_model(method: StringName, args: Array = []) -> void:
 	if _model.has_method(method):
-		_model.callv(method, args)
+		_model.callv(method, args.slice(0, _model.get_method_argument_count(method)))
+
+
+## Kurzform von [method call_model] für die eigenen Aufrufe.
+func _call_model(method: StringName, args: Array = []) -> void:
+	call_model(method, args)
 
 
 ## Dreht den Soldaten weich in Richtung [param look].
@@ -517,20 +621,21 @@ func _apply_velocity(desired: Vector3, delta: float) -> void:
 		_try_step_up(Vector3(desired.x, 0.0, desired.z), delta)
 
 
-## Steigt eine niedrige Kante hinauf (Grabenrand, Kraterrand, Bordstein).
-## [CharacterBody3D] kann das nicht von selbst: Die Kapsel bleibt an jeder
-## senkrechten Kante hängen. Ablauf: Prüfen, ob über dem Soldaten Platz ist,
-## dann ob er angehoben um [constant MAX_STEP_HEIGHT] vorwärts frei wäre,
-## dann vorrücken und wieder auf die Stufe absenken.
+## Steigt eine niedrige Kante hinauf (Grabenrand, Kraterrand, Bordstein,
+## Türschwelle). [CharacterBody3D] kann das nicht von selbst: Die Kapsel bleibt
+## an jeder senkrechten Kante hängen. Ablauf je Prüfhöhe aus
+## [constant STEP_HEIGHTS], von der kleinsten an: Ist über dem Soldaten Platz,
+## und wäre er angehoben vorwärts frei, rückt er vor und senkt sich wieder ab.
+## Die kleinste passende Höhe zählt, damit niedrige Türstürze nicht stören.
 func _try_step_up(horizontal: Vector3, delta: float) -> void:
 	if horizontal.length_squared() < 0.01 or not is_on_wall():
 		return
-	var lift := Vector3.UP * MAX_STEP_HEIGHT
-	if test_move(global_transform, lift):
-		return  # kein Platz nach oben
 	var advance := horizontal.normalized() * maxf(horizontal.length() * delta, STEP_FORWARD)
-	var raised := global_transform.translated(lift)
-	if test_move(raised, advance):
-		return  # höher als eine Stufe, also eine Wand
-	global_position += lift + advance
-	move_and_collide(-lift)
+	for height in STEP_HEIGHTS:
+		var lift := Vector3.UP * height
+		if test_move(global_transform, lift):
+			return  # kein Platz nach oben
+		if not test_move(global_transform.translated(lift), advance):
+			global_position += lift + advance
+			move_and_collide(-lift)
+			return

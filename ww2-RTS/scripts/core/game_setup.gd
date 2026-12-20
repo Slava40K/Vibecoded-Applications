@@ -7,6 +7,11 @@ extends Node
 ## nur fest, [i]was[/i] gebaut wird (Namen, Parteien, Positionen); [i]wie[/i]
 ## Trupps und Soldaten entstehen, regeln [SquadBuilder] und [FactionFactory].
 ##
+## Positionen kommen aus den Markern der Karte unter [member spawn_points_path]
+## (von "Graphics-Modelling" gesetzt, lokale −Z zeigt zum Feind):
+## PlayerSquad1/2 (Spieler-Trupps), EnemyPosition1/2 (Grabenplätze der Gegner,
+## Rückfall EnemySquad1/2). Fehlen sie, gelten die Konstanten unten.
+##
 ## Konvention: Spieler im Süden (+Z), Gegner im Norden (-Z).
 
 ## Partei des Spielers; die andere Partei wird zum Gegner.
@@ -19,22 +24,25 @@ extends Node
 @export var nav_region_path: NodePath = ^"../Navigation"
 ## Statuszeile im HUD (z. B. "Wegfindung wird berechnet …").
 @export var status_label_path: NodePath = ^"../HUD/Status"
+## Knoten mit den Startmarkern der Karte (optional).
+@export var spawn_points_path: NodePath = ^"../SpawnPoints"
 
 ## Richtung Norden (zum Gegner aus Spielersicht).
 const NORTH: Vector3 = Vector3(0, 0, -1)
 ## Richtung Süden (zum Spieler aus Gegnersicht).
 const SOUTH: Vector3 = Vector3(0, 0, 1)
-## Startaufstellung der Spieler-Trupps: Name -> Mittelpunkt.
-## Abstand zum Feindgraben ca. 255 m (Sichtweiten siehe [VisionConfig]).
-const PLAYER_SQUADS: Dictionary = { "1. Trupp": Vector3(-12, 0, 175), "2. Trupp": Vector3(12, 0, 175) }
-## Startaufstellung der Gegner-Trupps: Name -> [Mittelpunkt, Grabenziel].
-## Die gegnerische Grabenlinie liegt bei z = -80. Die Gegner beginnen direkt
-## auf ihren Grabenplätzen: Würden sie erst hineinlaufen, entdeckten sich beide
-## Seiten schon beim Start (Sichtweite auf Stehende 400 m, in Deckung 240 m,
-## siehe [VisionConfig]).
+## Spieler-Trupps: Name -> [Marker, Rückfall-Mittelpunkt].
+const PLAYER_SQUADS: Dictionary = {
+	"1. Trupp": ["PlayerSquad1", Vector3(-12, 0, 175)],
+	"2. Trupp": ["PlayerSquad2", Vector3(12, 0, 175)],
+}
+## Gegner-Trupps: Name -> [Marker Grabenplatz, Marker Rückfall, Rückfall-Grabenziel].
+## Die Gegner beginnen direkt auf ihren Grabenplätzen: Würden sie erst
+## hineinlaufen, könnten sich beide Seiten schon beim Start entdecken
+## (Sichtweiten siehe [VisionConfig]).
 const ENEMY_SQUADS: Dictionary = {
-	"Feind 1": [Vector3(-10, 0, -80), Vector3(-10, 0, -80)],
-	"Feind 2": [Vector3(10, 0, -80), Vector3(10, 0, -80)],
+	"Feind 1": ["EnemyPosition1", "EnemySquad1", Vector3(-10, 0, -80)],
+	"Feind 2": ["EnemyPosition2", "EnemySquad2", Vector3(10, 0, -80)],
 }
 ## Anfangshaltung der Spieler-Trupps: hockend, damit sie auf offenem Feld
 ## nicht sofort aus dem Feindgraben entdeckt werden.
@@ -59,19 +67,44 @@ func _ready() -> void:
 ## Baut die Spieler-Trupps.
 func _build_player_squads() -> void:
 	for squad_name: String in PLAYER_SQUADS:
-		var squad := _new_builder(squad_name, player_faction, true, NORTH).at(PLAYER_SQUADS[squad_name]).build(_units_root)
+		var spec: Array = PLAYER_SQUADS[squad_name]
+		var marker := _marker(spec[0])
+		var center: Vector3 = marker.global_position if marker else spec[1]
+		var facing := _facing_of(marker, NORTH)
+		var squad := _new_builder(squad_name, player_faction, true, facing).at(center).build(_units_root)
 		squad.execute_stance(PLAYER_START_STANCE)  # Anfangszustand, kein Befehl (keine Meldung)
 
 
-## Baut die Gegner-Trupps und liefert sie (Trupp -> Grabenziel).
+## Baut die Gegner-Trupps und liefert sie (Trupp -> [Grabenziel, Blickrichtung]).
 func _build_enemy_squads() -> Dictionary:
 	var result: Dictionary = {}
 	var enemy_faction := Faction.opponent_of(player_faction)
 	for squad_name: String in ENEMY_SQUADS:
 		var spec: Array = ENEMY_SQUADS[squad_name]
-		var squad := _new_builder(squad_name, enemy_faction, false, SOUTH).at(spec[0]).build(_units_root)
-		result[squad] = spec[1]
+		var marker := _marker(spec[0])
+		if marker == null:
+			marker = _marker(spec[1])
+		var target: Vector3 = marker.global_position if marker else spec[2]
+		var facing := _facing_of(marker, SOUTH)
+		var squad := _new_builder(squad_name, enemy_faction, false, facing).at(target).build(_units_root)
+		result[squad] = [target, facing]
 	return result
+
+
+## Liefert den Startmarker [param marker_name] oder [code]null[/code].
+func _marker(marker_name: String) -> Node3D:
+	var root := get_node_or_null(spawn_points_path)
+	return root.get_node_or_null(marker_name) as Node3D if root else null
+
+
+## Liefert die waagerechte Blickrichtung (lokale −Z) von [param marker] oder
+## [param fallback], wenn es keinen Marker gibt.
+func _facing_of(marker: Node3D, fallback: Vector3) -> Vector3:
+	if marker == null:
+		return fallback
+	var forward := -marker.global_basis.z
+	forward.y = 0.0
+	return forward.normalized() if forward.length_squared() > 0.001 else fallback
 
 
 ## Liefert einen vorbereiteten [SquadBuilder] mit den gemeinsamen Angaben.
@@ -94,6 +127,7 @@ func _wait_for_navigation() -> void:
 ## (Anfangsaufstellung, kein Befehl, daher ohne [CommandInvoker] und ohne Meldung).
 func _place_enemies_in_trench(enemies: Dictionary) -> void:
 	for squad: Squad in enemies:
-		squad.execute_move(enemies[squad], SOUTH, true)
+		var spec: Array = enemies[squad]
+		squad.execute_move(spec[0], spec[1], true)
 		for soldier in squad.alive_soldiers():
 			soldier.settle_at_destination()

@@ -18,6 +18,11 @@ extends RefCounted
 ## order_issued(order_kind: StringName, faction: Faction.Id, position: Vector3)
 ##     # move, stance, attack, hold_fire, fire_at_will, später retreat
 ## tree_or_fence_fallen(object: Destructible)
+## grenade_thrown(thrower: Soldier, from: Vector3, target: Vector3)
+## grenade_landed(position: Vector3, surface: StringName)
+## grenade_warning(soldier: Soldier, position: Vector3)   # einmal je Soldat, der Deckung sucht
+## explosion(position: Vector3, power: float)              # 1.0 = Handgranate
+## soldier_dismembered(soldier: Soldier, position: Vector3, part: StringName)
 ## [/codeblock]
 ## Signale, die es (noch) nicht gibt, werden übersprungen; so läuft der
 ## Dienst schon vor Schritt 3 der Spiellogik ohne Fehler.
@@ -30,6 +35,8 @@ const FLYBY_RADIUS: float = 15.0
 const FLYBY_MIN_FROM_MUZZLE: float = 10.0
 ## Cue des Vorbeiflugs.
 const FLYBY_ID: StringName = &"flyby"
+## Lautstärke-Aufschlag in dB für abgetrennte Körperteile (gegenüber einem Treffer).
+const DISMEMBER_GAIN_DB: float = 4.0
 ## Ersatz-Oberfläche, wenn es für eine gemeldete keinen Klang gibt.
 const FALLBACK_SURFACE: StringName = &"ground"
 
@@ -43,6 +50,11 @@ const _BINDINGS: Dictionary[StringName, StringName] = {
 	&"soldier_suppressed": &"_on_soldier_suppressed",
 	&"order_issued": &"_on_order_issued",
 	&"tree_or_fence_fallen": &"_on_tree_or_fence_fallen",
+	&"grenade_thrown": &"_on_grenade_thrown",
+	&"grenade_landed": &"_on_grenade_landed",
+	&"grenade_warning": &"_on_grenade_warning",
+	&"explosion": &"_on_explosion",
+	&"soldier_dismembered": &"_on_soldier_dismembered",
 }
 
 ## Fassade, die die Klänge abspielt.
@@ -117,3 +129,31 @@ func _on_order_issued(order_kind: StringName, faction: Faction.Id, position: Vec
 func _on_tree_or_fence_fallen(object: Destructible) -> void:
 	var is_fence := object.scene_file_path.to_lower().contains("fence")
 	_service.play_at(&"world/fence_break" if is_fence else &"world/tree_fall", object.global_position)
+
+
+## Granatwurf: Ruf des Werfers ("Handgranate!" / "Граната пошла!").
+func _on_grenade_thrown(thrower: Soldier, from: Vector3, _target: Vector3) -> void:
+	_service.play_at(StringName("voices/%s/grenade_throw" % language_of(thrower.get_faction())), from)
+
+
+## Granate schlägt auf. Die Oberfläche ist für spätere Varianten vorgesehen.
+func _on_grenade_landed(position: Vector3, _surface: StringName) -> void:
+	_service.play_at(&"world/grenade_land", position)
+
+
+## Ein Soldat sieht die Granate: Warnruf. Gleichzeitige Rufe begrenzt
+## [member SoundCue.min_interval] der Stimmen-Voreinstellung.
+func _on_grenade_warning(soldier: Soldier, position: Vector3) -> void:
+	_service.play_at(StringName("voices/%s/grenade_warning" % language_of(soldier.get_faction())), position)
+
+
+## Explosion: nahe und ferne Schicht; [param power] 1.0 = Handgranate,
+## doppelte Stärke klingt etwa 6 dB lauter.
+func _on_explosion(position: Vector3, power: float) -> void:
+	var gain_db := linear_to_db(clampf(power, 0.25, 4.0))
+	_service.play_layered(&"explosions/grenade/near", &"explosions/grenade/far", position, gain_db)
+
+
+## Körperteil abgetrennt: kräftigerer Körpertreffer.
+func _on_soldier_dismembered(_soldier: Soldier, position: Vector3, _part: StringName) -> void:
+	_service.play_at(&"impacts/flesh", position, DISMEMBER_GAIN_DB)

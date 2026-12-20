@@ -7,7 +7,8 @@ extends Object
 ## (Kompressor, Hall, Filter) auf alle Klänge dieses Kanals gemeinsam.
 ## Aufbau: [code]Master[/code] (Limiter) ← Waffen (Kompressor), Stimmen
 ## (Hochpass), Umgebung, Musik, Oberflaeche, Innenhall (nur Hall, für
-## [Area3D]-Hallzonen in Häusern).
+## [Area3D]-Hallzonen in Häusern); Gedaempft (Tiefpass) ← Klänge hinter
+## Wänden, weiter an Waffen.
 ##
 ## Die Namen sind ASCII, damit sie in Dateien und Skripten eindeutig bleiben.
 
@@ -25,6 +26,8 @@ const MUSIC: StringName = &"Musik"
 const UI: StringName = &"Oberflaeche"
 ## Reiner Hallanteil für Innenräume (Ziel von [member Area3D.reverb_bus_name]).
 const INTERIOR: StringName = &"Innenhall"
+## Klänge, deren Weg zum Ohr durch Gelände oder Gebäude verdeckt ist (Tiefpass 900 Hz).
+const MUFFLED: StringName = &"Gedaempft"
 
 
 ## Setzt die Lautstärke von [param bus] linear (0 = stumm, 1 = unverändert).

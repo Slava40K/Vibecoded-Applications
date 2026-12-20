@@ -39,6 +39,12 @@ func apply_hit(roll: float) -> Condition:
 	return _condition
 
 
+## Tötet sofort (z. B. Explosion aus nächster Nähe).
+func kill() -> void:
+	if _condition != Condition.DEAD:
+		_change_to(Condition.DEAD)
+
+
 ## Liefert den aktuellen Zustand.
 func get_condition() -> Condition:
 	return _condition

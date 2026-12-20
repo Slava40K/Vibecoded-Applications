@@ -1,7 +1,7 @@
 class_name SoldierModel
 extends Node3D
-## Platzhalter-Soldat aus einfachen Formen mit prozeduraler Animation
-## (Graphics-Modelling). Skelett: Hüfte, Oberkörper, Kopf, Ober-/Unterschenkel,
+## Soldat mit detailliertem prozeduralem Modell (SoldierMeshes) und prozeduraler
+## Animation (Graphics-Modelling). Skelett: Hüfte, Oberkörper, Kopf, Ober-/Unterschenkel,
 ## Ober-/Unterarme mit Ellbogen. Die Hände greifen per IK (Zwei-Knochen-Lösung)
 ## immer an die Waffe, egal wie sie gehalten wird.
 ##
@@ -13,6 +13,8 @@ extends Node3D
 ## build(), update_pose(stance, speed, delta), play_fire(), play_hit(),
 ## play_death(direction), get_muzzle_position().
 ## Optional: set_running(on), set_aiming(on), play_reload().
+## Granaten und Gore: play_throw(target), get_hand_position(), THROW_RELEASE,
+## dismember(part, direction), play_hit(direction).
 ##
 ## Achsen: Das Modell schaut nach -Z. Positive X-Drehung eines Beins schwingt
 ## es nach vorne, negative X-Drehung des Oberkörpers beugt ihn nach vorne.
@@ -33,12 +35,14 @@ const UNIFORMS: Array = [
 	{  # Wehrmacht: feldgrau, Stahlhelm M35
 		"tunic": Color(0.40, 0.43, 0.36), "trousers": Color(0.35, 0.37, 0.33),
 		"helmet": Color(0.29, 0.32, 0.28), "boots": Color(0.07, 0.06, 0.05),
-		"gear": Color(0.10, 0.09, 0.08),
+		"gear": Color(0.10, 0.09, 0.08), "collar": Color(0.24, 0.29, 0.24),
+		"boards": Color(0.3, 0.33, 0.28), "bag": Color(0.36, 0.34, 0.26), "canister": Color(0.27, 0.3, 0.25),
 	},
 	{  # Rote Armee: khaki Gimnastjorka, Helm SSch-40
 		"tunic": Color(0.57, 0.52, 0.35), "trousers": Color(0.46, 0.43, 0.29),
 		"helmet": Color(0.29, 0.35, 0.22), "boots": Color(0.15, 0.11, 0.08),
-		"gear": Color(0.38, 0.29, 0.18),
+		"gear": Color(0.38, 0.29, 0.18), "roll": Color(0.42, 0.37, 0.28),
+		"bag": Color(0.47, 0.42, 0.3), "puttees": Color(0.4, 0.37, 0.27),
 	},
 ]
 const SKIN: Color = Color(0.86, 0.70, 0.57)
@@ -53,9 +57,18 @@ const HOLD_RELOAD := [Vector3(0.06, 0.22, -0.3), Vector3(-0.15, 0.5, 0.9)]    # 
 const HOLD_PRONE := [Vector3(0.08, 0.5, -0.24), Vector3(PI / 2.0 - 0.15, 0.0, 0.0)]
 const HOLD_PRONE_AIM := [Vector3(0.08, 0.64, -0.2), Vector3(PI / 2.0 - 0.04, 0.0, 0.0)]
 const RELOAD_TIME: float = 2.2
+## Dauer der Wurfanimation; die Granate verlässt die Hand nach THROW_RELEASE Sekunden.
+const THROW_TIME: float = 1.0
+const THROW_RELEASE: float = 0.55
+## Wurfhand im Raum des Oberkörpers: ausholen, loslassen, nachschwingen.
+const THROW_WINDUP := Vector3(0.3, 0.62, 0.32)
+const THROW_OUT := Vector3(0.12, 0.74, -0.32)
+const THROW_FOLLOW := Vector3(-0.06, 0.3, -0.36)
+## Höchstzahl abgerissener Körperteile in der Welt; die ältesten verschwinden.
+const MAX_GIBS := 40
 const AIM_HOLD_TIME: float = 2.5
 
-static var _materials: Dictionary = {}
+static var _gibs: Array[Node3D] = []
 
 var _body: Node3D
 var _hips: Node3D
@@ -88,51 +101,51 @@ var _next_look: float = 2.0
 var _last_yaw: float = 0.0
 var _hold_pos: Vector3 = HOLD_LOW[0]
 var _hold_quat: Quaternion = Quaternion.from_euler(HOLD_LOW[1])
+var _faction: int = 0
+var _throw_t: float = -1.0
+var _hand_grenade: MeshInstance3D
+var _lost: Dictionary = {}
 
 
 # ---------------------------------------------------------------- Aufbau
 
 func build(faction: int, weapon_id: StringName) -> void:
 	var u: Dictionary = UNIFORMS[faction]
+	_faction = faction
 	_time = randf() * 10.0
 	_body = _pivot(self, Vector3.ZERO)
 	_hips = _pivot(_body, Vector3(0.0, STAND_HIP, 0.0))
+	_part(_hips, &"hips", u)
 
 	for side: float in [-1.0, 1.0]:
 		var thigh := _pivot(_hips, Vector3(0.1 * side, 0.0, 0.0))
-		_box(thigh, Vector3(0.15, THIGH, 0.17), Vector3(0.0, -THIGH / 2.0, 0.0), u["trousers"])
+		_part(thigh, &"thigh", u)
 		var shin := _pivot(thigh, Vector3(0.0, -THIGH, 0.0))
-		_box(shin, Vector3(0.13, 0.16, 0.15), Vector3(0.0, -0.08, 0.0), u["trousers"])
-		_box(shin, Vector3(0.14, 0.30, 0.16), Vector3(0.0, -0.31, 0.0), u["boots"])
-		_box(shin, Vector3(0.13, 0.08, 0.25), Vector3(0.0, -SHIN + 0.04, -0.05), u["boots"])
+		_part(shin, &"shin", u)
 		_thighs.append(thigh)
 		_shins.append(shin)
 
 	_torso = _pivot(_hips, Vector3.ZERO)
-	_box(_torso, Vector3(0.40, 0.50, 0.24), Vector3(0.0, 0.27, 0.0), u["tunic"])
-	_box(_torso, Vector3(0.42, 0.06, 0.26), Vector3(0.0, 0.05, 0.0), u["gear"])
-	for side: float in [-1.0, 1.0]:
-		_box(_torso, Vector3(0.09, 0.08, 0.06), Vector3(0.1 * side, 0.08, -0.14), u["gear"])
-	_box(_torso, Vector3(0.18, 0.18, 0.09), Vector3(0.13, 0.12, 0.16), u["gear"])  # Brotbeutel
-	_box(_torso, Vector3(0.12, 0.08, 0.12), Vector3(0.0, 0.52, 0.0), SKIN)          # Hals
-
+	_part(_torso, &"torso", u)
 	_head = _pivot(_torso, Vector3(0.0, 0.55, 0.0))
-	_sphere(_head, 0.11, Vector3(0.0, 0.09, 0.0), SKIN)
-	if faction == 0:
-		_sphere(_head, 0.145, Vector3(0.0, 0.13, 0.01), u["helmet"], true)
-		_cylinder(_head, 0.145, 0.175, 0.09, Vector3(0.0, 0.105, 0.015), u["helmet"])
-	else:
-		_sphere(_head, 0.14, Vector3(0.0, 0.13, 0.0), u["helmet"], true)
-		_cylinder(_head, 0.14, 0.152, 0.035, Vector3(0.0, 0.12, 0.0), u["helmet"])
+	_part(_head, &"head", u)
 
 	for i in 2:
 		var upper := _pivot(_torso, SHOULDERS[i])
-		_box(upper, Vector3(0.11, UPPER_ARM, 0.12), Vector3(0.0, -UPPER_ARM / 2.0, 0.0), u["tunic"])
+		_part(upper, &"upper_arm", u)
 		var fore := _pivot(upper, Vector3(0.0, -UPPER_ARM, 0.0))
-		_box(fore, Vector3(0.1, FOREARM - 0.03, 0.11), Vector3(0.0, -FOREARM / 2.0 + 0.02, 0.0), u["tunic"])
-		_box(fore, Vector3(0.08, 0.08, 0.08), Vector3(0.0, -FOREARM, 0.0), SKIN)
+		_part(fore, &"forearm", u)
 		_upper_arms.append(upper)
 		_forearms.append(fore)
+
+	# Granate in der Wurfhand (nur während des Wurfs sichtbar)
+	_hand_grenade = MeshInstance3D.new()
+	_hand_grenade.mesh = SoldierMeshes.grenade(0 if faction == 0 else 1, material_for)
+	_hand_grenade.position = Vector3(0.0, -0.31, 0.0)
+	_hand_grenade.rotation = Vector3(0.0, 0.0, PI)
+	_hand_grenade.layers = 2
+	_hand_grenade.visible = false
+	_forearms[1].add_child(_hand_grenade)
 
 	_weapon_holder = _pivot(_torso, HOLD_LOW[0])
 	_build_weapon(_weapon_holder, weapon_id)
@@ -142,41 +155,24 @@ func build(faction: int, weapon_id: StringName) -> void:
 	_last_yaw = global_rotation.y if is_inside_tree() else 0.0
 
 
+func _part(parent: Node3D, name: StringName, u: Dictionary) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = SoldierMeshes.part(_faction, name, u, material_for)
+	mi.layers = 2   # Visuelle Ebene 2: Blut- und Brandflecken am Boden färben Soldaten nicht
+	parent.add_child(mi)
+	return mi
+
+
 func _build_weapon(parent: Node3D, weapon_id: StringName) -> void:
 	var data := Weapons.get_data(weapon_id)
 	var length: float = data["length"]
 	var rear := 0.25           # Kolbenende liegt hinter dem Halter (+Z)
 	var front := rear - length # Mündung (-Z)
 	_muzzle = _pivot(parent, Vector3(0.0, 0.015, front))
-	match weapon_id:
-		&"kar98k", &"mosin":
-			_box(parent, Vector3(0.045, 0.06, length - 0.1), Vector3(0.0, 0.0, (rear + front + 0.1) / 2.0), WOOD)
-			_box(parent, Vector3(0.05, 0.11, 0.3), Vector3(0.0, -0.03, rear - 0.15), WOOD)
-			_cylinder_z(parent, 0.011, 0.14, Vector3(0.0, 0.015, front + 0.07), METAL)
-			_box(parent, Vector3(0.05, 0.03, 0.12), Vector3(0.0, 0.04, rear - 0.4), METAL)
-		&"mp40":
-			_box(parent, Vector3(0.04, 0.06, 0.45), Vector3(0.0, 0.0, front + 0.35), METAL)
-			_cylinder_z(parent, 0.012, 0.18, Vector3(0.0, 0.0, front + 0.09), METAL)
-			_box(parent, Vector3(0.03, 0.2, 0.04), Vector3(0.0, -0.12, front + 0.42), METAL)
-			_box(parent, Vector3(0.015, 0.05, 0.3), Vector3(0.0, -0.02, rear - 0.15), METAL)
-		&"ppsh41":
-			_box(parent, Vector3(0.05, 0.1, 0.4), Vector3(0.0, -0.02, rear - 0.2), WOOD)
-			_cylinder_z(parent, 0.025, 0.3, Vector3(0.0, 0.01, front + 0.15), METAL)
-			_box(parent, Vector3(0.04, 0.06, 0.18), Vector3(0.0, 0.01, front + 0.38), METAL)
-			var drum := _cylinder(parent, 0.1, 0.1, 0.06, Vector3(0.0, -0.1, front + 0.4), METAL)
-			drum.rotation.z = PI / 2.0
-		&"mg34":
-			_box(parent, Vector3(0.05, 0.09, 0.5), Vector3(0.0, 0.0, rear - 0.45), METAL)
-			_box(parent, Vector3(0.05, 0.11, 0.25), Vector3(0.0, -0.03, rear - 0.12), METAL)
-			_cylinder_z(parent, 0.025, length - 0.7, Vector3(0.0, 0.01, front + (length - 0.7) / 2.0), METAL)
-			var mg_drum := _cylinder(parent, 0.06, 0.06, 0.08, Vector3(0.05, -0.04, rear - 0.5), METAL)
-			mg_drum.rotation.z = PI / 2.0
-		&"dp28":
-			_box(parent, Vector3(0.05, 0.11, 0.3), Vector3(0.0, -0.03, rear - 0.15), WOOD)
-			_box(parent, Vector3(0.05, 0.08, 0.4), Vector3(0.0, 0.0, rear - 0.5), METAL)
-			_cylinder_z(parent, 0.03, length - 0.7, Vector3(0.0, 0.0, front + (length - 0.7) / 2.0), METAL)
-			_cylinder(parent, 0.13, 0.13, 0.035, Vector3(0.0, 0.06, rear - 0.5), METAL)
-
+	var mi := MeshInstance3D.new()
+	mi.mesh = SoldierMeshes.weapon(weapon_id, length, material_for)
+	mi.layers = 2
+	parent.add_child(mi)
 
 
 # ---------------------------------------------------------------- Animation
@@ -204,9 +200,19 @@ func update_pose(stance: int, speed: float, delta: float) -> void:
 	aim_target *= 1.0 - _run
 	if moving and stance != 2:
 		aim_target *= 0.6
-	if _reload_t >= 0.0:
+	if _reload_t >= 0.0 or _throw_t >= 0.0:
 		aim_target = 0.0
 	_aim = move_toward(_aim, aim_target, delta * 5.0)
+	var throw_w := 0.0
+	var throw_k := 0.0
+	if _throw_t >= 0.0:
+		_throw_t += delta
+		throw_k = clampf(_throw_t / THROW_TIME, 0.0, 1.0)
+		throw_w = smoothstep(0.0, 0.15, throw_k) * (1.0 - smoothstep(0.85, 1.0, throw_k))
+		_hand_grenade.visible = _throw_t < THROW_RELEASE
+		if _throw_t >= THROW_TIME:
+			_throw_t = -1.0
+			_hand_grenade.visible = false
 
 	# Schrittphase: Schrittlänge je Gangart
 	var stride := 0.75
@@ -305,6 +311,13 @@ func update_pose(stance: int, speed: float, delta: float) -> void:
 	torso.x += (0.05 * _recoil + 0.4 * _hit) * (1.0 - lie)
 	torso.z += 0.25 * _hit * _hit_side
 	head.x += 0.3 * _hit
+	# Wurf: Oberkörper dreht nach rechts hinten, dann kräftig nach vorne
+	if throw_w > 0.0:
+		var twist := lerpf(0.55, -0.45, smoothstep(0.4, 0.62, throw_k))
+		var lean := lerpf(0.12, -0.3, smoothstep(0.4, 0.65, throw_k))
+		torso.y += twist * throw_w * (1.0 - lie)
+		torso.x += lean * throw_w * (1.0 - lie)
+		head.y -= twist * 0.6 * throw_w
 	_torso.rotation = _torso.rotation.lerp(torso, w)
 	_head.rotation = _head.rotation.lerp(head, w)
 
@@ -313,12 +326,12 @@ func update_pose(stance: int, speed: float, delta: float) -> void:
 	_body.rotation = Vector3(-PI / 2.0 * _lie, 0.0, 0.0)
 	_body.position = Vector3(0.0, 0.13 * _lie, 0.85 * _lie)
 
-	_update_weapon(delta, ph, gait, w)
-	_solve_arms()
+	_update_weapon(delta, ph, gait, w, throw_w)
+	_solve_arms(throw_w, throw_k)
 
 
 ## Waffe zwischen den Haltungen überblenden, dazu Nachladen und Rückstoß.
-func _update_weapon(delta: float, ph: float, gait: float, w: float) -> void:
+func _update_weapon(delta: float, ph: float, gait: float, w: float, throw_w := 0.0) -> void:
 	var pos: Vector3
 	var quat: Quaternion
 	var standing := 1.0 - _lie
@@ -344,6 +357,11 @@ func _update_weapon(delta: float, ph: float, gait: float, w: float) -> void:
 		if _reload_t >= RELOAD_TIME:
 			_reload_t = -1.0
 
+	# Beim Wurf hält die linke Hand die Waffe gesenkt an der Seite
+	if throw_w > 0.0:
+		pos = pos.lerp(Vector3(-0.2, 0.1, -0.18), throw_w)
+		quat = quat.slerp(Quaternion.from_euler(Vector3(-0.9, 0.3, 0.2)), throw_w)
+
 	_hold_pos = _hold_pos.lerp(pos, w)
 	_hold_quat = _hold_quat.slerp(quat, w)
 	var b := Basis(_hold_quat)
@@ -351,9 +369,21 @@ func _update_weapon(delta: float, ph: float, gait: float, w: float) -> void:
 
 
 ## Arme per Zwei-Knochen-IK an die Griffpunkte der Waffe legen.
-func _solve_arms() -> void:
+func _solve_arms(throw_w := 0.0, throw_k := 0.0) -> void:
 	for i in 2:
 		var target: Vector3 = _weapon_holder.transform * _grips[i]
+		if i == 0 and throw_w > 0.0:
+			target = _weapon_holder.transform * Vector3(0.0, -0.04, -0.12)
+		if i == 1 and throw_w > 0.0:
+			var t := throw_k * THROW_TIME
+			var path: Vector3
+			if t < 0.45:
+				path = target.lerp(THROW_WINDUP, smoothstep(0.0, 0.45, t))
+			elif t < THROW_RELEASE:
+				path = THROW_WINDUP.lerp(THROW_OUT, smoothstep(0.45, THROW_RELEASE, t))
+			else:
+				path = THROW_OUT.lerp(THROW_FOLLOW, smoothstep(THROW_RELEASE, 0.8, t))
+			target = target.lerp(path, throw_w)
 		if i == 0 and _reload_t >= 0.0:
 			# Linke Hand holt Munition aus der Tasche am Gürtel und kommt zurück
 			var k := clampf(_reload_t / RELOAD_TIME, 0.0, 1.0)
@@ -422,12 +452,16 @@ func play_fire() -> void:
 	_aim = maxf(_aim, 0.7)
 
 
-## Zusammenzucken bei einer Verwundung.
-func play_hit() -> void:
+## Zusammenzucken bei einer Verwundung. Mit direction (Flugrichtung der Kugel,
+## Welt) spritzt zusätzlich Blut aus der Wunde.
+func play_hit(direction: Vector3 = Vector3.ZERO) -> void:
 	if _dead:
 		return
 	_hit = 1.0
 	_hit_side = -1.0 if randf() < 0.5 else 1.0
+	if direction.length_squared() > 1e-6 and _torso:
+		var wound := _torso.global_transform * Vector3(randf_range(-0.12, 0.12), randf_range(0.15, 0.45), 0.0)
+		PixelFX.blood_burst(_world(), wound, direction, 0.35)
 
 
 ## Fällt in Richtung der Kugel ([param direction] in Weltkoordinaten), in einer
@@ -437,6 +471,12 @@ func play_death(direction: Vector3) -> void:
 	if _dead or _body == null:
 		return
 	_dead = true
+	_throw_t = -1.0
+	if _hand_grenade:
+		_hand_grenade.visible = false
+	# Blutlache unter dem Körper, wächst langsam
+	if is_inside_tree():
+		get_tree().create_timer(1.2).timeout.connect(_spawn_pool)
 	var local := global_basis.inverse() * direction
 	local.y = 0.0
 	if local.length_squared() < 0.0001:
@@ -494,6 +534,149 @@ func play_death(direction: Vector3) -> void:
 			tween.tween_property(_shins[i], "rotation:x", -0.5, t).set_delay(delay)
 
 
+## Wurfanimation (THROW_TIME s). Die Granate verlässt die Hand nach THROW_RELEASE s;
+## Gameplay erzeugt sie dann an get_hand_position(). target dient nur der Optik.
+func play_throw(_target: Vector3 = Vector3.ZERO) -> void:
+	if _dead or _body == null or _lost.has(&"arm_r"):
+		return
+	_throw_t = 0.0
+	_reload_t = -1.0
+	_aim_timer = 0.0
+
+
+## Wurfhand (rechts) in Weltkoordinaten.
+func get_hand_position() -> Vector3:
+	if _forearms.size() > 1 and _forearms[1].is_inside_tree():
+		return _forearms[1].global_transform * Vector3(0.0, -0.3, 0.0)
+	return global_position + Vector3(0.0, 1.5, 0.0)
+
+
+## Reißt ein Körperteil ab: &"head", &"arm_l", &"arm_r", &"leg_l", &"leg_r".
+## Das Teil fliegt als Physik-Stück (Ebene 0, Maske 1) in Richtung direction
+## (Welt) davon, dazu Blut, Blutstrahl aus dem Stumpf und Flecken am Boden.
+## false, wenn das Teil schon fehlt. Vor play_death aufrufen.
+func dismember(part: StringName, direction: Vector3) -> bool:
+	if _body == null or _lost.has(part) or not is_inside_tree():
+		return false
+	var node: Node3D
+	var stump_parent: Node3D
+	var stump_pos: Vector3
+	var stump_up: Vector3
+	match part:
+		&"head":
+			node = _head
+			stump_parent = _torso
+			stump_pos = Vector3(0.0, 0.6, 0.0)
+			stump_up = Vector3.UP
+		&"arm_l", &"arm_r":
+			var i := 0 if part == &"arm_l" else 1
+			node = _upper_arms[i]
+			stump_parent = _torso
+			stump_pos = SHOULDERS[i] + Vector3(0.05 * (-1.0 if i == 0 else 1.0), -0.02, 0.0)
+			stump_up = Vector3(-1.0 if i == 0 else 1.0, 0.2, 0.0).normalized()
+			if i == 1:
+				_hand_grenade.visible = false
+				_throw_t = -1.0
+		&"leg_l", &"leg_r":
+			var j := 0 if part == &"leg_l" else 1
+			node = _thighs[j]
+			stump_parent = _hips
+			stump_pos = node.position + Vector3(0.0, -0.08, 0.0)
+			stump_up = Vector3.DOWN
+		_:
+			return false
+	_lost[part] = true
+	var world := _world()
+	var dir := direction
+	if dir.length_squared() < 1e-6:
+		dir = global_basis.z
+	dir = dir.normalized()
+
+	# Abgerissenes Teil als Physik-Körper mit Kopien der Meshes
+	var gib := RigidBody3D.new()
+	gib.collision_layer = 0
+	gib.collision_mask = 1
+	gib.mass = 4.0 if part == &"head" else 6.0
+	gib.angular_damp = 1.5
+	gib.linear_damp = 0.3
+	var inv := node.global_transform.affine_inverse()
+	for mi_node in node.find_children("*", "MeshInstance3D", true, false):
+		var mi := mi_node as MeshInstance3D
+		if not mi.visible or mi == _hand_grenade:
+			continue
+		var copy := MeshInstance3D.new()
+		copy.mesh = mi.mesh
+		copy.layers = 2
+		copy.transform = inv * mi.global_transform
+		gib.add_child(copy)
+	var cap := MeshInstance3D.new()
+	cap.mesh = SoldierMeshes.part(_faction, &"stump", {}, material_for)
+	cap.layers = 2
+	var shape := CollisionShape3D.new()
+	if part == &"head":
+		cap.rotation = Vector3(PI, 0.0, 0.0)
+		cap.position = Vector3(0.0, -0.02, 0.0)
+		var sphere := SphereShape3D.new()
+		sphere.radius = 0.13
+		shape.shape = sphere
+		shape.position = Vector3(0.0, 0.1, 0.0)
+	else:
+		var capsule := CapsuleShape3D.new()
+		capsule.radius = 0.065
+		capsule.height = 0.6 if part.begins_with("arm") else 0.95
+		shape.shape = capsule
+		shape.position = Vector3(0.0, -capsule.height * 0.45, 0.0)
+	gib.add_child(cap)
+	gib.add_child(shape)
+	world.add_child(gib)
+	gib.global_transform = node.global_transform
+	gib.linear_velocity = dir * randf_range(3.0, 6.5) + Vector3.UP * randf_range(2.0, 4.5)
+	gib.angular_velocity = Vector3(randf_range(-12, 12), randf_range(-8, 8), randf_range(-12, 12))
+	PixelFX.blood_spurt(cap, 0.8)
+	_register_gib(gib)
+
+	# Am Körper: Teil ausblenden, Stumpf zeigen, Blut
+	node.visible = false
+	var stump := MeshInstance3D.new()
+	stump.mesh = cap.mesh
+	stump.layers = 2
+	stump_parent.add_child(stump)
+	stump.position = stump_pos
+	stump.basis = Basis(Vector3.RIGHT, PI) if stump_up.y < -0.99 else Basis(Quaternion(Vector3.UP, stump_up))
+	var joint := stump.global_position
+	PixelFX.blood_burst(world, joint, dir, 1.0)
+	PixelFX.blood_spurt(stump, 2.5)
+	return true
+
+
+static func _register_gib(gib: Node3D) -> void:
+	_gibs.append(gib)
+	while _gibs.size() > MAX_GIBS:
+		var old: Node3D = _gibs.pop_front()
+		if is_instance_valid(old):
+			old.queue_free()
+	# Nach dem Liegenbleiben einfrieren, spart Physik-Rechenzeit (gebundene Methode:
+	# wird das Teil vorher entfernt, fällt die Verbindung von selbst weg)
+	gib.get_tree().create_timer(6.0).timeout.connect(gib.set.bind(&"freeze", true))
+
+
+## Blutlache unter dem Toten, wächst langsam.
+func _spawn_pool() -> void:
+	var world := _world()
+	if world and _torso:
+		PixelFX.decal(world, _torso.global_position, randf_range(1.2, 1.8), &"pool", 6.0)
+
+
+## Knoten, unter den Effekte und Körperteile gehängt werden (die laufende Szene).
+func _world() -> Node3D:
+	if not is_inside_tree():
+		return null
+	var scene := get_tree().current_scene as Node3D
+	if scene:
+		return scene
+	return get_parent() as Node3D
+
+
 ## Mündung der Waffe in Weltkoordinaten (Start von Leuchtspur und Mündungsblitz).
 func get_muzzle_position() -> Vector3:
 	if _muzzle and _muzzle.is_inside_tree():
@@ -504,26 +687,11 @@ func get_muzzle_position() -> Vector3:
 # ---------------------------------------------------------------- Hilfsfunktionen
 
 ## Schmutz-Shader (siehe assets/shaders/grime.gdshader): entsättigt, Dreck, Schlamm bis zu den Knien.
-const GRIME_SHADER: Shader = preload("res://assets/shaders/grime.gdshader")
 
 
-static func _mat(c: Color) -> ShaderMaterial:
-	var key := c.to_html()
-	if not _materials.has(key):
-		var m := ShaderMaterial.new()
-		m.shader = GRIME_SHADER
-		m.set_shader_parameter(&"albedo", c)
-		m.set_shader_parameter(&"dirt_height", 0.0)  # Schlamm-Höhe passt nicht zu bewegten Figuren
-		m.set_shader_parameter(&"grime_amount", 0.3)
-		m.set_shader_parameter(&"grime_scale", 4.0)
-		m.set_shader_parameter(&"streak_strength", 0.0)
-		m.set_shader_parameter(&"saturation", 0.85)
-		m.set_shader_parameter(&"brightness", 1.0)
-		m.set_shader_parameter(&"self_light", 0.2)  # besser vom Boden abheben
-		m.set_shader_parameter(&"local_pattern", true)
-		m.set_shader_parameter(&"texel_density", 16.0)
-		_materials[key] = m
-	return _materials[key]
+## Material für eine Farbe (siehe SoldierMeshes.material_for).
+static func material_for(c: Color) -> ShaderMaterial:
+	return SoldierMeshes.material_for(c)
 
 
 func _pivot(parent: Node3D, pos: Vector3) -> Node3D:
@@ -531,47 +699,3 @@ func _pivot(parent: Node3D, pos: Vector3) -> Node3D:
 	n.position = pos
 	parent.add_child(n)
 	return n
-
-
-func _add_mesh(parent: Node3D, mesh: Mesh, pos: Vector3) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.position = pos
-	parent.add_child(mi)
-	return mi
-
-
-func _box(parent: Node3D, size: Vector3, pos: Vector3, c: Color) -> MeshInstance3D:
-	var m := BoxMesh.new()
-	m.size = size
-	m.material = _mat(c)
-	return _add_mesh(parent, m, pos)
-
-
-func _sphere(parent: Node3D, radius: float, pos: Vector3, c: Color, hemisphere: bool = false) -> MeshInstance3D:
-	var m := SphereMesh.new()
-	m.radius = radius
-	m.height = radius if hemisphere else radius * 2.0
-	m.is_hemisphere = hemisphere
-	m.radial_segments = 8
-	m.rings = 4
-	m.material = _mat(c)
-	return _add_mesh(parent, m, pos)
-
-
-func _cylinder(parent: Node3D, top: float, bottom: float, height: float, pos: Vector3, c: Color) -> MeshInstance3D:
-	var m := CylinderMesh.new()
-	m.top_radius = top
-	m.bottom_radius = bottom
-	m.height = height
-	m.radial_segments = 8
-	m.rings = 0
-	m.material = _mat(c)
-	return _add_mesh(parent, m, pos)
-
-
-## Zylinder entlang der Z-Achse (Läufe).
-func _cylinder_z(parent: Node3D, radius: float, length: float, pos: Vector3, c: Color) -> MeshInstance3D:
-	var mi := _cylinder(parent, radius, radius, length, pos, c)
-	mi.rotation.x = PI / 2.0
-	return mi

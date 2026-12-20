@@ -22,6 +22,7 @@ extends Node
 ## [br]- [FootstepMonitor] für Schritte
 ## [br]- [AmbiencePlayer] für den Umgebungsteppich
 ## [br]- [DelayedSoundQueue] für die Schalllaufzeit
+## [br]- [OcclusionProbe]: Klänge hinter Wänden laufen über den Bus [constant AudioBuses.MUFFLED]
 ## [br]- [AudioTestBench] (nur in Debug-Builds): F9 Probeschüsse, F10 übrige Klänge
 
 ## Wurzelordner der Sounds.
@@ -44,6 +45,8 @@ var _propagation: SoundPropagation = AcousticPropagation.new()
 var _mapper: GameEventSoundMapper
 ## Umgebungsteppich.
 var _ambience: AmbiencePlayer
+## Prüft, ob Gelände oder Gebäude zwischen Klang und Ohr liegen.
+var _occlusion: OcclusionProbe = OcclusionProbe.new()
 ## Klänge, die wegen der Schalllaufzeit später starten.
 var _delayed: DelayedSoundQueue = DelayedSoundQueue.new()
 ## Kennung → Zeitpunkt (ms) des letzten Abspielens, für [member SoundCue.min_interval].
@@ -72,7 +75,7 @@ func _ready() -> void:
 ## Startet jedes Bild die fälligen verzögerten Klänge.
 func _process(_delta: float) -> void:
 	for entry in _delayed.pop_due():
-		_pool.play_3d(entry.cue, entry.position, entry.extra_db)
+		_pool.play_3d(entry.cue, entry.position, entry.extra_db, entry.bus_override)
 
 
 ## Gibt beim Beenden alle Klänge und Ressourcen frei, damit Godot keine
@@ -103,17 +106,18 @@ func play_at(id: StringName, position: Vector3, extra_db: float = 0.0) -> void:
 
 ## Spielt einen Klang aus naher Schicht [param near_id] und ferner Schicht
 ## [param far_id] an [param position]. Die Ausbreitung bestimmt, wie stark
-## jede Schicht klingt und wie spät der Schall ankommt.
-func play_layered(near_id: StringName, far_id: StringName, position: Vector3) -> void:
+## jede Schicht klingt und wie spät der Schall ankommt. [param extra_db]
+## gilt für beide Schichten (z. B. größere Explosionen).
+func play_layered(near_id: StringName, far_id: StringName, position: Vector3, extra_db: float = 0.0) -> void:
 	var distance := position.distance_to(get_listener_position())
 	var delay := _propagation.get_delay(distance)
-	var near_db := _propagation.get_near_gain_db(distance)
-	var far_db := _propagation.get_far_gain_db(distance)
-	if near_db > SoundPropagation.SILENT_DB:
+	var near_db := _propagation.get_near_gain_db(distance) + extra_db
+	var far_db := _propagation.get_far_gain_db(distance) + extra_db
+	if near_db > SoundPropagation.SILENT_DB + extra_db:
 		var near := _take(near_id)
 		if near:
 			_schedule(near, position, near_db, delay)
-	if far_db > SoundPropagation.SILENT_DB:
+	if far_db > SoundPropagation.SILENT_DB + extra_db:
 		var far := _take(far_id)
 		if far:
 			_schedule(far, position, far_db, delay)
@@ -173,8 +177,13 @@ func _take(id: StringName) -> SoundCue:
 
 
 ## Spielt [param cue] nach [param delay] Sekunden an [param position].
+## Ist der Weg zum Ohr verdeckt, läuft der Klang gedämpft über [constant AudioBuses.MUFFLED].
+## Die Verdeckung wird beim Auslösen geprüft, nicht erst beim verzögerten Start.
 func _schedule(cue: SoundCue, position: Vector3, extra_db: float, delay: float) -> void:
+	var bus := &""
+	if cue.bus == AudioBuses.WEAPONS and _occlusion.is_occluded(get_viewport().world_3d, position, get_listener_position()):
+		bus = AudioBuses.MUFFLED
 	if delay < MIN_DELAY:
-		_pool.play_3d(cue, position, extra_db)
+		_pool.play_3d(cue, position, extra_db, bus)
 		return
-	_delayed.push(cue, position, extra_db, delay)
+	_delayed.push(cue, position, extra_db, delay, bus)

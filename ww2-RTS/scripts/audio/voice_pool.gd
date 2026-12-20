@@ -41,12 +41,16 @@ func _ready() -> void:
 
 
 ## Spielt [param cue] an [param position] mit [param extra_db] Zusatzlautstärke.
+## [param bus_override] leitet den Klang auf einen anderen Bus um (z. B.
+## [constant AudioBuses.MUFFLED] hinter Wänden); leer = Bus des Cues.
 ## Liefert [code]false[/code], wenn kein Abspieler frei war.
-func play_3d(cue: SoundCue, position: Vector3, extra_db: float = 0.0) -> bool:
+func play_3d(cue: SoundCue, position: Vector3, extra_db: float = 0.0, bus_override: StringName = &"") -> bool:
 	var player := _acquire(_players_3d, cue.priority) as AudioStreamPlayer3D
 	if player == null:
 		return false
 	cue.configure_3d(player, extra_db)
+	if not bus_override.is_empty():
+		player.bus = bus_override
 	player.global_position = position
 	_start(player, cue.priority)
 	return true

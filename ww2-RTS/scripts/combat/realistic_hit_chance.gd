@@ -51,8 +51,8 @@ func chance(shooter: Soldier, target: Soldier) -> float:
 static func distance_factor(distance: float, weapon: WeaponData) -> float:
 	var effective := weapon.effective_range
 	if distance <= effective:
-		var t := distance / effective
-		return 1.0 - (1.0 - FACTOR_AT_EFFECTIVE) * t * t
+		var near := distance / effective
+		return 1.0 - (1.0 - FACTOR_AT_EFFECTIVE) * near * near
 	if distance > weapon.max_range:
 		return 0.0
 	var t := (distance - effective) / (weapon.max_range - effective)

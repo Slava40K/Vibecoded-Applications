@@ -18,21 +18,25 @@ class Entry:
 	var position: Vector3
 	## Zusatzlautstärke in Dezibel.
 	var extra_db: float
+	## Ersatz-Bus oder leer (siehe [method VoicePool.play_3d]).
+	var bus_override: StringName
 
 	## Legt einen Eintrag an.
-	func _init(p_due: int, p_cue: SoundCue, p_position: Vector3, p_extra_db: float) -> void:
+	func _init(p_due: int, p_cue: SoundCue, p_position: Vector3, p_extra_db: float, p_bus: StringName) -> void:
 		due_msec = p_due
 		cue = p_cue
 		position = p_position
 		extra_db = p_extra_db
+		bus_override = p_bus
 
 ## Wartende Einträge, aufsteigend nach [member Entry.due_msec].
 var _entries: Array[Entry] = []
 
 
 ## Reiht [param cue] ein, das in [param delay] Sekunden an [param position] spielen soll.
-func push(cue: SoundCue, position: Vector3, extra_db: float, delay: float) -> void:
-	var entry := Entry.new(Time.get_ticks_msec() + int(delay * 1000.0), cue, position, extra_db)
+## [param bus_override] wird an [method VoicePool.play_3d] weitergegeben.
+func push(cue: SoundCue, position: Vector3, extra_db: float, delay: float, bus_override: StringName = &"") -> void:
+	var entry := Entry.new(Time.get_ticks_msec() + int(delay * 1000.0), cue, position, extra_db, bus_override)
 	var index := _entries.bsearch_custom(entry, func(a: Entry, b: Entry) -> bool: return a.due_msec < b.due_msec, false)
 	_entries.insert(index, entry)
 

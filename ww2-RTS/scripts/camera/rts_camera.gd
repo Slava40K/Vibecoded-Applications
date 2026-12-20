@@ -24,7 +24,7 @@ extends Node3D
 ## Breite des Randbereichs in Pixeln.
 @export var edge_margin_px: int = 6
 ## Halbe Kartengröße in Metern; die Kamera bleibt innerhalb dieses Bereichs.
-@export var map_half_extent: Vector2 = Vector2(190.0, 190.0)
+@export var map_half_extent: Vector2 = Vector2(500.0, 500.0)
 
 @export_group("Drehung")
 ## Drehgeschwindigkeit mit Q/E in Grad pro Sekunde.
@@ -40,7 +40,7 @@ extends Node3D
 ## Kleinster Kameraabstand in Metern.
 @export var min_distance: float = 8.0
 ## Größter Kameraabstand in Metern.
-@export var max_distance: float = 160.0
+@export var max_distance: float = 220.0
 ## Anteil, um den ein Mausrad-Schritt den Abstand ändert.
 @export var zoom_step: float = 0.12
 ## Glättung des Zooms (größer = schneller).

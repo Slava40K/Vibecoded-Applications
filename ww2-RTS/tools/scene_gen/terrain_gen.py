@@ -1,30 +1,11 @@
-"""Gelände für die Testkarte: Höhen (1-m-Raster) und Farbmasken (Weg, Feld, Krater).
+"""Gelände: Höhen und Farbmasken (Weg/Schlamm, Feld, Krater) für eine Karte.
 
-Ergebnis wird als TerrainData-Ressource (assets/terrain/*.tres) gespeichert und
-von scripts/graphics/terrain.gd zur Laufzeit zu Mesh und Kollision gebaut.
+Gerechnet wird im 1-m-Raster. Gespeichert wird ein grobes 2-m-Raster für die ganze
+Karte (mit Löchern) und feine 1-m-Kacheln für Bereiche mit Gräben, als
+TerrainData-Ressourcen. scripts/graphics/terrain.gd baut daraus Meshes und Kollision.
 """
 import math
 import numpy as np
-
-SIZE = 400.0
-RES = 401                      # Punkte pro Seite (1 m Abstand)
-STEP = SIZE / (RES - 1)
-HALF = SIZE / 2.0
-
-
-def _value_noise(x, z, freq, seed):
-    """Glattes Wertrauschen auf numpy-Gittern."""
-    rng = np.random.default_rng(seed)
-    n = int(SIZE * freq) + 3
-    lattice = rng.random((n, n))
-    gx = (x + HALF) * freq
-    gz = (z + HALF) * freq
-    ix = np.floor(gx).astype(int); iz = np.floor(gz).astype(int)
-    fx = gx - ix; fz = gz - iz
-    ux = fx * fx * (3 - 2 * fx); uz = fz * fz * (3 - 2 * fz)
-    a = lattice[iz, ix]; b = lattice[iz, ix + 1]
-    c = lattice[iz + 1, ix]; d = lattice[iz + 1, ix + 1]
-    return (a * (1 - ux) + b * ux) * (1 - uz) + (c * (1 - ux) + d * ux) * uz
 
 
 def _smoothstep(e0, e1, v):
@@ -38,31 +19,57 @@ def _rect_dist(x, z, x0, x1, z0, z1):
     return np.hypot(dx, dz)
 
 
+def _fmt(v):
+    s = ("%.2f" % v).rstrip("0").rstrip(".")
+    return "0" if s in ("-0", "") else s
+
+
 class Terrain:
-    def __init__(self):
-        c = np.linspace(-HALF, HALF, RES)
+    def __init__(self, size=1000.0):
+        self.size = float(size)
+        self.half = self.size / 2.0
+        self.res = int(self.size) + 1
+        c = np.linspace(-self.half, self.half, self.res)
         self.x, self.z = np.meshgrid(c, c)      # [zeile = z, spalte = x]
-        self.h = np.zeros((RES, RES))
-        self.road = np.zeros((RES, RES))
-        self.field = np.zeros((RES, RES))
-        self.crater = np.zeros((RES, RES))
-        self.craters = []                         # (x, z, radius, tiefe)
+        shape = (self.res, self.res)
+        self.h = np.zeros(shape)
+        self.road = np.zeros(shape)
+        self.field = np.zeros(shape)
+        self.crater = np.zeros(shape)
+        self.craters = []                        # (x, z, radius, tiefe)
+        self.fine_rects = []                     # Bereiche mit 1-m-Kacheln (x0, x1, z0, z1)
+
+    def _value_noise(self, freq, seed):
+        rng = np.random.default_rng(seed)
+        n = int(self.size * freq) + 3
+        lattice = rng.random((n, n))
+        gx = (self.x + self.half) * freq
+        gz = (self.z + self.half) * freq
+        ix = np.floor(gx).astype(int); iz = np.floor(gz).astype(int)
+        fx = gx - ix; fz = gz - iz
+        ux = fx * fx * (3 - 2 * fx); uz = fz * fz * (3 - 2 * fz)
+        a = lattice[iz, ix]; b = lattice[iz, ix + 1]
+        c = lattice[iz + 1, ix]; d = lattice[iz + 1, ix + 1]
+        return (a * (1 - ux) + b * ux) * (1 - uz) + (c * (1 - ux) + d * ux) * uz
 
     # ------------------------------------------------------------ Hügel
-    def hills(self, flat_rects, blend=18.0):
+    def hills(self, flat_rects, ridges=(), amplitude=14.0, blend=25.0):
         x, z = self.x, self.z
-        base = (_value_noise(x, z, 1 / 110.0, 11) - 0.45) * 9.0
-        base += (_value_noise(x, z, 1 / 45.0, 12) - 0.5) * 3.0
-        base += (_value_noise(x, z, 1 / 18.0, 13) - 0.5) * 0.8
-        # Westlicher Höhenzug für Übersicht und Sichtschutz
-        base += 5.0 * np.exp(-((x + 150) / 35.0) ** 2) * _smoothstep(-200, -60, -np.abs(z))
+        base = (self._value_noise(1 / 220.0, 11) - 0.45) * amplitude
+        base += (self._value_noise(1 / 80.0, 12) - 0.5) * amplitude * 0.35
+        base += (self._value_noise(1 / 30.0, 13) - 0.5) * 1.6
+        base += (self._value_noise(1 / 12.0, 14) - 0.5) * 0.4
+        for (rx, rz, rlen, rwidth, height, ang) in ridges:
+            t = math.radians(ang)
+            along = (x - rx) * math.cos(t) + (z - rz) * math.sin(t)
+            across = -(x - rx) * math.sin(t) + (z - rz) * math.cos(t)
+            base += height * np.exp(-(across / rwidth) ** 2) * (1 - _smoothstep(rlen * 0.35, rlen * 0.5, np.abs(along)))
         dist = np.full_like(x, 1e9)
         for r in flat_rects:
             dist = np.minimum(dist, _rect_dist(x, z, *r))
         keep = _smoothstep(0.0, blend, dist)
-        # Zum Kartenrand hin auf 0 auslaufen, dort schließt die Randfläche an
-        edge = np.minimum(HALF - np.abs(x), HALF - np.abs(z))
-        self.h = base * keep * _smoothstep(0.0, 30.0, edge)
+        edge = np.minimum(self.half - np.abs(x), self.half - np.abs(z))
+        self.h = base * keep * _smoothstep(0.0, 40.0, edge)
 
     # ------------------------------------------------------------ Masken
     def paint_rect(self, layer, x0, x1, z0, z1, value=1.0):
@@ -70,78 +77,87 @@ class Terrain:
         arr = getattr(self, layer)
         arr[m] = np.maximum(arr[m], value)
 
-    def paint_around(self, layer, cx, cz, radius, value):
-        d = np.hypot(self.x - cx, self.z - cz)
-        arr = getattr(self, layer)
-        np.maximum(arr, value * (1 - _smoothstep(radius * 0.5, radius, d)), out=arr)
-
     # ------------------------------------------------------------ Krater
     def add_crater(self, cx, cz, radius, depth):
-        r = np.hypot(self.x - cx, self.z - cz) / radius
+        i0 = max(int(cx - radius * 2 + self.half), 0); i1 = min(int(cx + radius * 2 + self.half) + 2, self.res)
+        j0 = max(int(cz - radius * 2 + self.half), 0); j1 = min(int(cz + radius * 2 + self.half) + 2, self.res)
+        xs = self.x[j0:j1, i0:i1]; zs = self.z[j0:j1, i0:i1]
+        r = np.hypot(xs - cx, zs - cz) / radius
         bowl = np.where(r < 1.0, -depth * (1 - r * r), 0.0)
         rim = np.where((r >= 0.8) & (r < 1.5), 0.25 * depth * np.sin(np.clip((r - 0.8) / 0.7, 0, 1) * math.pi), 0.0)
-        rim = np.minimum(rim, 0.3)
-        self.h += bowl + rim
-        np.maximum(self.crater, 1 - _smoothstep(0.9, 1.35, r), out=self.crater)
+        self.h[j0:j1, i0:i1] += bowl + np.minimum(rim, 0.3)
+        np.maximum(self.crater[j0:j1, i0:i1], 1 - _smoothstep(0.9, 1.35, r), out=self.crater[j0:j1, i0:i1])
         self.craters.append((cx, cz, radius, depth))
 
     # ------------------------------------------------------------ Gräben
     def carve_trench(self, cx, cz, rot_deg):
-        """Ein 10-m-Segment wie scenes/environment/trench.tscn (vorne = lokal -Z)."""
+        """Ein 10-m-Segment wie scenes/environment/trench.tscn (vorne = lokal -Z).
+        cx, cz müssen ganzzahlig sein, damit Rasterpunkte auf Wand- und Rampenkanten liegen."""
         t = math.radians(rot_deg)
         c, s = math.cos(t), math.sin(t)
-        dx, dz = self.x - cx, self.z - cz
-        # Godot: lokal -> welt mit Y-Drehung; welt -> lokal umgekehrt
+        i0 = max(int(cx - 9 + self.half), 0); i1 = min(int(cx + 9 + self.half) + 2, self.res)
+        j0 = max(int(cz - 9 + self.half), 0); j1 = min(int(cz + 9 + self.half) + 2, self.res)
+        sl = (slice(j0, j1), slice(i0, i1))
+        dx, dz = self.x[sl] - cx, self.z[sl] - cz
         lx = c * dx - s * dz
         lz = s * dx + c * dz
         ax, az = np.abs(lx), np.abs(lz)
         fx = np.clip(1 - np.maximum(ax - 5.0, 0) / 1.4, 0, 1)
-        # Absenkung endet spätestens bei |z| = 2,0 (innerhalb der Wände bis 2,2), sonst Mulde hinter den Wänden
         fz = np.clip(1 - np.maximum(az - 0.8, 0) / 1.2, 0, 1)
-        target = -1.45 * fx * fz
-        # Rampe nach hinten (+Z), 1,6 m breit, von z 0,8 (y -1,2) bis z 4,0 (y 0)
-        # Gelände knapp unter der Rampenfläche, am oberen Ende (z 4,0) bündig auf 0, dahinter unverändert.
+        target = np.where(fx * fz > 0, -1.45 * fx * fz, np.inf)
         rz = np.clip(lz, 0.8, 4.0)
         margin = 0.3 * np.clip(4.0 - rz, 0, 1)
         ramp_y = -1.2 + (rz - 0.8) / 3.2 * 1.2 - margin
         rfx = np.clip(1 - np.maximum(ax - 0.8, 0) / 1.2, 0, 1)
         rfz = ((lz > 0.0) & (lz <= 4.0)).astype(float)
-        ramp = ramp_y * rfx * rfz
-        target = np.where(fx * fz > 0, target, np.inf)
-        ramp = np.where(rfx * rfz > 0, ramp, np.inf)
-        self.h = np.minimum(self.h, np.minimum(target, ramp))
+        ramp = np.where(rfx * rfz > 0, ramp_y * rfx * rfz, np.inf)
+        self.h[sl] = np.minimum(self.h[sl], np.minimum(target, ramp))
         near = (ax < 7.0) & (az < 5.0)
-        self.road[near] = np.maximum(self.road[near], 0.55)   # zertrampelter Schlamm
+        sub = self.road[sl]
+        sub[near] = np.maximum(sub[near], 0.55)
 
     # ------------------------------------------------------------ Abfrage
     def height_at(self, x, z):
-        gx = (x + HALF) / STEP; gz = (z + HALF) / STEP
-        i = min(max(int(math.floor(gx)), 0), RES - 2); j = min(max(int(math.floor(gz)), 0), RES - 2)
+        gx = x + self.half; gz = z + self.half
+        i = min(max(int(math.floor(gx)), 0), self.res - 2); j = min(max(int(math.floor(gz)), 0), self.res - 2)
         fx = gx - i; fz = gz - j
         h = self.h
         a = h[j, i] * (1 - fx) + h[j, i + 1] * fx
         b = h[j + 1, i] * (1 - fx) + h[j + 1, i + 1] * fx
         return float(a * (1 - fz) + b * fz)
 
-    def crater_at(self, x, z):
+    def crater_at(self, x, z, margin=1.3):
         for (cx, cz, r, _d) in self.craters:
-            if (x - cx) ** 2 + (z - cz) ** 2 < (r * 1.3) ** 2:
+            if (x - cx) ** 2 + (z - cz) ** 2 < (r * margin) ** 2:
                 return True
         return False
 
     # ------------------------------------------------------------ Speichern
-    def save(self, path, script_path="res://scripts/graphics/terrain_data.gd"):
-        def fmt(v):
-            s = ("%.2f" % v).rstrip("0").rstrip(".")
-            return "0" if s in ("-0", "") else s
-        heights = ", ".join(fmt(v) for v in self.h.ravel())
-        m = np.stack([self.road, self.field, self.crater], axis=-1)
-        m = np.clip(np.round(m * 15), 0, 15).astype(int) * 17      # 16 Stufen genügen
-        masks = ", ".join(str(v) for v in m.ravel())
+    def _write(self, path, h, masks, size, origin, holes=()):
+        res = h.shape[0]
+        m = np.clip(np.round(masks * 15), 0, 15).astype(int) * 17
         with open(path, "w", encoding="utf-8") as fh:
             fh.write('[gd_resource type="Resource" script_class="TerrainData" format=3]\n\n')
-            fh.write('[ext_resource type="Script" path="%s" id="1"]\n\n' % script_path)
+            fh.write('[ext_resource type="Script" path="res://scripts/graphics/terrain_data.gd" id="1"]\n\n')
             fh.write('[resource]\nscript = ExtResource("1")\n')
-            fh.write('size = %s\nresolution = %d\n' % (fmt(SIZE), RES))
-            fh.write('heights = PackedFloat32Array(%s)\n' % heights)
-            fh.write('masks = PackedByteArray(%s)\n' % masks)
+            fh.write('size = %s\nresolution = %d\norigin = Vector2(%s, %s)\n' % (_fmt(size), res, _fmt(origin[0]), _fmt(origin[1])))
+            if holes:
+                fh.write('holes = Array[Rect2]([%s])\n' % ", ".join(
+                    "Rect2(%s, %s, %s, %s)" % (_fmt(x0), _fmt(z0), _fmt(x1 - x0), _fmt(z1 - z0)) for (x0, x1, z0, z1) in holes))
+            fh.write('heights = PackedFloat32Array(%s)\n' % ", ".join(_fmt(v) for v in h.ravel()))
+            fh.write('masks = PackedByteArray(%s)\n' % ", ".join(str(v) for v in m.ravel()))
+
+    def save(self, folder, name):
+        """Speichert <name>.tres (2-m-Raster) und <name>_fine<i>.tres (1-m-Kacheln). Liefert die res://-Pfade."""
+        masks = np.stack([self.road, self.field, self.crater], axis=-1)
+        paths = []
+        self._write("%s/%s.tres" % (folder, name), self.h[::2, ::2], masks[::2, ::2], self.size, (0, 0), self.fine_rects)
+        paths.append("%s.tres" % name)
+        for k, (x0, x1, z0, z1) in enumerate(self.fine_rects):
+            i0, i1 = int(x0 + self.half), int(x1 + self.half) + 1
+            j0, j1 = int(z0 + self.half), int(z1 + self.half) + 1
+            assert (i1 - i0) == (j1 - j0), "Feine Kacheln müssen quadratisch sein"
+            self._write("%s/%s_fine%d.tres" % (folder, name, k), self.h[j0:j1, i0:i1], masks[j0:j1, i0:i1],
+                        x1 - x0, ((x0 + x1) / 2, (z0 + z1) / 2))
+            paths.append("%s_fine%d.tres" % (name, k))
+        return paths
