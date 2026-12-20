@@ -60,6 +60,7 @@ Graphics-Modelling besitzt:
 - `scenes/environment/*` (Bausteine), Aussehen und Layout von `scenes/maps/*`, `WorldEnvironment`/Licht, Materialien, Shader, ein künftiger Ordner `assets/`.
 - `scripts/units/soldier_model.gd` (Modell und Animation des Soldaten).
 - `tools/scene_gen/prefabs.py` und `scene.py` (Generator der Bausteine; überschreibt Szenen beim Ausführen). Karten baut seit 20.12.2026 der Terrain-Builder.
+- `scripts/graphics/props/*`, `scripts/graphics/scatter/*`, `scripts/graphics/effects/*` (seit der Grafik-Überarbeitung vom 20.12.2026: Aussehen der Bausteine, Bodenbewuchs und Einschläge entstehen zur Laufzeit; Aufbau, Dateiliste und Hinweise zum Zusammenführen stehen in `GRAFIK_UPDATE.md`).
 
 Gameplay-Logic besitzt:
 - `scripts/core/*` (Grundtypen, Autoloads, GameSetup), `scripts/commands/*`, `scripts/player/*`, `scripts/ui/*`, `scripts/data/*`, `scripts/debug/*`, `scripts/camera/*`, `docs/ARCHITEKTUR.md`.

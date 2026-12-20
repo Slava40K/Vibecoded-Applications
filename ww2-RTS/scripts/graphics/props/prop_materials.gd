@@ -61,7 +61,7 @@ const DEFINITIONS: Dictionary = {
 		"accent_amount": 0.45, "pattern": Pattern.FOLIAGE, "dirt_height": 0.0, "grime_amount": 0.25, "streak_strength": 0.0,
 		"sway_amount": 0.04, "cutout": 0.8, "use_uv": false},
 	# --- Gräser und Kräuter
-	&"grass": {"foliage": true, "albedo": Color(0.4, 0.46, 0.25), "accent": Color(0.56, 0.49, 0.28),
+	&"grass": {"foliage": true, "albedo": Color(0.36, 0.42, 0.22), "accent": Color(0.56, 0.49, 0.28),
 		"accent_amount": 0.0, "pattern": Pattern.PLAIN, "dirt_height": 0.0, "grime_amount": 0.0, "streak_strength": 0.0,
 		"sway_amount": 0.12, "cutout": 0.0, "vertex_tone": 0.7, "texel_density": 32.0},
 	&"grass_dry": {"foliage": true, "albedo": Color(0.58, 0.5, 0.29), "accent": Color(0.4, 0.33, 0.2),
