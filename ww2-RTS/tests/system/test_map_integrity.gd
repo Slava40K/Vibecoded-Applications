@@ -22,8 +22,8 @@ func test_cover_points_valid() -> void:
 	assert_true(points.size() >= 20, "genug Deckungspunkte (%d)" % points.size())
 	var bad_nav := []
 	var inside := []
-	var dupes := 0
-	var seen: Array[Vector3] = []
+	var dupes := []
+	var seen: Array[CoverPoint] = []
 	for n in points:
 		var cp := n as CoverPoint
 		assert_not_null(cp, "Knoten in cover_points ist CoverPoint")
@@ -41,12 +41,12 @@ func test_cover_points_valid() -> void:
 		if not space.intersect_point(q, 1).is_empty():
 			inside.append(cp.get_parent().name + "/" + cp.name)
 		for other in seen:
-			if other.distance_to(p) < 0.4:
-				dupes += 1
-		seen.append(p)
+			if other.global_position.distance_to(p) < 0.4:
+				dupes.append("%s/%s = %s/%s" % [cp.get_parent().name, cp.name, other.get_parent().name, other.name])
+		seen.append(cp)
 	assert_eq(bad_nav.size(), 0, "Deckungspunkte abseits des Navigationsnetzes (Soldaten erreichen sie nicht): %s" % [bad_nav.slice(0, 8)])
 	assert_eq(inside.size(), 0, "Deckungspunkte in festen Objekten: %s" % [inside.slice(0, 8)])
-	assert_eq(dupes, 0, "doppelte Deckungspunkte an gleicher Stelle")
+	assert_eq(dupes.size(), 0, "doppelte Deckungspunkte an gleicher Stelle: %s" % [dupes.slice(0, 8)])
 
 
 func test_destructibles_valid() -> void:
@@ -132,16 +132,27 @@ func test_player_squads_start_where_the_markers_are() -> void:
 	assert_true(min_gap > VisionConfig.MAX_SIGHT_RANGE, "Spieler starten außer Sicht des Feindgrabens (%.0f m > %.0f m)" % [min_gap, VisionConfig.MAX_SIGHT_RANGE])
 
 
-func test_enemies_reach_trench() -> void:
-	await wait_seconds(20.0)
-	var in_cover := 0
-	var total := 0
-	for sq in enemy_squads():
-		for s in sq.alive_soldiers():
-			total += 1
-			if s.get_state() is SoldierInCoverState:
-				in_cover += 1
-	assert_true(in_cover >= total * 0.7, "Gegner im Graben: %d/%d" % [in_cover, total])
+## Runde 6: Mit Gegner-KI beginnen die Gegner an ihren Startmarkern (EnemySquad1/2,
+## siehe test_conquest_map.gd); der Graben (EnemyPosition1/2) ist ihr Sammelpunkt
+## für den Rückzug. Ersetzt "Gegner erreichen den Graben in 20 s".
+func test_enemy_rally_points_lie_in_the_trench() -> void:
+	var trench_covers: Array[CoverPoint] = []
+	var root := scene.get_node_or_null(^"TrenchCover")
+	assert_not_null(root, "Knoten TrenchCover vorhanden")
+	if root == null:
+		return
+	for node in root.get_children():
+		if node is CoverPoint:
+			trench_covers.append(node)
+	for k in GameSetup.ENEMY_SQUADS:
+		var marker := scene.get_node_or_null(NodePath("SpawnPoints/" + GameSetup.ENEMY_SQUADS[k][0])) as Node3D
+		assert_not_null(marker, "Marker %s vorhanden" % GameSetup.ENEMY_SQUADS[k][0])
+		if marker == null:
+			continue
+		var nearest := INF
+		for cover in trench_covers:
+			nearest = minf(nearest, cover.global_position.distance_to(marker.global_position))
+		assert_true(nearest < 6.0, "%s liegt im Graben (nächster Grabenplatz %.1f m)" % [marker.name, nearest])
 
 
 func test_all_scenes_load() -> void:

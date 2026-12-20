@@ -191,7 +191,9 @@ func test_squad_move_skips_detached() -> void:
 	squad.execute_move(Vector3(0, 0, 60), Vector3.FORWARD, false)
 	await wait_seconds(2.0)
 	assert_false(_moving(s), "eigenständiger Soldat marschiert nicht mit")
-	assert_almost(s.global_position.distance_to(before), 0.0, 0.05, "er behält seine Position")
+	# Runde 6: Soldaten weichen einander aus (SoldierSeparation); vorbeimarschierende
+	# Kameraden schieben ihn ein Stück zur Seite. Erlaubt sind 0,5 m.
+	assert_almost(s.global_position.distance_to(before), 0.0, 0.5, "er behält seine Position (bis auf Ausweichen)")
 	assert_true(_moving(squad.attached_soldiers()[0]), "der Rest marschiert")
 
 

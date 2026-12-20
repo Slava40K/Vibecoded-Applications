@@ -66,8 +66,9 @@ func test_moving_shooter_and_target() -> void:
 	assert_true(shooter.is_moving(), "Schütze läuft")
 	var s_stance := shooter.get_stance()
 	var expected: float = _base(shooter.global_position.distance_to(target.global_position)) \
-		* RealisticHitChance.SHOOTER_STANCE[s_stance] * RealisticHitChance.SHOOTER_MOVING * RealisticHitChance.TARGET_STANCE[target.get_stance()]
-	assert_almost(model.chance(shooter, target), expected, 0.001, "Laufender Schütze × 0,3")
+		* RealisticHitChance.SHOOTER_STANCE[s_stance] * shooter.get_weapon().moving_fire_factor(shooter.is_running()) * RealisticHitChance.TARGET_STANCE[target.get_stance()]
+	# Runde 6: Faktor je Waffengattung (Weapons.MOVING_FIRE) statt fest 0,3.
+	assert_almost(model.chance(shooter, target), expected, 0.001, "Laufender Schütze × Faktor der Waffe")
 	assert_true(model.chance(shooter, target) < still, "schlechter als stehend")
 
 

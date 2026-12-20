@@ -13,6 +13,12 @@ class FakeService extends AudioFacade:
 	func play_layered(near_id: StringName, _far_id: StringName, position: Vector3, _extra_db: float = 0.0) -> void:
 		calls.append([near_id, position])
 
+	func play_ui(id: StringName) -> void:
+		calls.append([id, null])
+
+	func stop_combat_sounds() -> void:
+		calls.append([&"<stop>", null])
+
 	func has_sound(_id: StringName) -> bool:
 		return true
 
@@ -345,3 +351,44 @@ func test_audio_test_bench_keys() -> void:
 	bench._unhandled_input(key)
 	assert_eq(_service.calls.size(), 2, "andere Tasten, Wiederholung und Loslassen spielen nichts")
 	bench.free()
+
+
+# --- Runde 6: Flagge und Rundenende ------------------------------------------------------
+
+func test_contract_flag_and_match_sounds_exist() -> void:
+	for id: StringName in [&"ui/flag_gained", &"ui/flag_lost", &"ui/flag_neutral", &"ui/flag_contested",
+			&"music/victory", &"music/defeat"]:
+		assert_true(AudioService.has_sound(id), "Klang vorhanden: %s" % id)
+
+
+func test_flag_and_match_events_from_the_player_view() -> void:
+	sandbox.spawn_squad("Spieler", Faction.Id.SOVIET, Vector3(0, 0, 60), Vector3.FORWARD, 8, true)
+	var mapper := GameEventSoundMapper.new(_service)
+	mapper.bind(GameEvents)
+	GameEvents.flag_captured.emit(Faction.Id.SOVIET, Vector3.ZERO)
+	GameEvents.flag_captured.emit(Faction.Id.GERMAN, Vector3.ZERO)
+	GameEvents.flag_captured.emit(CapturePoint.NEUTRAL, Vector3.ZERO)
+	GameEvents.flag_contested.emit(true, Vector3.ZERO)
+	GameEvents.flag_contested.emit(false, Vector3.ZERO)
+	GameEvents.match_ended.emit(Faction.Id.SOVIET, &"score")
+	GameEvents.match_ended.emit(Faction.Id.GERMAN, &"elimination")
+	for signal_name: StringName in GameEventSoundMapper._BINDINGS:
+		GameEvents.disconnect(signal_name, Callable(mapper, GameEventSoundMapper._BINDINGS[signal_name]))
+	assert_eq(_ids(), [&"ui/flag_gained", &"ui/flag_lost", &"ui/flag_neutral", &"ui/flag_contested",
+		&"<stop>", &"music/victory", &"<stop>", &"music/defeat"],
+		"gewonnen/verloren aus Spielersicht, Trommel nur beim Beginn, Fanfare nach Stille")
+
+
+func test_real_capture_point_reaches_the_sound() -> void:
+	sandbox.spawn_squad("Spieler", Faction.Id.GERMAN, Vector3(0, 0, 150), Vector3.FORWARD, 8, true)
+	var mapper := GameEventSoundMapper.new(_service)
+	mapper.bind(GameEvents)
+	var point := CapturePoint.new()
+	sandbox.add_child(point)
+	point.set_physics_process(false)
+	point.set_present(1, 0)
+	point.advance(point.capture_time)
+	for signal_name: StringName in GameEventSoundMapper._BINDINGS:
+		GameEvents.disconnect(signal_name, Callable(mapper, GameEventSoundMapper._BINDINGS[signal_name]))
+	point.free()
+	assert_eq(_ids(), [&"ui/flag_gained"], "eingenommene Flagge klingt")

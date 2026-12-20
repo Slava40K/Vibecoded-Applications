@@ -193,3 +193,41 @@ func test_no_enemies_returns_null() -> void:
 	var me := lone_soldier(Faction.Id.GERMAN, Vector3(0, 0, 100))
 	await wait_frames(2)
 	assert_null(sel.select(me, null), "keine Gegner → null")
+
+
+# --- Runde 6: Zielwahl in Bewegung (WeaponData.moving_range) ------------------------------
+
+## Schütze mit [param role] (2 = Gewehr, 1 = MG), der nach Westen geht.
+func _walker(role: int, position: Vector3) -> Soldier:
+	var s := lone_soldier(Faction.Id.GERMAN, position, Vector3.FORWARD, role)
+	s.move_to(position + Vector3(-80, 0, 0), Vector3.FORWARD)
+	await wait_frames(5)
+	return s
+
+
+func test_walking_rifleman_ignores_targets_beyond_moving_range() -> void:
+	var probe := Weapons.get_weapon(&"kar98k").moving_range
+	var me := await _walker(2, Vector3(60, 0, probe + 10.0))
+	var enemy := lone_soldier(Faction.Id.SOVIET, Vector3(60, 0, 0))
+	assert_true(me.is_moving(), "Vorbedingung: Schütze geht")
+	reveal_to(me, enemy)
+	assert_null(sel.select(me, null), "%.0f m: jenseits der Reichweite in Bewegung (%.0f m)" % [probe + 10.0, probe])
+	sandbox.place(enemy, Vector3(me.global_position.x, 0, me.global_position.z - (probe - 10.0)))
+	reveal_to(me, enemy)
+	assert_eq(sel.select(me, null), enemy, "%.0f m: in Reichweite" % (probe - 10.0))
+
+
+func test_standing_rifleman_uses_full_range() -> void:
+	var probe := Weapons.get_weapon(&"kar98k").moving_range
+	var me := lone_soldier(Faction.Id.GERMAN, Vector3(0, 0, probe + 10.0))
+	var enemy := lone_soldier(Faction.Id.SOVIET, Vector3(0, 0, 0))
+	reveal_to(me, enemy)
+	assert_eq(sel.select(me, null), enemy, "im Stand bis zur größten Reichweite")
+
+
+func test_walking_machine_gunner_selects_nothing() -> void:
+	var me := await _walker(1, Vector3(60, 0, 10))
+	assert_eq(me.get_weapon().kind, &"mg", "Vorbedingung: MG-Schütze")
+	var enemy := lone_soldier(Faction.Id.SOVIET, Vector3(60, 0, 0))
+	reveal_to(me, enemy)
+	assert_null(sel.select(me, null), "MG wählt in Bewegung kein Ziel")

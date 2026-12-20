@@ -146,21 +146,26 @@ func test_running_ends_on_death_and_halt() -> void:
 
 
 func test_runner_does_not_shoot_until_arrival() -> void:
-	var s := lone_soldier(Faction.Id.GERMAN, Vector3(0, 0, 60), Vector3.FORWARD, 2, false)
+	# Runde 6: Schießen in Bewegung hängt seit 20.12. von der Waffengattung ab
+	# (Weapons.MOVING_FIRE). Gewehre und MPs dürfen auch im Rennen schießen, das MG nie.
+	# Der Test nimmt deshalb den MG-Schützen (Rolle 1).
+	var s := lone_soldier(Faction.Id.GERMAN, Vector3(0, 0, 60), Vector3.FORWARD, 1, false)
+	assert_false(s.get_weapon().can_fire_moving(true), "Vorbedingung: MG schießt im Rennen nicht")
 	var enemy := lone_soldier(Faction.Id.SOVIET, Vector3(0, 0, 0))
 	var shots := watch(s.get_combat().fired)
 	s.move_to(Vector3(40, 0, 60), Vector3.FORWARD, null, true)
 	while _moving(s):
 		reveal_to(s, enemy)
 		await wait_frames(1)
-	assert_eq(shots.count, 0, "im Rennen fällt kein Schuss")
+	assert_eq(shots.count, 0, "MG: im Rennen fällt kein Schuss")
 	await wait_until(func() -> bool: return shots.count > 0, 10.0)
 	assert_true(shots.count > 0, "nach der Ankunft wird wieder geschossen")
 
 
 func test_walker_shoots_on_the_move() -> void:
 	var s := lone_soldier(Faction.Id.GERMAN, Vector3(0, 0, 60), Vector3.FORWARD, 2, false)
-	lone_soldier(Faction.Id.SOVIET, Vector3(0, 0, 0))
+	var enemy := lone_soldier(Faction.Id.SOVIET, Vector3(0, 0, 0))
+	reveal_to(s, enemy)
 	var shots := watch(s.get_combat().fired)
 	s.move_to(Vector3(60, 0, 60), Vector3.FORWARD)
 	await wait_until(func() -> bool: return shots.count > 0 or not _moving(s), 25.0)

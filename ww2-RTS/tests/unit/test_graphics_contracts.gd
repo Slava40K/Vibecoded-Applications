@@ -173,3 +173,51 @@ func test_model_play_death_without_follow_up_errors() -> void:
 		model.play_death(direction)
 		assert_finite(model.get_muzzle_position(), "nach dem Tod bleibt die Mündung gültig (Richtung %s)" % direction)
 	await wait_seconds(2.5)  # etwaige Tweens der Todesanimation auslaufen lassen
+
+
+# --- Runde 6: Fahne am Eroberungspunkt (scenes/objectives/flag.tscn) -------------------------
+
+func _flag_visual() -> Node3D:
+	var visual := (load(CapturePoint.VISUAL_SCENE) as PackedScene).instantiate() as Node3D
+	add_child(visual)
+	_nodes.append(visual)
+	return visual
+
+
+func test_flag_scene_fulfils_the_contract() -> void:
+	assert_true(ResourceLoader.exists(CapturePoint.VISUAL_SCENE), "flag.tscn vorhanden")
+	var visual := _flag_visual()
+	assert_not_null(visual, "Wurzel ist ein Node3D")
+	assert_true(visual.has_method(&"set_owner_faction"), "set_owner_faction(int)")
+	assert_true(visual.has_method(&"set_progress"), "set_progress(float)")
+
+
+func test_flag_cloth_rises_with_progress() -> void:
+	var visual := _flag_visual()
+	var cloth: MeshInstance3D = visual.get(&"_cloth")
+	var low := cloth.position.y
+	visual.call(&"set_progress", 1.0)
+	for i in 120:
+		visual._process(1.0 / 60.0)
+	assert_true(cloth.position.y > low + 3.0, "Tuch steigt von %.2f auf %.2f" % [low, cloth.position.y])
+	assert_true(cloth.position.y < visual.get(&"POLE_HEIGHT"), "nicht über die Mastspitze")
+	visual.call(&"set_progress", -1.0)
+	for i in 120:
+		visual._process(1.0 / 60.0)
+	assert_true(cloth.position.y > low + 3.0, "Betrag zählt: auch ganz sowjetisch oben")
+
+
+func test_flag_colour_follows_leading_side() -> void:
+	var visual := _flag_visual()
+	var mat: ShaderMaterial = visual.get(&"_mat")
+	var styles: Dictionary = visual.get(&"STYLES")
+	assert_eq(mat.get_shader_parameter(&"base_color"), styles[-1]["base"], "neutral")
+	visual.call(&"set_progress", 0.5)
+	assert_eq(mat.get_shader_parameter(&"base_color"), styles[Faction.Id.GERMAN]["base"], "deutsch führt")
+	visual.call(&"set_progress", -0.5)
+	assert_eq(mat.get_shader_parameter(&"base_color"), styles[Faction.Id.SOVIET]["base"], "sowjetisch führt")
+	visual.call(&"set_progress", 0.0)
+	visual.call(&"set_owner_faction", CapturePoint.NEUTRAL)
+	assert_eq(mat.get_shader_parameter(&"base_color"), styles[-1]["base"], "zurück auf neutral")
+	visual.call(&"set_progress", 7.0)
+	assert_eq(visual.get(&"_control"), 1.0, "Fortschritt wird auf ±1 begrenzt")

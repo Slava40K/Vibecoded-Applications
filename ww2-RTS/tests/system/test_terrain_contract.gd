@@ -35,14 +35,6 @@ func _ray_height(x: float, z: float) -> float:
 	return NAN
 
 
-func _trenches() -> Array[Node3D]:
-	var result: Array[Node3D] = []
-	for node in scene.get_node("Navigation/Fortifications").get_children():
-		if String(node.name).contains("Trench"):
-			result.append(node as Node3D)
-	return result
-
-
 func test_terrain_exists_and_is_in_groups() -> void:
 	assert_not_null(terrain, "Terrain in Gruppe terrain")
 	assert_true(terrain.is_in_group(&"ground"), "auch in Gruppe ground")
@@ -153,54 +145,75 @@ func _walk_height(p: Vector3) -> float:
 	return (hit.position as Vector3).y if not hit.is_empty() else NAN
 
 
-func test_trench_floor_is_at_minus_1_2() -> void:
-	var trenches := _trenches()
-	assert_true(trenches.size() >= 10, "mindestens zwei Grabenlinien mit je fünf Segmenten (%d)" % trenches.size())
-	for trench in trenches:
-		var p := trench.global_position
-		assert_almost(_walk_height(p), -1.2, 0.05, "begehbare Grabensohle bei %s" % trench.name)
-		assert_true(terrain.height_at(p.x, p.z) <= -1.2 + 0.05,
-				"Gelände ragt bei %s nicht durch die Sohle (%.2f)" % [trench.name, terrain.height_at(p.x, p.z)])
+## Runde 6: Gräben sind seit dem Kartengenerator (20.12.) Teil des Geländes; es gibt keine
+## Graben-Bausteine unter Navigation/Fortifications mehr. Geprüft wird über die hohen
+## Deckungspunkte unter TrenchCover (Feuerstellungen auf der Grabensohle).
+func _trench_high_covers() -> Array[CoverPoint]:
+	var result: Array[CoverPoint] = []
+	var root := scene.get_node_or_null(^"TrenchCover")
+	if root == null:
+		return result
+	for node in root.get_children():
+		var cover := node as CoverPoint
+		if cover and cover.is_standing_cover():
+			result.append(cover)
+	return result
 
 
-func test_trench_parapet_is_at_plus_0_3() -> void:
-	for trench in _trenches():
+## Natürliche Geländehöhe neben einem Graben: Mittel aus 7 m vor und 7 m hinter
+## [param cover] (außerhalb von Wand und Brustwehr, Kartengenerator REACH = 6 m).
+func _natural_ground(cover: CoverPoint) -> float:
+	var a := cover.global_position + cover.get_facing() * 7.0
+	var b := cover.global_position - cover.get_facing() * 7.0
+	return (terrain.height_at(a.x, a.z) + terrain.height_at(b.x, b.z)) / 2.0
+
+
+## Runde 6: Gräben liegen jetzt im hügeligen Gelände; die Sohle ist 1,2 m unter dem
+## Gelände an der Grabenmitte (tools/map_builder/trenches.py, DEPTH), nicht mehr bei
+## y = −1,2. Geprüft: Die hohen Deckungsplätze stehen auf der begehbaren Sohle, und
+## die Gräben sind im Mittel 1,2 m und überall mindestens 0,5 m tief.
+func test_trench_floor_about_1_2_m_below_ground() -> void:
+	var covers := _trench_high_covers()
+	assert_true(covers.size() >= 10, "Gräben haben hohe Deckungsplätze (%d)" % covers.size())
+	var floating := PackedStringArray()
+	var shallow := PackedStringArray()
+	var depths: Array[float] = []
+	for cover in covers:
+		var p := cover.global_position
+		var walk := _walk_height(p)
+		if is_nan(walk) or absf(walk - p.y) > 0.1:
+			floating.append("%s (Sohle %.2f, Punkt %.2f)" % [cover.name, walk, p.y])
+		var depth := _natural_ground(cover) - p.y
+		depths.append(depth)
+		if depth < 0.5:
+			shallow.append("%s bei (%.0f, %.0f): %.2f m" % [cover.name, p.x, p.z, depth])
+	depths.sort()
+	assert_eq(floating.size(), 0, "hohe Deckungsplätze stehen auf der Sohle: %s" % ", ".join(floating.slice(0, 8)))
+	if not depths.is_empty():
+		assert_almost(depths[depths.size() / 2], 1.2, 0.1, "Gräben im Mittel 1,2 m tief")
+	assert_eq(shallow.size(), 0, "jeder Grabenplatz mindestens 0,5 m tief: %s" % ", ".join(shallow.slice(0, 8)))
+
+
+## Ein Stehender (ca. 1,7 m) in einer hohen Deckung ist nur geschützt, wenn vor ihm
+## (Blickrichtung, bis 4 m) Wand und Brustwehr mindestens 1,2 m über die Sohle reichen.
+func test_trench_wall_in_front_of_fire_positions() -> void:
+	var open := PackedStringArray()
+	for cover in _trench_high_covers():
+		var p := cover.global_position
 		var highest := -INF
-		for step in range(-30, 31):
-			highest = maxf(highest, _walk_height(trench.global_position + trench.global_basis.z.normalized() * step * 0.1))
-		assert_almost(highest, 0.3, 0.05, "Brustwehr +0,3 m bei %s" % trench.name)
+		for step in range(1, 41):
+			highest = maxf(highest, _walk_height(p + cover.get_facing() * step * 0.1))
+		if highest - p.y < 1.2:
+			open.append("%s bei (%.1f, %.1f): %.2f m" % [cover.name, p.x, p.z, highest - p.y])
+	assert_eq(open.size(), 0, "Feuerstellungen ohne Wand davor (%d): %s" % [open.size(), ", ".join(open)])
 
 
-func test_trench_lines_lie_on_level_ground() -> void:
-	for trench in _trenches():
-		var p := trench.global_position
-		var back := trench.global_basis.z.normalized()
-		# 6 m vor und hinter dem Graben (außerhalb von Brustwehr und Rampe) liegt das Gelände auf 0.
-		for distance: float in [-7.0, 7.0]:
-			var q := p + back * distance
-			assert_almost(terrain.height_at(q.x, q.z), 0.0, 0.35, "Grabenlinie eben neben %s (%+.0f m)" % [trench.name, distance])
-
-
-func test_high_cover_points_in_trenches_at_floor_level() -> void:
-	var count := 0
-	for trench in _trenches():
-		for node in trench.find_children("*", "Marker3D", true, false):
-			var cover := node as CoverPoint
-			if cover == null or not cover.is_standing_cover():
-				continue
-			count += 1
-			assert_almost(cover.global_position.y, -1.2, 0.1, "CoverPoint HIGH auf der Grabensohle (%s)" % trench.name)
-	assert_true(count >= 10, "Gräben haben hohe Deckungsplätze (%d)" % count)
-
-
-func test_slopes_at_most_40_degrees_outside_trenches() -> void:
+func test_slopes_at_most_40_degrees_outside_craters() -> void:
 	var data := terrain.data
 	var res := data.resolution
 	var step := data.get_step()
-	var trench_pos: Array[Vector2] = []
-	for trench in _trenches():
-		var local := terrain.to_local(trench.global_position)
-		trench_pos.append(Vector2(local.x, local.z))
+	# Runde 6: Die alten Graben-Knoten gibt es nicht mehr (Kartengenerator). Die
+	# Prüfung läuft deshalb auch über die Gräben; ausgenommen sind nur Krater.
 	var craters: Array[Vector2] = []
 	if scene.has_node("Craters"):
 		for node: Node3D in scene.get_node("Craters").get_children():
@@ -218,9 +231,6 @@ func test_slopes_at_most_40_degrees_outside_trenches() -> void:
 				continue
 			var p := Vector2(i * step - data.size * 0.5, j * step - data.size * 0.5)
 			var excluded := false
-			for t in trench_pos:
-				if absf(p.x - t.x) < 16.0 and absf(p.y - t.y) < 8.0:
-					excluded = true
 			for c in craters:
 				if p.distance_to(c) < 8.0:
 					excluded = true
@@ -230,7 +240,7 @@ func test_slopes_at_most_40_degrees_outside_trenches() -> void:
 			if d > steepest:
 				steepest = d
 				example = p
-	assert_eq(steep, 0, "Hänge höchstens 40° außerhalb von Gräben und Kratern: %d steilere Rasterkanten, steilste %.0f° bei %s"
+	assert_eq(steep, 0, "Hänge höchstens 40° außerhalb von Kratern: %d steilere Rasterkanten, steilste %.0f° bei %s"
 			% [steep, rad_to_deg(atan(steepest / step)), example])
 
 

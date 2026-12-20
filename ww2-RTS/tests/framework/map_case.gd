@@ -23,7 +23,32 @@ func before_all() -> void:
 		await get_tree().physics_frame
 		t += 1
 	nav_frames = t if nav.is_nav_ready else -1
+	await _wait_for_server_map(nav)
 	await wait_frames(10)
+
+
+## Runde 6: nav_ready kommt, bevor der NavigationServer die letzten Kacheln
+## übernommen hat (Befund N2). Gewartet wird in Echtzeit (höchstens 15 s), bis
+## das Server-Netz an jeder Kachel liegt (nächster Punkt zur Kachelmitte
+## höchstens eine halbe Kachel entfernt).
+func _wait_for_server_map(nav: NavRegion) -> void:
+	if not nav.is_nav_ready:
+		return
+	var map := nav.get_world_3d().navigation_map
+	var half := NavRegion.TILE_SIZE * 0.5
+	var deadline := Time.get_ticks_msec() + 15000
+	while Time.get_ticks_msec() < deadline:
+		var missing := 0
+		for coord: Vector2i in nav._tiles:
+			var center := Vector3((coord.x + 0.5) * NavRegion.TILE_SIZE, 0.0, (coord.y + 0.5) * NavRegion.TILE_SIZE)
+			var c := NavigationServer3D.map_get_closest_point(map, center)
+			if Vector2(c.x - center.x, c.z - center.z).length() > half:
+				missing += 1
+		if missing == 0:
+			return
+		await get_tree().physics_frame
+		OS.delay_msec(5)
+	push_warning("MapCase: Server-Netz nach 15 s noch unvollständig")
 
 
 func after_all() -> void:
