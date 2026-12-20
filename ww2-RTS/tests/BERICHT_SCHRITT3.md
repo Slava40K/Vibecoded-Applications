@@ -345,4 +345,6 @@ Bestätigt behoben: G1, G2, N1, A1 (Runde 5). K2 (Runde 5) ist durch N2 erklärt
 
 Behoben und grün: N2 und H1 (Gameplay-Logic, dazu Unentschieden und gegenläufiger Tie-Breaker), K1, K3, K4, K5 (Terrain-Builder, FlagCover entfällt, 265 Grabenplätze), P1 (Graphics-Modelling), F1 (Audio-Design). Der Flaggen-Test verlangt kein FlagCover mehr, nur mindestens vier Deckungsplätze im Radius.
 
-Neu und offen: **A2 (Audio-Design, niedrig, `game_event_sound_mapper.gd`, `_on_match_ended`).** Beim Unentschieden (winner −1) spielt die Niederlagen-Fanfare. Test: `test_draw_plays_neither_victory_nor_defeat`. Laut Audio lokal behoben, noch nicht auf dem Branch.
+Zwischendurch gefunden und behoben: **A2 (Audio-Design, `game_event_sound_mapper.gd`, `_on_match_ended`).** Beim Unentschieden (winner −1) spielte die Niederlagen-Fanfare. Test: `test_draw_plays_neither_victory_nor_defeat`.
+
+Endstand (Branch-Stand 6c660aa): **758 Tests, 757 grün, 0 rot, 1 übersprungen.** Keine offenen Befunde aus Runde 6.
