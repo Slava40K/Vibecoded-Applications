@@ -75,7 +75,9 @@
   "sandsaecke": [
     [-8, 28, 0], [8, 30, 0], [-25, -30, 180], [25, -32, 180],
     [245, -215, 180], [255, -290, 180], [-245, 270, 0], [-255, 190, 0],
-    [-10, 4, 0], [10, -4, 180], [4, 10, 0], [-4, -10, 180]   // rund um die Flagge
+    [-10, 4, 0], [10, -4, 180], [4, 10, 0], [-4, -10, 180],              // rund um Flag2 (Dorfkreuzung)
+    [-260, 230, 0], [-240, 222, 180], [-246, 236, 0], [-254, 216, 180],  // rund um Flag1 (Weiler Südwest)
+    [240, -250, 0], [260, -258, 180], [254, -244, 0], [246, -264, 180]   // rund um Flag3 (Weiler Nordost)
   ],
 
   "graeben": {
@@ -133,12 +135,17 @@
   // Vertrag mit Gameplay-Logic: Blickrichtung = lokale −Z des Markers
   "marker": {
     "PlayerSquad1":   {"x": -15, "z": 430,  "blick": "nord"},
-    "PlayerSquad2":   {"x": 15,  "z": 430,  "blick": "nord"},
     "EnemySquad1":    {"x": -15, "z": -430, "blick": "sued"},
-    "EnemySquad2":    {"x": 15,  "z": -430, "blick": "sued"},
     "EnemyPosition1": {"graben": "nord", "nahe_x": -10},
-    "EnemyPosition2": {"graben": "nord", "nahe_x": 10},
-    "Flag":           {"x": 0,   "z": 0}
+    // Verstärkungen erscheinen hier (Startzonen, eben, ohne Bäume und Krater)
+    "PlayerReinforcement1": {"x": -20, "z": 460,  "blick": "nord"},
+    "PlayerReinforcement2": {"x": 20,  "z": 460,  "blick": "nord"},
+    "EnemyReinforcement1":  {"x": -20, "z": -460, "blick": "sued"},
+    "EnemyReinforcement2":  {"x": 20,  "z": -460, "blick": "sued"},
+    // Drei Eroberungspunkte
+    "Flag1":          {"x": -250, "z": 226},
+    "Flag2":          {"x": 0,    "z": 0},
+    "Flag3":          {"x": 250,  "z": -254}
   },
   "kamera": {"x": 0, "z": 440}
 }

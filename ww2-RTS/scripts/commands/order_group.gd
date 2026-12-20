@@ -55,6 +55,12 @@ func receive_rejoin() -> void:
 		member.receive_rejoin()
 
 
+## Alle Mitglieder leisten Pionierarbeit (wer es kann).
+func receive_engineering(task: StringName) -> void:
+	for member in _members:
+		member.receive_engineering(task)
+
+
 ## Alle Mitglieder bleiben stehen.
 func receive_stop() -> void:
 	for member in _members:

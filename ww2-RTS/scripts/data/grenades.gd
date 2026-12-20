@@ -22,6 +22,10 @@ const _DATA: Dictionary = {
 		"fuse_time": 4.5, "max_throw_range": 35.0, "kill_radius": 3.0, "wound_radius": 9.0, "power": 1.0},
 	&"f1": {"name": "F-1", "visual": "res://scenes/effects/grenade_f1.tscn",
 		"fuse_time": 3.8, "max_throw_range": 30.0, "kill_radius": 4.0, "wound_radius": 12.0, "power": 1.0},
+	# Sprengkopf der Panzerfaust (wird nicht geworfen, siehe [ShotResolver]):
+	# Hohlladung gegen Panzer, gegen Infanterie nur kleine Splitterwirkung.
+	&"panzerfaust": {"name": "Panzerfaust-Sprengkopf", "visual": "",
+		"fuse_time": 0.0, "max_throw_range": 0.0, "kill_radius": 1.5, "wound_radius": 5.0, "power": 1.5},
 }
 
 ## Bereits erzeugte Typen (Flyweight-Pool).

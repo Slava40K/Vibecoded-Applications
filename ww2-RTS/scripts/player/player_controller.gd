@@ -132,6 +132,12 @@ func request_rejoin() -> void:
 	_issue(RejoinCommand.new())
 
 
+## Pionierarbeit für die Auswahl ([constant Squad.TASK_BUILD] oder
+## [constant Squad.TASK_CLEAR]); nur Pioniertrupps reagieren.
+func request_engineering(task: StringName) -> void:
+	_issue(EngineeringCommand.new(task))
+
+
 ## "Halt" für die Auswahl.
 func request_stop() -> void:
 	_issue(StopCommand.new())
@@ -203,6 +209,12 @@ func _on_action(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("rejoin_squad"):
 		request_rejoin()
+		return
+	if event.is_action_pressed("build_fortification"):
+		request_engineering(Squad.TASK_BUILD)
+		return
+	if event.is_action_pressed("clear_obstacles"):
+		request_engineering(Squad.TASK_CLEAR)
 		return
 	for action: String in _stance_commands:
 		if event.is_action_pressed(action):

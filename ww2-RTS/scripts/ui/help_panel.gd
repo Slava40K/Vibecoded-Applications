@@ -6,11 +6,19 @@ extends PanelContainer
 ## Kartengenerator ([code]tools/map_builder[/code]), dort ginge er bei jedem
 ## Neubau verloren. Das [Label] im Panel (sonst ein neues) bekommt ihn beim Start.
 
-## Hilfetext (Spielziel, Kamera, Trupps, Kampf, Handgranaten, Test).
+## Hilfetext (Spielziel, Verstärkung, Kamera, Trupps, Kampf, Handgranaten, Test).
 const HELP_TEXT: String = "Ziel\n" \
-	+ "  Flagge an der Dorfkreuzung einnehmen und halten (allein im Umkreis von 15 m)\n" \
-	+ "  Je Sekunde Halten 1 Punkt, 300 Punkte gewinnen; Anzeige oben in der Mitte\n" \
+	+ "  Drei Flaggen A, B, C einnehmen und halten (allein im Umkreis von 15 m)\n" \
+	+ "  Je Flagge und Sekunde 1 Siegpunkt, 500 Siegpunkte gewinnen; Anzeige oben in der Mitte\n" \
+	+ "  Verloren hat auch, wer keine Soldaten mehr hat und keinen Trupp mehr bezahlen kann\n" \
 	+ "  Die Gegner steuert eine KI, die nur weiß, was ihre Soldaten sehen\n" \
+	+ "\n" \
+	+ "Verstärkung (oben rechts)\n" \
+	+ "  Beide Seiten beginnen mit einem Schützentrupp\n" \
+	+ "  Nachschubpunkte: 0,5 je Sekunde, dazu 1,25 je gehaltener Flagge\n" \
+	+ "  Trupp anklicken zum Anfordern; er trifft nach 15 s am eigenen Kartenrand ein\n" \
+	+ "  Höchstens 6 Trupps zugleich; Tooltip zeigt Rolle, Bewaffnung und Granaten\n" \
+	+ "  Pioniere: B = Feldstellung bauen (20 s, höchstens 3), N = Bäume/Zäune räumen\n" \
 	+ "\n" \
 	+ "Kamera\n" \
 	+ "  WASD / Pfeiltasten / Bildschirmrand: verschieben (Shift = schneller)\n" \
@@ -21,7 +29,7 @@ const HELP_TEXT: String = "Ziel\n" \
 	+ "  Doppelklick auf Soldat: nur diesen Soldaten wählen (Shift = dazu)\n" \
 	+ "  Eigenständige Soldaten haben ein kleines hellblaues Icon: anklicken zum Auswählen\n" \
 	+ "  R: eigenständige Soldaten wieder eingliedern\n" \
-	+ "  1 / 2: Trupp wählen\n" \
+	+ "  1 bis 6: Trupp wählen (Reihenfolge der Truppleiste unten links)\n" \
 	+ "  Rechtsklick: hingehen, Deckung in der Nähe wird automatisch besetzt\n" \
 	+ "  Doppel-Rechtsklick: hinrennen\n" \
 	+ "  Rechte Maustaste ziehen: Blickrichtung festlegen\n" \
@@ -38,7 +46,8 @@ const HELP_TEXT: String = "Ziel\n" \
 	+ "  Unentdeckte Gegner sind ausgeblendet (Nebel des Krieges)\n" \
 	+ "\n" \
 	+ "Handgranaten\n" \
-	+ "  Jeder Soldat hat eine und wirft sie selbst auf bekannte Gegner in 8 bis 35 m\n" \
+	+ "  Jeder Soldat hat eine (Sturmtrupp drei, Pioniere und Elite zwei) und wirft sie\n" \
+	+ "  selbst auf bekannte Gegner in 8 bis 35 m\n" \
 	+ "  (nicht bei Feuer halten, nicht im Lauf, nie nahe an Kameraden)\n" \
 	+ "  Wer eine Granate landen sieht, sucht von selbst Deckung\n" \
 	+ "  Rechtsklick auf Gegner: Feuer auf diesen Trupp konzentrieren\n" \

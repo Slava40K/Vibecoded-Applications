@@ -8,8 +8,10 @@ extends Object
 ## Welche Partei und Rolle welche Waffe trägt, steht nicht hier, sondern in
 ## den Fabriken der Parteien ([GermanFactory], [SovietFactory]).
 ##
-## Vertrag mit "Graphics-Modelling": Die Kennungen (kar98k, mp40, mg34,
-## mosin, ppsh41, dp28) und [method get_data] bleiben stabil.
+## Vertrag mit "Graphics-Modelling" und "Audio-Design": Die Kennungen
+## (kar98k, mp40, mg34, mosin, ppsh41, dp28; seit den Trupptypen auch mg42,
+## stg44, g43, fg42, kar98k_scope, panzerfaust, pps43, ptrd41, mosin_scope)
+## und [method get_data] bleiben stabil. Die DP-27 läuft unter dp28.
 ##
 ## Bedeutung der Werte (alle Kampfwerte sind Spielwerte, nicht Messwerte):
 ## - length: Länge in Metern (historisch), für das Modell
@@ -33,6 +35,8 @@ extends Object
 ##   der Wert der Waffengattung aus [constant MOVING_FIRE].
 ## - moving_reach: Anteil der wirksamen Reichweite, bis zu dem in Bewegung
 ##   überhaupt geschossen wird (weiter lohnt sich kein Schuss aus der Hüfte).
+## - blast: Sprengkopf (Kennung in [Grenades]); die Waffe verschießt dann
+##   Geschosse, die am Ziel explodieren (Panzerfaust).
 ##
 ## Prinzip für alle Waffentypen: Die größte Reichweite ist der historische
 ## Visierbereich, die wirksame Reichweite die Entfernung, auf der ein Soldat
@@ -50,6 +54,8 @@ const MOVING_FIRE: Dictionary = {
 	&"rifle": {"walk_fire": 0.1, "run_fire": 0.03, "moving_reach": 0.45},
 	&"pistol": {"walk_fire": 0.3, "run_fire": 0.12, "moving_reach": 1.0},
 	&"shotgun": {"walk_fire": 0.4, "run_fire": 0.2, "moving_reach": 1.0},
+	&"assault_rifle": {"walk_fire": 0.3, "run_fire": 0.12, "moving_reach": 0.8},
+	&"launcher": {"walk_fire": 0.0, "run_fire": 0.0, "moving_reach": 0.0},
 }
 
 ## Rohdaten je Waffe.
@@ -78,6 +84,42 @@ const _DATA: Dictionary = {
 		"effective_range": 275.0, "max_range": 800.0, "fire_interval": 0.11, "magazine": 47, "reload_time": 5.0,
 		"accuracy": 0.06, "burst_min": 5, "burst_max": 10, "burst_pause": 0.9,
 		"suppression": 0.06, "tracer_every": 3},
+	&"mg42": {"name": "MG 42", "kind": &"mg", "length": 1.22,
+		"effective_range": 300.0, "max_range": 1000.0, "fire_interval": 0.05, "magazine": 50, "reload_time": 6.0,
+		"accuracy": 0.055, "burst_min": 7, "burst_max": 14, "burst_pause": 0.9,
+		"suppression": 0.08, "tracer_every": 3},
+	&"stg44": {"name": "StG 44", "kind": &"assault_rifle", "length": 0.94,
+		"effective_range": 150.0, "max_range": 300.0, "fire_interval": 0.1, "magazine": 30, "reload_time": 3.2,
+		"accuracy": 0.17, "burst_min": 2, "burst_max": 4, "burst_pause": 0.5,
+		"suppression": 0.06, "tracer_every": 3},
+	&"g43": {"name": "Gewehr 43", "kind": &"rifle", "length": 1.13,
+		"effective_range": 225.0, "max_range": 500.0, "fire_interval": 0.9, "magazine": 10, "reload_time": 4.0,
+		"accuracy": 0.17, "burst_min": 1, "burst_max": 1, "burst_pause": 0.0,
+		"suppression": 0.1, "tracer_every": 1},
+	&"fg42": {"name": "FG 42", "kind": &"assault_rifle", "length": 0.975,
+		"effective_range": 200.0, "max_range": 500.0, "fire_interval": 0.08, "magazine": 20, "reload_time": 3.5,
+		"accuracy": 0.16, "burst_min": 2, "burst_max": 4, "burst_pause": 0.6,
+		"suppression": 0.08, "tracer_every": 3},
+	&"kar98k_scope": {"name": "Karabiner 98k mit Zielfernrohr", "kind": &"rifle", "length": 1.11,
+		"effective_range": 350.0, "max_range": 800.0, "fire_interval": 2.2, "magazine": 5, "reload_time": 4.5,
+		"accuracy": 0.42, "burst_min": 1, "burst_max": 1, "burst_pause": 0.0,
+		"suppression": 0.15, "tracer_every": 1, "walk_fire": 0.0, "run_fire": 0.0, "moving_reach": 0.0},
+	&"panzerfaust": {"name": "Panzerfaust", "kind": &"launcher", "length": 1.04,
+		"effective_range": 30.0, "max_range": 60.0, "fire_interval": 1.0, "magazine": 1, "reload_time": 8.0,
+		"accuracy": 0.25, "burst_min": 1, "burst_max": 1, "burst_pause": 0.0,
+		"suppression": 0.3, "tracer_every": 1, "blast": &"panzerfaust"},
+	&"pps43": {"name": "PPS-43", "kind": &"smg", "length": 0.82,
+		"effective_range": 50.0, "max_range": 120.0, "fire_interval": 0.09, "magazine": 35, "reload_time": 3.0,
+		"accuracy": 0.16, "burst_min": 3, "burst_max": 6, "burst_pause": 0.6,
+		"suppression": 0.05, "tracer_every": 3},
+	&"ptrd41": {"name": "PTRD-41", "kind": &"rifle", "length": 2.0,
+		"effective_range": 300.0, "max_range": 1000.0, "fire_interval": 4.0, "magazine": 1, "reload_time": 4.0,
+		"accuracy": 0.22, "burst_min": 1, "burst_max": 1, "burst_pause": 0.0,
+		"suppression": 0.25, "tracer_every": 1, "walk_fire": 0.0, "run_fire": 0.0, "moving_reach": 0.0},
+	&"mosin_scope": {"name": "Mosin-Nagant mit PU-Zielfernrohr", "kind": &"rifle", "length": 1.23,
+		"effective_range": 350.0, "max_range": 800.0, "fire_interval": 2.4, "magazine": 5, "reload_time": 4.8,
+		"accuracy": 0.42, "burst_min": 1, "burst_max": 1, "burst_pause": 0.0,
+		"suppression": 0.15, "tracer_every": 1, "walk_fire": 0.0, "run_fire": 0.0, "moving_reach": 0.0},
 }
 
 ## Zwischenspeicher der bereits erzeugten Flyweights (Kennung -> WeaponData).

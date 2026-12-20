@@ -1,6 +1,6 @@
 # Architektur der Spiellogik
 
-Stand: 20.12.2026 (Schritt 4: Flagge und Gegner-KI). Zuständig: Agent „Gameplay-Logic“.
+Stand: 20.12.2026 (Schritt 5: Trupptypen, drei Flaggen und Verstärkung). Zuständig: Agent „Gameplay-Logic“.
 
 Der Code folgt den OOP-Prinzipien Kapselung (private Felder mit `_`, Zugriff nur über Methoden oder schreibgeschützte Eigenschaften), Einzelverantwortung (eine Aufgabe pro Klasse), Offen-Geschlossen (neue Verhaltensweisen als neue Unterklassen statt als Änderung) und Programmieren gegen Schnittstellen (abstrakte Basisklassen mit `@abstract`, ab Godot 4.5). Jede Klasse, Methode, Eigenschaft und jedes Signal hat einen `##`-Dokumentationskommentar; im Godot-Editor erscheint er in der Hilfe (F1 → Klassenname) und als Tooltip.
 
@@ -10,16 +10,16 @@ Der Code folgt den OOP-Prinzipien Kapselung (private Felder mit `_`, Zugriff nur
 |---|---|---|
 | **State** | `SoldierState` mit `SoldierIdleState`, `SoldierMovingState`, `SoldierInCoverState`, `SoldierDeadState`; `SoldierStateMachine` | Verhalten des Soldaten hängt vom Zustand ab. |
 | **Strategy** | `FormationStrategy` → `LineFormation`; `CoverSelectionStrategy` → `ScoredCoverSelection`; `HitChanceModel` → `RealisticHitChance`; `TargetSelector` → `NearestVisibleTargetSelector`; `DetectionModel` → `RealisticDetection` | Aufstellung, Deckungsbewertung, Trefferchance, Zielwahl und Entdecken austauschbar. |
-| **Command** | `UnitCommand` → `MoveCommand` (gehen/rennen), `StanceCommand`, `AttackCommand`, `FireModeCommand`, `StopCommand`, `RejoinCommand`; Invoker `CommandInvoker`; Receiver `OrderReceiver` | Spieler und (ab Schritt 4) KI nutzen dieselben Befehle; Protokoll, später Warteschlangen. |
+| **Command** | `UnitCommand` → `MoveCommand` (gehen/rennen), `StanceCommand`, `AttackCommand`, `FireModeCommand`, `StopCommand`, `RejoinCommand`, `EngineeringCommand` (Pioniere); Invoker `CommandInvoker`; Receiver `OrderReceiver` | Spieler und (ab Schritt 4) KI nutzen dieselben Befehle; Protokoll, später Warteschlangen. |
 | **Composite** | `OrderReceiver` (Component), `SquadOrderAdapter` und `SoldierOrderAdapter` (Leaf), `OrderGroup` (Composite, verschachtelt: Trupps und eine enger gefächerte Gruppe einzelner Soldaten) | Ein Befehl an einen Soldaten, einen oder mehrere Trupps funktioniert gleich. |
 | **Adapter** | `SquadOrderAdapter`, `SoldierOrderAdapter` | `Squad` ist ein `Node3D` und kann nicht zusätzlich von `OrderReceiver` erben. |
-| **Abstract Factory** | `FactionFactory` → `GermanFactory`, `SovietFactory` | Soldaten mit passender Partei und Bewaffnung je Rolle. |
-| **Template Method** | `FactionFactory.create_soldier`, `Destructible.knock_down` (Hooks `_play_fall`, `_on_fallen`) | Fester Ablauf, anpassbare Einzelschritte. |
-| **Builder** | `SquadBuilder` (Director: `GameSetup`) | Trupps Schritt für Schritt mit Standardwerten bauen. |
-| **Flyweight** | `WeaponData`, verwaltet von `Weapons`; extrinsischer Zustand im `WeaponHandler` je Soldat | Jeder Waffentyp existiert einmal und wird von allen Soldaten geteilt. |
+| **Abstract Factory** | `FactionFactory` → `GermanFactory`, `SovietFactory` | Soldaten mit passender Partei und Bewaffnung je Rolle bzw. je Trupptyp (`loadout_for`, `squad_name_for`). |
+| **Template Method** | `FactionFactory.create_soldier`, `Destructible.knock_down` (Hooks `_play_fall`, `_on_fallen`), `EngineeringWork` (Hooks `_complete`, `_get_title`) | Fester Ablauf, anpassbare Einzelschritte. |
+| **Builder** | `SquadBuilder` (Directors: `GameSetup`, `ReinforcementManager`) | Trupps Schritt für Schritt mit Standardwerten bauen, mit `of_type` nach Trupptyp. |
+| **Flyweight** | `WeaponData` (verwaltet von `Weapons`, extrinsischer Zustand im `WeaponHandler` je Soldat), `SquadType` (verwaltet von `SquadTypes`), `GrenadeData` (`Grenades`) | Jeder Waffen-, Trupp- und Granatentyp existiert einmal und wird geteilt. |
 | **Prototype** | `OrderMarker.create_prototype` / `spawn_copy`; Vorlagen in `CombatEffects` | Markierung und Effekte einmal bauen, für jede Verwendung kopieren. |
 | **Mediator** | `PlayerController` | Verbindet Auswahl, Picking, Strahltests, Auswahlrahmen, Befehle, Markierung, Befehlsleiste (`CommandBar`) und Trupp-Icons (`SquadIconLayer`). |
-| **Observer** | Signale: `GameEvents`, `SquadRegistry`, `SelectionModel.changed`, `Squad.roster_changed`, `SoldierMotor.arrived` u. a. | Lose Kopplung; Oberfläche aktualisiert sich nur bei Änderungen. |
+| **Observer** | Signale: `GameEvents`, `SquadRegistry`, `SelectionModel.changed`, `Squad.roster_changed`, `SoldierMotor.arrived`, `ReinforcementManager.squad_arrived` u. a. | Lose Kopplung; Oberfläche aktualisiert sich nur bei Änderungen. |
 | **State** (KI) | `SquadAIState` mit `SquadAIAdvanceState`, `SquadAICaptureState`, `SquadAIHoldState`, `SquadAIRetreatState`; Kontext `SquadAI` | Verhalten eines KI-Trupps hängt von der Lage ab. |
 | **Strategy** (KI) | `BoundSelector` → `CoverBoundSelector` | Wohin der nächste Sprung geht, austauschbar. |
 | **Singleton** | Autoloads `InputSetup`, `GameEvents`, `SquadRegistry`, `CombatEffects`, `VisionService` (`VisionSystem`) | Genau eine globale Instanz je Dienst. |
@@ -56,23 +56,49 @@ Deckung wird nicht geometrisch, sondern über `CoverPoint.protection` berechnet:
 - `Grenade` (RigidBody3D, Ebene 0): Wurfparabel unter 40°, prallt ab, rollt kurz aus. Beim ersten Aufschlag `grenade_landed`, dann warnt `GrenadeAlarm` alle Soldaten im Gefahrenbereich, die die Stelle sehen (oder näher als 3 m sind). Nach 0,3 bis 0,9 s Schrecksekunde suchen sie Deckung (`GrenadeEscape`): bleiben, wenn sicher, sonst nächster sicherer Deckungsplatz, sonst weg aus dem Splitterradius, sonst hinwerfen. Der bisherige Befehl ist damit beendet.
 - `GrenadeBlast`: unter 1 m waagerecht tot, mit 75 % reißen 1 bis 3 Körperteile ab (`SoldierModel.dismember`, `soldier_dismembered`); im Todesradius tot mit 85 %, sonst verwundet; bis zum Splitterradius Splittertreffer mit fallender Chance (Liegende 40 %, Hockende 75 % Fläche). Gelände, Gräben und Mauern schützen ganz, Bäume und Zäune halb. Niederhaltung bis zum 1,6-fachen Splitterradius. Bäume und Zäune in 3 m fallen um. Die Splitter treffen jede Partei.
 
-## Flagge und Punkte
+## Trupptypen
 
-- `CapturePoint` (`scripts/objectives/`, angelegt von `GameSetup` am Marker `SpawnPoints/Flag`, sonst bei (0, 0, 0)): Viermal je Sekunde werden lebende Soldaten im waagerechten Radius 15 m (höchstens 6 m Höhenunterschied) gezählt. Ist nur eine Partei da, wandert die Kontrolle (−1 sowjetisch … +1 deutsch) zu ihr: 20 s von neutral bis ganz erobert mit einem Soldaten, je weiterem Soldaten 25 % schneller (bis 4). Erst wird die gegnerische Flagge neutralisiert, dann die eigene gehisst. Sind beide Parteien da, ist sie umkämpft und die Kontrolle steht still. Signale `owner_changed`, `contested_changed`, global `GameEvents.flag_captured(faction, position)` (−1 = neutralisiert) und `flag_contested(contested, position)`. Optik: `res://scenes/objectives/flag.tscn` mit `set_owner_faction(int)` und `set_progress(float)` (Graphics), sonst Platzhalter-Mast.
-- `ConquestRules` (Kind von `GameSetup`): Wer die Flagge hält, bekommt 1 Punkt je Sekunde; 300 Punkte gewinnen (`GameSetup.score_to_win`). Wer keine lebenden Soldaten mehr hat, verliert sofort; fallen beide Seiten im selben Bild, endet die Runde unentschieden. Ende: `GameEvents.match_ended(winner, reason)` mit `&"score"`, `&"elimination"` oder `&"draw"` (dann `winner` = −1).
-- `ObjectiveHud` (oben in der Mitte): Halter oder „umkämpft“, Anwesende beider Seiten, Kontrollbalken, Punktebalken; am Ende „Sieg“, „Niederlage“ oder „Unentschieden“, das Spiel hält an, „Neu starten“ lädt die Karte neu.
+Grundlage ist die Truppbeschreibung des Nutzers (`ww2_rts_infanterietrupps.md`): Der 10-Mann-Schützentrupp ist Referenz und größte Einheit, Spezialisten sind kleiner, aber in einem Bereich stärker.
 
-## Gegner-KI (Schritt 4)
+- `SquadType` (Flyweight, `scripts/data/`), Katalog `SquadTypes`: Kennung (Vertrag mit Grafik und Audio: `rifle`, `assault`, `mg`, `at`, `sniper`, `pioneer`, `elite`, `recon`), Name, Kosten, Granaten je Soldat, Wurfabstand des Trupps, Sicht- (`spotting`) und Tarnfaktor (`concealment`), Treffer- und Niederhaltungsfaktor, `can_build`.
+- Bewaffnung je Soldat und Partei liefert die Fabrik (`FactionFactory.loadout_for(type_id)`, erster Eintrag = Truppführer), den Truppnamen `squad_name_for` (Elite: Fallschirmjägertrupp bzw. Gardesturmtrupp).
+
+| Typ | Kosten | Wehrmacht | Rote Armee | Besonderheit |
+|---|---|---|---|---|
+| Schützentrupp | 100 | MP 40 (Führer), 9 × Kar98k | DP-27, 9 × Mosin | 1 Granate je Soldat |
+| Sturmtrupp | 120 | 4 × MP 40, 2 × Kar98k | 5 × PPSch-41, PPS-43 | 3 Granaten je Soldat, wirft alle 3 s |
+| Aufklärungstrupp | 130 | 2 × MP 40, 2 × Kar98k | 2 × PPSch-41, 2 × Mosin | sieht 1,6-mal so weit, Tarnung 0,75 |
+| MG-Trupp | 140 | MG 42, 3 × Kar98k | DP-27, 3 × Mosin | MG schießt nur im Stand |
+| Scharfschützentrupp | 150 | Kar98k mit Zielfernrohr, Beobachter Kar98k | Mosin mit PU, Beobachter Mosin | sieht 1,5-mal so weit, Tarnung 0,6, Treffer × 1,1 |
+| Pioniertrupp | 160 | 6 × Kar98k | 6 × Mosin | 2 Granaten, Feldstellung bauen, Hindernisse räumen |
+| Panzerabwehrtrupp | 170 | Panzerfaust, 2 × Kar98k | PTRD-41, 2 × Mosin | gegen Infanterie nur bedingt |
+| Eliteinfanterie | 220 | 3 × FG 42, 3 × MP 40, 2 × Kar98k | 6 × PPSch-41, 2 × Mosin | 2 Granaten, Treffer × 1,2, Niederhaltung × 0,7 |
+
+- Sicht und Tarnung wirken im `VisionSystem` wie eine kürzere bzw. längere Entfernung (auch auf die Obergrenze von 120 m), Treffer im `RealisticHitChance`, Niederhaltung in `Soldier.add_suppression`, Granatenzahl über `Soldier.set_starting_grenades` (vom `SquadBuilder`).
+- Neue Waffen in `Weapons`: `mg42`, `stg44`, `g43`, `fg42`, `kar98k_scope`, `mosin_scope`, `pps43`, `ptrd41`, `panzerfaust` (Gattungen `assault_rifle` und `launcher` neu). Zielfernrohrgewehre und PTRD schießen nur im Stand. Die Panzerfaust verschießt Sprenggeschosse (`blast` → `Grenades["panzerfaust"]`: Todesradius 1,5 m, Splitter 5 m, Stärke 1,5): `ShotResolver._fire_explosive` lässt sie am Ziel, bei Fehlschuss 2 bis 7 m daneben oder am ersten Hindernis explodieren (`GameEvents.explosion`, Wirkung `GrenadeBlast`). Geschossen wird nur, wenn kein eigener Soldat näher als Splitterradius + 2 m am Ziel steht. Nach jedem Schuss 8 s „nachladen“ (nächste Panzerfaust).
+- Pioniere (`scripts/units/engineering/`): `Squad.execute_engineering(TASK_BUILD | TASK_CLEAR)`, Befehl `EngineeringCommand` (Tasten B und N, Knöpfe „Stellung“ und „Räumen“). `EngineeringWork` (Template Method) schreitet voran, solange ein Soldat des Trupps in 12 m steht und sich nicht bewegt, und bricht nach 8 s ohne Arbeiter ab. `FortificationSite`: 3 m vor dem Trupp, Front in Feindrichtung, nach 20 s zwei `sandbags.tscn` (6 Deckungsplätze) unter der Wegfindung, `world_geometry_changed_at` für die Neuberechnung, danach besetzt der Trupp sie. Höchstens 3 je Trupp. `ObstacleClearing`: nach 8 s fallen Bäume und Zäune im Umkreis von 12 m.
+- Ein ganz gefallener Trupp meldet sich beim `SquadRegistry` ab (Truppleiste, Icons, Höchstzahl); die Gefallenen bleiben liegen. Die Truppleiste nummeriert dann neu (Tasten 1 bis 6).
+
+## Flaggen, Punkte und Verstärkung
+
+- `CapturePoint` (`scripts/objectives/`, angelegt von `GameSetup` an den Markern `SpawnPoints/Flag1`, `Flag2`, `Flag3` … als Flagge A, B, C; ohne sie am alten Marker `Flag`, sonst bei (0, 0, 0)): Viermal je Sekunde werden lebende Soldaten im waagerechten Radius 15 m (höchstens 6 m Höhenunterschied) gezählt. Ist nur eine Partei da, wandert die Kontrolle (−1 sowjetisch … +1 deutsch) zu ihr: 20 s von neutral bis ganz erobert mit einem Soldaten, je weiterem Soldaten 25 % schneller (bis 4). Erst wird die gegnerische Flagge neutralisiert, dann die eigene gehisst. Sind beide Parteien da, ist sie umkämpft und die Kontrolle steht still. Signale `owner_changed`, `contested_changed`, global `GameEvents.flag_captured(faction, position)` (−1 = neutralisiert) und `flag_contested(contested, position)`. Optik: `res://scenes/objectives/flag.tscn` mit `set_owner_faction(int)` und `set_progress(float)` (Graphics), sonst Platzhalter-Mast.
+- `ConquestRules` (Kind von `GameSetup`): Jede gehaltene Flagge bringt 1 Siegpunkt je Sekunde; 500 Punkte gewinnen (`GameSetup.score_to_win`). Wer keine lebenden Soldaten mehr hat und auch nicht mehr verstärken kann (`ReinforcementManager.can_recover`: kein Trupp unterwegs und zu wenig Punkte für einen Schützentrupp), verliert; fallen beide Seiten im selben Bild, endet die Runde unentschieden. Ende: `GameEvents.match_ended(winner, reason)` mit `&"score"`, `&"elimination"` oder `&"draw"` (dann `winner` = −1).
+- `ReinforcementManager` (Kind von `GameSetup`): Nachschubpunkte je Partei, 0,5 je Sekunde plus 1,25 je gehaltener Flagge, höchstens 1000, Start 0. `request(faction, type_id)` zieht die Kosten ab und stellt den Trupp in die Warteschlange; nach 15 s trifft er an den Markern `PlayerReinforcement1/2` bzw. `EnemyReinforcement1/2` ein (abwechselnd, stehen dort noch Soldaten, 14 m weiter hinten). Höchstens 6 Trupps je Partei (lebende und angeforderte). Auch die Starttrupps (ein Schützentrupp je Seite an `PlayerSquad1` und `EnemySquad1`) baut er (`spawn_now`), damit die Namen fortlaufend sind („1. Schützentrupp“, „2. Sturmtrupp“ …). Signale `points_changed`, `queue_changed`, `squad_arrived`; global `GameEvents.reinforcement_requested(squad_type, faction)`, `reinforcement_arrived(squad, position)`, `reinforcement_denied(squad_type, faction)` (Audio).
+- `ObjectiveHud` (oben in der Mitte): je Flagge ein Kästchen mit Halter („eigene“, „Feind“, „neutral“, „umkämpft!“), Anwesenden beider Seiten und Kontrollbalken; darunter die Siegpunkte; am Ende „Sieg“, „Niederlage“ oder „Unentschieden“, das Spiel hält an, „Neu starten“ lädt die Karte neu.
+- `ReinforcementPanel` (oben rechts): Punkte, Zuwachs, Zahl der Trupps, je Trupptyp ein Knopf (Name, Mannstärke, Kosten; gesperrt bei zu wenig Punkten oder voller Höchstzahl, Tooltip mit Rolle, Bewaffnung, Granaten und Sperrgrund) und die Warteschlange mit Restzeit.
+
+## Gegner-KI (Schritt 4, erweitert in Schritt 5)
 
 Die KI spielt nach denselben Regeln wie der Spieler: Sie gibt nur Marsch- und Haltungsbefehle (`Squad.execute_move`, `execute_stance`); schießen und Granaten werfen die Soldaten selbst. Sie weiß nur, was ihre Trupps sehen oder kürzlich gesehen haben (`SquadKnowledge`), dazu Ort und Halter der Flagge (zeigt das HUD auch dem Spieler).
 
-- `EnemyCommander` (Kind von `GameSetup`, startet nach der Wegfindung plus 5 s): führt alle Gegner-Trupps. Jeder Trupp bekommt eine eigene Angriffsbahn (20 m seitlich versetzt, Ziel innerhalb des Flaggenradius), damit die Trupps nicht in dieselbe Deckung drängen. Feuer und Bewegung: Kennt irgendein Trupp Gegner, springt immer nur ein Trupp, die anderen geben aus der Deckung Feuerschutz (`may_bound`).
+- `EnemyCommander` (Kind von `GameSetup`, startet nach der Wegfindung plus 5 s): führt alle Gegner-Trupps. Jeder Trupp hat seine eigene Flagge (`SquadAI.set_objective`): Neue Trupps greifen die nächste Flagge an, die nicht sicher in eigener Hand ist. Alle 5 s wird neu verteilt: Eine eingenommene Flagge hält ein Trupp, weitere Trupps dort ziehen zur nächsten; greift sonst keiner an, zieht auch der Halter weiter. Gehören alle Flaggen der KI, bekommt jede Flagge ohne Halter einen Trupp von einer Flagge mit mehreren. Trupps mit derselben Flagge bekommen eigene Angriffsbahnen (20 m seitlich versetzt, Ziel innerhalb des Flaggenradius). Feuer und Bewegung: Kennt ein Trupp mit derselben Flagge Gegner, springt immer nur einer, die anderen geben aus der Deckung Feuerschutz (`may_bound`). Verstärkung: alle 3 s kauft er den nächsten Trupp seines Plans (Schützen, Sturm, MG, Schützen, Scharfschützen, Panzerabwehr, Schützen, Elite, Aufklärung, Sturm, Pioniere, MG, dann von vorn), sobald die Punkte reichen, und übernimmt eintreffende Trupps (`ReinforcementManager.squad_arrived`).
 - `SquadAI` je Trupp, entscheidet jede Sekunde über ihren Zustand:
   - **Vorrücken**: Weit von der Flagge (über 150 m) und ohne Feindkontakt Anmarsch auf gerader Linie in Abschnitten bis 70 m (Enden nicht in Gräben oder Stellungen). Sonst Sprünge von Deckung zu Deckung (`CoverBoundSelector`: 12 bis 45 m, mindestens 8 m näher am Ziel, bevorzugt Gruppen freier Deckungsplätze, guten Schutz, Ausrichtung zur Bedrohung, Nähe zur eigenen Bahn; Abzug näher als 25 m an bekannten Gegnern). Nach jedem Sprung sichern: 1 s ohne Kontakt, 6 bis 10 s im Gefecht. Im Gefecht gehen sie geduckt, kurze Sprünge bis 35 m rennen sie. Unter Feuer (mittlere Niederhaltung ab 0,3 oder Verluste) im Sprung oder ohne Deckung: sofort beste Deckung im Umkreis von 30 m, 8 s Pause. Wer im Gefecht ohne Deckung steht, hockt, unter Feuer liegt er.
   - **Flagge einnehmen** (ab 25 m vor dem Radius): in den Radius, Deckungsplätze dort werden besetzt; alle 15 s neu, falls Soldaten draußen sind.
-  - **Flagge halten**: in Deckung bleiben, Feuer erwidern; geht sie verloren oder wird umkämpft, wieder einnehmen.
-  - **Rückzug**: hat der Trupp seit dem letzten Sammeln die Hälfte verloren oder weniger als 4 Soldaten, rennt er zu seinem Grabenplatz (`EnemyPosition1/2`), sammelt 40 s und rückt dann wieder vor, wenn er noch mindestens 4 Soldaten hat.
-- Startaufstellung mit KI: Gegner beginnen an `EnemySquad1/2` (gleich weit zur Flagge wie der Spieler). `GameSetup.enemy_start_in_trench` stellt sie wie früher in den Graben, `enemy_ai_enabled = false` schaltet die KI ab.
+  - **Flagge halten**: in Deckung bleiben, Feuer erwidern; geht sie verloren oder wird umkämpft, wieder einnehmen. Pioniere bauen nach 5 s Ruhe einmal eine Feldstellung.
+  - Ein Sprung gilt nach 10 s als beendet, wenn höchstens ein Viertel noch unterwegs ist (Nachzügler an engen Plätzen), spätestens nach 45 s.
+  - **Rückzug**: hat der Trupp seit dem letzten Sammeln die Hälfte verloren oder weniger als 4 Soldaten (kleine Trupps: die halbe Sollstärke, `min_attack_strength`), rennt er zum Grabenplatz (`EnemyPosition1`), sammelt 40 s und rückt dann wieder vor, wenn er noch stark genug ist.
+- Startaufstellung mit KI: Der Starttrupp beginnt an `EnemySquad1` (gleich weit zur Mitte wie der Spieler). `GameSetup.enemy_start_in_trench` stellt ihn in den Graben, `enemy_ai_enabled = false` schaltet die KI ab.
 
 ## Sicht (Sichtsystem)
 
@@ -99,26 +125,27 @@ Alle Ereignisse laufen über `GameEvents` (Audio und Effekte hören zu, die Spie
 - **Einzelbefehle und eigenständige Soldaten** (`SoldierOrderAdapter`): Jeder Einzelbefehl setzt den Soldaten eigenständig (`Squad.set_member_detached`, hellblauer Ring). Truppbefehle (`Squad.execute_move/stance/stop/fire_mode/attack`) gehen dann nur an `attached_soldiers()`; ein eigenständiger Soldat behält Position, Haltung, Feuerbefehl und Ziel, bis er wieder eingegliedert wird (`RejoinCommand`, Taste R oder Knopf „Eingliedern“). Bewegen läuft über `Squad.execute_member_move` (Deckungssuche für einen Platz). Klick auf einen eigenständigen Soldaten wählt nur ihn. Der Auswahlrahmen wählt genau die Soldaten darin: Liegen alle nicht eigenständigen Soldaten eines Trupps im Rahmen, den Trupp, sonst die Soldaten einzeln; eigenständige Soldaten immer einzeln. Wird ein eigenständiger Soldat zusammen mit seinem Trupp ausgewählt und befehligt, gliedert er sich automatisch wieder ein (`SelectionModel.rejoin_members_of_selected_squads`). Trupp-Icon und `Squad.get_center()` beziehen sich auf die nicht eigenständigen Soldaten.
 - **Rennen**: Doppel-Rechtsklick wiederholt den letzten Marschbefehl mit `run = true` (`MoveCommand.get_order_kind()` = `run`). Rennende sind aufrecht, 4,5 m/s schnell (`Soldier.RUN_SPEED`, Gehen stehend 3,0 m/s); unterwegs schießen sie nur mit MP halbwegs gezielt (siehe Kampf). Das Modell bekommt `set_running`, `set_aiming` (solange ein Ziel bekämpft wird) und `play_reload` (beim Nachladen), falls es sie anbietet. Bei Ankunft endet das Rennen.
 - **Halt** (`StopCommand`, `Soldier.halt`): Marsch abbrechen, nur reservierte Deckung freigeben.
-- **Befehlsleiste** (`CommandBar`, unten rechts): Bewegen, Rennen, Angreifen (warten auf Linksklick, Rechtsklick oder Esc bricht ab), Halt, Feuer halten, Stehen, Hocken, Liegen, Auto, Eingliedern. Meldet Wünsche an `PlayerController.request_*`.
-- **Trupp-Icons** (`SquadIconLayer`, `SquadIcon`): Rechteck mit Infanteriekreuz über eigenen Trupps, Raute über entdeckten Feinden; grau und halb durchsichtig, hervorgehoben bei Auswahl (halb, wenn nur einzelne Soldaten gewählt sind). Feind-Icons nur über gesehenen Soldaten. Klick auf eigenes Icon wählt den Trupp, Rechtsklick auf Feind-Icon greift an. Grafiken optional unter `assets/ui/icons/squad_friendly.png` und `squad_hostile.png`.
+- **Befehlsleiste** (`CommandBar`, unten rechts): Bewegen, Rennen, Angreifen (warten auf Linksklick, Rechtsklick oder Esc bricht ab), Halt, Feuer halten, Stehen, Hocken, Liegen, Auto, Eingliedern, Stellung und Räumen (nur mit Pionieren in der Auswahl frei). Meldet Wünsche an `PlayerController.request_*`.
+- **Trupp-Icons** (`SquadIconLayer`, `SquadIcon`): Rechteck über eigenen Trupps, Raute über entdeckten Feinden, jeweils mit dem Zeichen des Trupptyps (Schützentrupp: Infanteriekreuz); grau und halb durchsichtig, hervorgehoben bei Auswahl (halb, wenn nur einzelne Soldaten gewählt sind). Feind-Icons nur über gesehenen Soldaten. Klick auf eigenes Icon wählt den Trupp, Rechtsklick auf Feind-Icon greift an. Grafiken von „Graphics-Modelling“ unter `assets/ui/icons/squad_<typ>_friendly.png` bzw. `_hostile.png`, sonst `squad_friendly.png`/`squad_hostile.png`, sonst gezeichnet mit Kürzel (St, MG, PzA, Sf, Pi, E, A).
 - Beide Ansichten legt der `PlayerController` beim Start im HUD an (keine Szenenknoten nötig).
 
 ## Ordner (nur Code)
 
 - `scripts/core/` Grundtypen (`Faction`, `Stance`, `SoldierRole`, `PhysicsLayers`), Autoloads (`InputSetup`, `GameEvents`, `SquadRegistry`), `GameSetup`, `ScreenRaycaster`, `RayHit`
-- `scripts/data/` `Weapons`, `WeaponData`, `VisionConfig` (zentrale Werte)
+- `scripts/data/` `Weapons`, `WeaponData`, `SquadTypes`, `SquadType`, `Grenades`, `GrenadeData`, `VisionConfig` (zentrale Werte)
 - `scripts/commands/` Befehle und Empfänger
 - `scripts/combat/` Trefferchance, Zielwahl, Sichtlinie, Schussausführung, Oberflächen; `effects/` Platzhalter-Effekte (Autoload `CombatEffects`)
 - `scripts/vision/` Sichtsystem: `VisionSystem` (Autoload `VisionService`), `DetectionModel`/`RealisticDetection`, `SquadKnowledge`, `Contact`, `FogOfWar`
 - `scripts/units/` `Soldier` und Bausteine (`SoldierMotor`, `SoldierSeparation`, `SoldierPosture`, `CoverReservation`, `SelectionRing`, `SoldierHealth`, `SoldierCombat`, `WeaponHandler`, `Suppression`), `Squad`, `SquadBuilder`, `SlotAssignment`
 - `scripts/units/states/` Zustände des Soldaten
 - `scripts/units/formation/`, `scripts/units/cover/` Strategien
-- `scripts/units/factions/` Fabriken der Parteien
+- `scripts/units/factions/` Fabriken der Parteien (Bewaffnung je Rolle und je Trupptyp)
+- `scripts/units/engineering/` Pionierarbeit: `EngineeringWork`, `FortificationSite`, `ObstacleClearing`
 - `scripts/units/soldier_model.gd` Modell und Animation (gehört „Graphics-Modelling“)
 - `scripts/player/` `PlayerController`, `SelectionModel`, `UnitPicker`, `DragGesture`, `OrderMarker`
-- `scripts/ui/` `CommandBar`, `SquadIcon`, `SoldierIcon` (eigenständige Soldaten), `SquadIconLayer`, `SelectionBox`, `SquadPanel`, `SquadButton`, `HelpPanel`, `ObjectiveHud`
+- `scripts/ui/` `CommandBar`, `SquadIcon`, `SoldierIcon` (eigenständige Soldaten), `SquadIconLayer`, `SelectionBox`, `SquadPanel`, `SquadButton`, `HelpPanel`, `ObjectiveHud`, `ReinforcementPanel`
 - `scripts/world/` `CoverPoint`, `Destructible`, `NavRegion`
-- `scripts/objectives/` `CapturePoint` (Flagge), `ConquestRules` (Punkte, Sieg)
+- `scripts/objectives/` `CapturePoint` (Flagge), `ConquestRules` (Siegpunkte, Sieg), `ReinforcementManager` (Nachschubpunkte, Verstärkung)
 - `scripts/ai/` Gegner-KI: `EnemyCommander`, `SquadAI`, `BoundSelector`/`CoverBoundSelector`, `states/` Zustände
 - `scripts/camera/` `RTSCamera`, `EdgeScroller`
 - `scripts/debug/` `DebugTools`
@@ -127,5 +154,6 @@ Alle Ereignisse laufen über `GameEvents` (Audio und Effekte hören zu, die Spie
 
 - Neuer Soldatenzustand: Unterklasse von `SoldierState` anlegen, `physics_update`, `get_automatic_stance`, `get_state_name` umsetzen, mit `Soldier.change_state` betreten.
 - Neuer Befehl (z. B. Rückzug): Unterklasse von `UnitCommand`, passende Methode in `OrderReceiver`, `SquadOrderAdapter`, `OrderGroup`.
-- Neue Partei: Unterklasse von `FactionFactory`, Eintrag in `Faction.Id` und `FactionFactory._create_for`.
+- Neue Partei: Unterklasse von `FactionFactory` (mit `loadout_for` für alle Trupptypen), Eintrag in `Faction.Id` und `FactionFactory._create_for`.
+- Neuer Trupptyp: Eintrag in `SquadTypes._DATA` und `ORDER`, Ausstattung in `GermanFactory.loadout_for` und `SovietFactory.loadout_for`, Icons bei „Graphics-Modelling“ bestellen.
 - Gegner-KI: erzeugt dieselben `UnitCommand`-Objekte und führt sie über einen eigenen `CommandInvoker` aus.

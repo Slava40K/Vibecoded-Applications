@@ -30,6 +30,16 @@ const STUCK_TIMEOUT: float = 1.0
 const MAX_RECOVERIES: int = 2
 ## So lange (s) läuft ein festhängender Soldat zum vorigen Wegpunkt zurück.
 const BACKOFF_DURATION: float = 0.6
+## Kommt ein Soldat so lange (s) dem Ziel nicht um [constant PROGRESS_STEP]
+## näher, obwohl er sich bewegt (z. B. zwei Soldaten wollen auf denselben
+## Punkt und weichen einander ständig aus), gilt er als angekommen, sofern er
+## höchstens [constant STALL_ARRIVE_DISTANCE] entfernt ist. Weiter weg greift
+## nur die Festhäng-Erkennung (Warteschlange an einer Tür ist kein Fehler).
+const STALL_TIMEOUT: float = 6.0
+## Kleinste Annäherung (m), die als Fortschritt zählt.
+const PROGRESS_STEP: float = 0.5
+## Bis zu dieser Restentfernung (m) zählt ein Stillstand als Ankunft.
+const STALL_ARRIVE_DISTANCE: float = 3.0
 
 ## Wegfindungs-Agent des Soldaten (Kindknoten des Soldaten).
 var _agent: NavigationAgent3D
@@ -54,6 +64,9 @@ var _path_index: int = 0
 var _recoveries: int = 0
 ## Restzeit (s) des laufenden Zurückweichens.
 var _backoff_time: float = 0.0
+## Kleinste bisher erreichte Restentfernung (m) und Zeit seitdem (s).
+var _best_distance: float = INF
+var _stall_time: float = 0.0
 
 
 ## Erzeugt den Motor für [param body] mit dem Wegfindungs-Agenten [param agent].
@@ -67,6 +80,8 @@ func set_destination(destination: Vector3) -> void:
 	_destination = destination
 	_active = true
 	_stuck_time = 0.0
+	_best_distance = INF
+	_stall_time = 0.0
 	_recoveries = 0
 	_backoff_time = 0.0
 	_path = PackedVector3Array()
@@ -123,6 +138,9 @@ func compute_velocity(delta: float, max_speed: float) -> Vector3:
 		direction.y = 0.0
 		direction = direction.normalized()
 
+	if _update_stall(delta, distance) and distance <= STALL_ARRIVE_DISTANCE:
+		_finish()
+		return Vector3.ZERO
 	if _update_stuck(delta):
 		if _recoveries < MAX_RECOVERIES:
 			_start_backoff()
@@ -218,6 +236,17 @@ func _update_stuck(delta: float) -> bool:
 	else:
 		_stuck_time = 0.0
 	return _stuck_time > STUCK_TIMEOUT
+
+
+## Zählt die Zeit ohne Annäherung ans Ziel. Liefert [code]true[/code], wenn
+## [constant STALL_TIMEOUT] überschritten ist.
+func _update_stall(delta: float, distance: float) -> bool:
+	if distance < _best_distance - PROGRESS_STEP:
+		_best_distance = distance
+		_stall_time = 0.0
+		return false
+	_stall_time += delta
+	return _stall_time > STALL_TIMEOUT
 
 
 ## Beendet die Fahrt und meldet die Ankunft.

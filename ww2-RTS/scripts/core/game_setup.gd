@@ -1,30 +1,33 @@
 class_name GameSetup
 extends Node
-## Stellt die Trupps für die Testkarte auf: Spieler hockend im Süden, Gegner
-## im Norden (mit KI an ihrem Startpunkt, sonst auf ihren Grabenplätzen),
-## dazu den Nebel des Krieges.
+## Stellt die Testkarte auf: je Seite einen Schützentrupp, die Flaggen, die
+## Spielregeln, das Verstärkungssystem, die Anzeigen und die Gegner-KI, dazu
+## den Nebel des Krieges.
 ##
 ## Entwurfsmuster: [b]Director[/b] im Muster [b]Builder[/b]. GameSetup legt
-## nur fest, [i]was[/i] gebaut wird (Namen, Parteien, Positionen); [i]wie[/i]
-## Trupps und Soldaten entstehen, regeln [SquadBuilder] und [FactionFactory].
+## nur fest, [i]was[/i] gebaut wird (Typen, Parteien, Positionen); [i]wie[/i]
+## Trupps und Soldaten entstehen, regeln [ReinforcementManager],
+## [SquadBuilder] und [FactionFactory].
 ##
 ## Positionen kommen aus den Markern der Karte unter [member spawn_points_path]
-## (von "Graphics-Modelling" gesetzt, lokale −Z zeigt zum Feind):
-## PlayerSquad1/2 (Spieler-Trupps), EnemySquad1/2 (Startpunkte der Gegner),
-## EnemyPosition1/2 (Grabenplätze der Gegner, Sammelpunkt beim Rückzug),
-## Flag (Flagge). Fehlen sie, gelten die Konstanten unten.
+## (vom "Terrain-Builder" gesetzt, lokale −Z zeigt zum Feind):
+## - PlayerSquad1 / EnemySquad1: Starttrupp des Spielers bzw. der KI
+## - EnemyPosition1: Grabenplatz der KI (Sammelpunkt beim Rückzug)
+## - Flag1, Flag2, Flag3 … (Flaggen A, B, C …; ohne sie die alte "Flag")
+## - PlayerReinforcement1/2 …, EnemyReinforcement1/2 …: Verstärkungspunkte
+## Fehlen sie, gelten die Konstanten unten.
 ##
-## Spielmodus "Flagge halten": GameSetup stellt die [CapturePoint]-Flagge auf,
-## legt die [ConquestRules] (Punkte bis zum Sieg) und die [ObjectiveHud] an
-## und übergibt die Gegner-Trupps einem [EnemyCommander] (Gegner-KI). Die KI
-## startet erst, wenn die Wegfindung fertig ist.
+## Spielmodus "Flaggen halten": Jede gehaltene Flagge bringt Siegpunkte
+## ([ConquestRules]) und Nachschubpunkte ([ReinforcementManager]), mit denen
+## Trupps angefordert werden ([ReinforcementPanel], die KI kauft selbst).
+## Die KI startet erst, wenn die Wegfindung fertig ist.
 ##
 ## Konvention: Spieler im Süden (+Z), Gegner im Norden (-Z).
 
 ## Partei des Spielers; die andere Partei wird zum Gegner.
 @export var player_faction: Faction.Id = Faction.Id.GERMAN
-## Soldaten je Trupp.
-@export_range(8, 12) var squad_size: int = 10
+## Trupptyp, mit dem beide Seiten beginnen.
+@export var start_squad_type: StringName = &"rifle"
 ## Knoten, unter dem alle Trupps angelegt werden.
 @export var units_root_path: NodePath = ^"../Units"
 ## Wegfindung der Karte.
@@ -33,94 +36,144 @@ extends Node
 @export var status_label_path: NodePath = ^"../HUD/Status"
 ## Knoten mit den Startmarkern der Karte (optional).
 @export var spawn_points_path: NodePath = ^"../SpawnPoints"
-## Knoten, unter den die Flaggen-Anzeige kommt.
+## Knoten, unter den die Anzeigen kommen.
 @export var hud_path: NodePath = ^"../HUD"
-## Punkte zum Sieg (1 Punkt je Sekunde Halten).
-@export var score_to_win: float = 300.0
+## Siegpunkte zum Sieg (1 Punkt je Sekunde und gehaltener Flagge).
+@export var score_to_win: float = 500.0
 ## Gegner von der KI steuern lassen (aus = Gegner bleiben im Graben).
 @export var enemy_ai_enabled: bool = true
-## Gegner beginnen im Graben statt am eigenen Startpunkt (EnemySquad1/2).
-## Mit KI ist der Startpunkt fairer: Beide Seiten haben gleich weit zur Flagge.
+## Gegner beginnen im Graben statt am eigenen Startpunkt (EnemySquad1).
+## Mit KI ist der Startpunkt fairer: Beide Seiten haben gleich weit zur Mitte.
 @export var enemy_start_in_trench: bool = false
 
 ## Richtung Norden (zum Gegner aus Spielersicht).
 const NORTH: Vector3 = Vector3(0, 0, -1)
 ## Richtung Süden (zum Spieler aus Gegnersicht).
 const SOUTH: Vector3 = Vector3(0, 0, 1)
-## Spieler-Trupps: Name -> [Marker, Rückfall-Mittelpunkt].
+## Starttrupp des Spielers: Name -> [Marker, Rückfall-Mittelpunkt]. Seit den
+## Trupptypen nur noch einer (Schützentrupp, [member start_squad_type]).
 const PLAYER_SQUADS: Dictionary = {
-	"1. Trupp": ["PlayerSquad1", Vector3(-12, 0, 175)],
-	"2. Trupp": ["PlayerSquad2", Vector3(12, 0, 175)],
+	"1. Schützentrupp": ["PlayerSquad1", Vector3(-12, 0, 175)],
 }
-## Gegner-Trupps: Name -> [Marker Grabenplatz, Marker Rückfall, Rückfall-Grabenziel].
-## Ohne KI (oder mit [member enemy_start_in_trench]) beginnen die Gegner
-## direkt auf ihren Grabenplätzen.
+## Starttrupp der KI: Name -> [Marker Grabenplatz, Marker Startpunkt,
+## Rückfall-Grabenziel]. Ohne KI (oder mit [member enemy_start_in_trench])
+## beginnt er im Graben.
 const ENEMY_SQUADS: Dictionary = {
-	"Feind 1": ["EnemyPosition1", "EnemySquad1", Vector3(-10, 0, -80)],
-	"Feind 2": ["EnemyPosition2", "EnemySquad2", Vector3(10, 0, -80)],
+	"1. Schützentrupp": ["EnemyPosition1", "EnemySquad1", Vector3(-10, 0, -80)],
 }
+## Namensanfang der Verstärkungspunkte je Seite (dahinter 1, 2, …).
+const PLAYER_REINFORCEMENT: String = "PlayerReinforcement"
+const ENEMY_REINFORCEMENT: String = "EnemyReinforcement"
 ## Anfangshaltung der Spieler-Trupps: hockend, damit sie auf offenem Feld
-## nicht sofort aus dem Feindgraben entdeckt werden.
+## nicht sofort entdeckt werden.
 const PLAYER_START_STANCE: Stance.Id = Stance.Id.CROUCH
-## Marker der Flagge und Rückfallort (Dorfkreuzung).
+## Namensanfang der Flaggenmarker (Flag1, Flag2, …), alter Einzelmarker und
+## Rückfallort (Dorfkreuzung).
+const FLAG_MARKER_PREFIX: String = "Flag"
 const FLAG_MARKER: String = "Flag"
 const FLAG_FALLBACK: Vector3 = Vector3(0, 0, 0)
+## Höchstzahl der Flaggenmarker, nach denen gesucht wird.
+const MAX_FLAGS: int = 9
 
 @onready var _units_root: Node3D = get_node(units_root_path)
 @onready var _nav_region: NavRegion = get_node(nav_region_path)
 @onready var _status_label: Label = get_node(status_label_path)
 
 
-## Ablauf: einen Frame warten, Nebel des Krieges anlegen, Trupps bauen und
-## aufstellen, Hinweis zeigen, bis die Wegfindung berechnet ist.
+## Ablauf: einen Frame warten, Nebel des Krieges anlegen, Flaggen, Regeln,
+## Verstärkung und KI anlegen, Starttrupps aufstellen, auf die Wegfindung
+## warten, dann Anzeigen zeigen und die KI starten.
 func _ready() -> void:
 	# Einen Frame warten, bis die ganze Szene fertig aufgebaut ist.
 	await get_tree().process_frame
 	add_child(FogOfWar.new(player_faction))
-	_build_player_squads()
-	var enemies := _build_enemy_squads()
-	_place_enemies_in_trench(enemies)
-	var flag := _build_flag()
-	var rules := _build_rules()
-	var commander := _build_commander(enemies, flag)
+	var flags := _build_flags()
+	var reinforcements := _build_reinforcements()
+	var rules := _build_rules(reinforcements)
+	var commander := _build_commander(flags, reinforcements)
+	_build_player_start(reinforcements)
+	_build_enemy_start(reinforcements)
 	await _wait_for_navigation()
-	get_node(hud_path).add_child(ObjectiveHud.new(flag, rules, player_faction))
+	var hud := get_node(hud_path)
+	hud.add_child(ObjectiveHud.new(flags, rules, player_faction))
+	hud.add_child(ReinforcementPanel.new(reinforcements, player_faction))
 	if commander:
 		commander.start()
 
 
-## Stellt die Flagge am Marker [constant FLAG_MARKER] auf (sonst an
-## [constant FLAG_FALLBACK], auf den Boden gesetzt).
-func _build_flag() -> CapturePoint:
-	var flag := CapturePoint.new()
-	flag.name = "Flag"
-	var marker := _marker(FLAG_MARKER)
-	var spot: Vector3 = marker.global_position if marker else _on_ground(FLAG_FALLBACK)
-	_units_root.get_parent().add_child(flag)
-	flag.global_position = spot
-	return flag
+## Stellt die Flaggen an den Markern Flag1, Flag2, … auf (Namen A, B, …).
+## Gibt es keinen davon, eine einzelne Flagge am Marker "Flag", sonst an
+## [constant FLAG_FALLBACK] auf dem Boden.
+func _build_flags() -> Array[CapturePoint]:
+	var spots: Array[Vector3] = []
+	for i in range(1, MAX_FLAGS + 1):
+		var marker := _marker("%s%d" % [FLAG_MARKER_PREFIX, i])
+		if marker:
+			spots.append(marker.global_position)
+	if spots.is_empty():
+		var single := _marker(FLAG_MARKER)
+		spots.append(single.global_position if single else _on_ground(FLAG_FALLBACK))
+	var flags: Array[CapturePoint] = []
+	for i in spots.size():
+		var flag := CapturePoint.new()
+		var letter := String.chr(65 + i)  # A, B, C …
+		flag.name = "Flag%s" % letter
+		flag.display_name = "Flagge %s" % letter if spots.size() > 1 else "Flagge"
+		_units_root.get_parent().add_child(flag)
+		flag.global_position = spots[i]
+		flags.append(flag)
+	return flags
 
 
-## Legt die Spielregeln (Punkte bis zum Sieg) an.
-func _build_rules() -> ConquestRules:
+## Legt das Verstärkungssystem mit den Verstärkungspunkten beider Seiten an.
+func _build_reinforcements() -> ReinforcementManager:
+	var manager := ReinforcementManager.new()
+	manager.name = "Reinforcements"
+	manager.setup(_units_root, player_faction)
+	var enemy_faction := Faction.opponent_of(player_faction)
+	manager.set_spawn_points(player_faction, _spawn_points(PLAYER_REINFORCEMENT, _player_start()[0], _player_start()[1], NORTH))
+	manager.set_spawn_points(enemy_faction, _spawn_points(ENEMY_REINFORCEMENT, _enemy_start()[1], _enemy_start()[2], SOUTH))
+	add_child(manager)
+	return manager
+
+
+## Liefert die Verstärkungspunkte [param prefix]1, 2, … als
+## [code][Position, Blickrichtung][/code]; ohne sie den Startpunkt
+## [param start_marker] bzw. [param fallback].
+func _spawn_points(prefix: String, start_marker: String, fallback: Vector3, facing: Vector3) -> Array:
+	var result: Array = []
+	for i in range(1, MAX_FLAGS + 1):
+		var marker := _marker("%s%d" % [prefix, i])
+		if marker:
+			result.append([marker.global_position, _facing_of(marker, facing)])
+	if result.is_empty():
+		var start := _marker(start_marker)
+		result.append([start.global_position if start else _on_ground(fallback), _facing_of(start, facing)])
+	return result
+
+
+## Legt die Spielregeln (Siegpunkte) an.
+func _build_rules(reinforcements: ReinforcementManager) -> ConquestRules:
 	var rules := ConquestRules.new()
 	rules.name = "ConquestRules"
 	rules.score_to_win = score_to_win
+	rules.reinforcements = reinforcements
 	add_child(rules)
 	return rules
 
 
-## Übergibt die Gegner-Trupps der KI; Sammelpunkt für den Rückzug ist ihr
-## Grabenplatz.
-func _build_commander(enemies: Dictionary, flag: CapturePoint) -> EnemyCommander:
+## Legt die Gegner-KI an: Ziele sind die Flaggen, sie kauft Verstärkung und
+## übernimmt alle Trupps ihrer Partei, die eintreffen (auch den Starttrupp).
+## Sammelpunkt für den Rückzug ist der Grabenplatz.
+func _build_commander(flags: Array[CapturePoint], reinforcements: ReinforcementManager) -> EnemyCommander:
 	if not enemy_ai_enabled:
 		return null
 	var commander := EnemyCommander.new()
 	commander.name = "EnemyCommander"
-	commander.set_objective(flag)
+	commander.set_objectives(flags)
+	commander.set_default_rally(_enemy_trench())
 	add_child(commander)
-	for squad: Squad in enemies:
-		commander.add_squad(squad, enemies[squad][2])
+	commander.set_reinforcements(reinforcements, Faction.opponent_of(player_faction))
 	return commander
 
 
@@ -132,36 +185,45 @@ func _on_ground(point: Vector3) -> Vector3:
 	return hit.position if hit else point
 
 
-## Baut die Spieler-Trupps.
-func _build_player_squads() -> void:
-	for squad_name: String in PLAYER_SQUADS:
-		var spec: Array = PLAYER_SQUADS[squad_name]
-		var marker := _marker(spec[0])
-		var center: Vector3 = marker.global_position if marker else spec[1]
-		var facing := _facing_of(marker, NORTH)
-		var squad := _new_builder(squad_name, player_faction, true, facing).at(center).build(_units_root)
-		squad.execute_stance(PLAYER_START_STANCE)  # Anfangszustand, kein Befehl (keine Meldung)
+## Stellt den Starttrupp des Spielers auf (hockend).
+func _build_player_start(reinforcements: ReinforcementManager) -> void:
+	var marker := _marker(_player_start()[0])
+	var center: Vector3 = marker.global_position if marker else _player_start()[1]
+	var squad := reinforcements.spawn_now(player_faction, start_squad_type, center, _facing_of(marker, NORTH))
+	squad.execute_stance(PLAYER_START_STANCE)  # Anfangszustand, kein Befehl (keine Meldung)
 
 
-## Baut die Gegner-Trupps und liefert sie (Trupp -> [Ziel, Blickrichtung,
-## Sammelpunkt]). Ziel ist der Grabenplatz oder, mit KI, der Startpunkt;
-## Sammelpunkt für den Rückzug ist immer der Grabenplatz.
-func _build_enemy_squads() -> Dictionary:
-	var result: Dictionary = {}
+## Stellt den Starttrupp der KI auf: mit KI am Startpunkt, sonst (oder mit
+## [member enemy_start_in_trench]) direkt auf den Grabenplätzen.
+func _build_enemy_start(reinforcements: ReinforcementManager) -> void:
 	var enemy_faction := Faction.opponent_of(player_faction)
 	var in_trench := enemy_start_in_trench or not enemy_ai_enabled
-	for squad_name: String in ENEMY_SQUADS:
-		var spec: Array = ENEMY_SQUADS[squad_name]
-		var trench_marker := _marker(spec[0])
-		var start_marker := _marker(spec[1])
-		var trench_marker_or_start := trench_marker if trench_marker else start_marker
-		var trench: Vector3 = trench_marker_or_start.global_position if trench_marker_or_start else spec[2]
-		var marker := trench_marker_or_start if in_trench or start_marker == null else start_marker
-		var target: Vector3 = marker.global_position if marker else spec[2]
-		var facing := _facing_of(marker, SOUTH)
-		var squad := _new_builder(squad_name, enemy_faction, false, facing).at(target).build(_units_root)
-		result[squad] = [target, facing, trench]
-	return result
+	var start_marker := _marker(_enemy_start()[1])
+	var trench_marker := _marker(_enemy_start()[0])
+	var marker := start_marker if not in_trench and start_marker else trench_marker if trench_marker else start_marker
+	var target: Vector3 = marker.global_position if marker else _enemy_start()[2]
+	var facing := _facing_of(marker, SOUTH)
+	var squad := reinforcements.spawn_now(enemy_faction, start_squad_type, target, facing)
+	if in_trench:
+		_place_in_cover(squad, target, facing)
+
+
+## Liefert die Angaben des Starttrupps des Spielers (erster Eintrag von [constant PLAYER_SQUADS]).
+func _player_start() -> Array:
+	return PLAYER_SQUADS.values()[0]
+
+
+## Liefert die Angaben des Starttrupps der KI (erster Eintrag von [constant ENEMY_SQUADS]).
+func _enemy_start() -> Array:
+	return ENEMY_SQUADS.values()[0]
+
+
+## Liefert den Grabenplatz der KI (Sammelpunkt beim Rückzug).
+func _enemy_trench() -> Vector3:
+	var marker := _marker(_enemy_start()[0])
+	if marker == null:
+		marker = _marker(_enemy_start()[1])
+	return marker.global_position if marker else _enemy_start()[2]
 
 
 ## Liefert den Startmarker [param marker_name] oder [code]null[/code].
@@ -180,12 +242,6 @@ func _facing_of(marker: Node3D, fallback: Vector3) -> Vector3:
 	return forward.normalized() if forward.length_squared() > 0.001 else fallback
 
 
-## Liefert einen vorbereiteten [SquadBuilder] mit den gemeinsamen Angaben.
-func _new_builder(squad_name: String, faction: Faction.Id, is_player: bool, enemy_direction: Vector3) -> SquadBuilder:
-	return SquadBuilder.new().named(squad_name).of_faction(faction) \
-		.player_controlled(is_player).facing(enemy_direction).with_size(squad_size)
-
-
 ## Zeigt einen Hinweis und wartet, bis die Wegfindung berechnet ist.
 func _wait_for_navigation() -> void:
 	if not _nav_region.is_nav_ready:
@@ -195,12 +251,11 @@ func _wait_for_navigation() -> void:
 	_status_label.visible = false
 
 
-## Stellt jeden Gegner-Trupp direkt auf seine Startplätze: Deckungssuche wie
-## bei einem Marschbefehl, dann wird jeder Soldat sofort an sein Ziel gesetzt
-## (Anfangsaufstellung, kein Befehl, daher ohne [CommandInvoker] und ohne Meldung).
-func _place_enemies_in_trench(enemies: Dictionary) -> void:
-	for squad: Squad in enemies:
-		var spec: Array = enemies[squad]
-		squad.execute_move(spec[0], spec[1], true)
-		for soldier in squad.alive_soldiers():
-			soldier.settle_at_destination()
+## Stellt [param squad] direkt auf seine Plätze bei [param target]:
+## Deckungssuche wie bei einem Marschbefehl, dann wird jeder Soldat sofort an
+## sein Ziel gesetzt (Anfangsaufstellung, kein Befehl, daher ohne
+## [CommandInvoker] und ohne Meldung).
+func _place_in_cover(squad: Squad, target: Vector3, facing: Vector3) -> void:
+	squad.execute_move(target, facing, true)
+	for soldier in squad.alive_soldiers():
+		soldier.settle_at_destination()

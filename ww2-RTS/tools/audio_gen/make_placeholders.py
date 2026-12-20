@@ -46,6 +46,7 @@ PEAK = {
     "explosion_far": 0.5,  # -6 dBFS
     "signal": 0.25,   # -12 dBFS, Hinweistoene der Flagge
     "stinger": 0.4,   # -8 dBFS, Sieg/Niederlage
+    "radio": 0.3,     # -10 dBFS, Funk ist stark verdichtet und wirkt sonst zu laut
 }
 
 
@@ -192,11 +193,17 @@ WEAPON_CLASS = {
     "rifle": (0.060, 65.0, 2000.0, 0.75, 1.6),
     "smg": (0.030, 95.0, 2600.0, 0.55, 0.9),
     "mg": (0.045, 75.0, 2300.0, 0.65, 1.2),
+    "assault": (0.040, 85.0, 2400.0, 0.60, 1.1),   # StG 44, FG 42
+    "mg_fast": (0.035, 80.0, 2600.0, 0.60, 1.0),   # MG 42: kurz und trocken, sehr hohe Kadenz
+    "atr": (0.090, 50.0, 1600.0, 0.90, 2.2),       # PTRD-41: schwerer Panzerbuechsen-Knall
 }
 WEAPONS = {
     "kar98k": "rifle", "mosin": "rifle",
     "mp40": "smg", "ppsh41": "smg",
     "mg34": "mg", "dp28": "mg",
+    # Neue Trupps (20.12.2026)
+    "stg44": "assault", "fg42": "assault", "g43": "rifle", "mg42": "mg_fast",
+    "kar98k_scope": "rifle", "pps43": "smg", "mosin_scope": "rifle", "ptrd41": "atr",
 }
 
 
@@ -227,6 +234,24 @@ def gunshot_far(kind, rng):
     rolls = mix(core, delayed(core, rng.uniform(0.3, 0.45), 0.35), delayed(core, rng.uniform(0.7, 1.0), 0.2))
     wet = reverb(core, length + 0.6, min(room + 0.2, 1.0), 900.0)
     return pad(hp(lp(mix(rolls, wet * 0.5), 2000), 35), length + 0.6)
+
+
+def launcher_near(rng):
+    """Panzerfaust-Abschuss: dumpfer Ausstoss und abziehendes Fauchen der Treibladung."""
+    length = 1.6
+    t = t_axis(0.25)
+    thump = np.sin(2 * math.pi * 60.0 * (1 + np.exp(-t / 0.02)) * t) * env(0.25, 0.06, 0.002)
+    pop = lp(noise(0.25, rng), 1200) * env(0.25, 0.04, 0.001) * 1.8
+    hiss_len = 1.0
+    hiss = bp(noise(hiss_len, rng), 1200, 0.7) * np.clip(t_axis(hiss_len) / 0.03, 0, 1) * np.exp(-t_axis(hiss_len) / 0.3) * 0.6
+    dry = soft_clip(mix(thump, pop, delayed(hiss, 0.02)), 1.5)
+    return pad(hp(lp(mix(dry, reverb(dry, 1.0, 0.6, 2000.0) * 0.3), 6000), 40), length)
+
+
+def launcher_far(rng):
+    """Panzerfaust fern: gedaempfter Schlag."""
+    boom = lp(noise(0.5, rng), 500) * env(0.5, 0.12, 0.008) * 2.0
+    return pad(hp(lp(mix(boom, reverb(boom, 1.5, 0.9, 800.0) * 0.5), 1500), 35), 2.0)
 
 
 # --------------------------------------------------------------------------
@@ -459,6 +484,16 @@ PHRASES = {
 }
 ESPEAK_VOICE = {"de": "mb-de6", "ru": "ru"}
 
+# Funksprueche (ohne Position, ueber den Bus Stimmen) und Rufe beim Eintreffen.
+RADIO = {
+    "de": {"request": ["Verstärkung angefordert!", "Verstärkung ist unterwegs!"]},
+    "ru": {"request": ["Подкрепление запрошено!", "Подкрепление в пути!"]},
+}
+ARRIVAL = {
+    "de": ["Zur Stelle!", "Trupp meldet sich zur Stelle!"],
+    "ru": ["Прибыли!", "Отделение на месте!"],
+}
+
 
 def speak(lang, text, rng):
     """Spricht ``text`` mit espeak-ng und bearbeitet es wie einen Ruf im Feld.
@@ -483,6 +518,26 @@ def speak(lang, text, rng):
     return mix(x, reverb(x, 0.4, 0.2, 2000.0) * 0.15)
 
 
+def squelch(rng):
+    """Kurzes Funkrauschen beim Ein- und Ausschalten."""
+    return bp(noise(0.08, rng), 1800, 0.8) * env(0.08, 0.03, 0.002) * 0.5
+
+
+def radio(lang, text, rng):
+    """Funkspruch: Stimme durch ein schmales Band (Feldfunk), Rauschen am Anfang und Ende."""
+    x = speak(lang, text, rng)
+    if x is None:
+        return None
+    voice = soft_clip(bp(x, 1200, 0.6) * 2.5, 2.0)
+    hiss = lp(hp(noise(len(voice) / RATE, rng), 1500), 4000) * 0.02
+    return np.concatenate([squelch(rng), mix(voice, hiss), squelch(rng)])
+
+
+def denied_tone(rng):
+    """Dezenter Hinweiston: zwei weiche, fallende Toene (nicht genug Punkte)."""
+    return np.concatenate([horn(G3, 0.15, rng), horn(Eb3, 0.3, rng)])
+
+
 def grunt(kind, rng):
     """Schmerzenslaut ohne Worte: Stimmpulse durch Vokal-Formanten, gedaempft."""
     length = 0.35 if kind == "hit" else 0.8
@@ -502,6 +557,10 @@ def grunt(kind, rng):
 
 def main():
     rng = np.random.default_rng(1944)
+    for i in range(3):
+        write("weapons/panzerfaust/near", f"ph_near_{i + 1:02d}.wav", launcher_near(rng), PEAK["near"])
+    for i in range(2):
+        write("weapons/panzerfaust/far", f"ph_far_{i + 1:02d}.wav", launcher_far(rng), PEAK["far"])
     for wid, kind in WEAPONS.items():
         for i in range(4):
             write(f"weapons/{wid}/near", f"ph_near_{i + 1:02d}.wav", gunshot_near(kind, rng), PEAK["near"])
@@ -533,6 +592,16 @@ def main():
         write("world/tree_fall", f"ph_tree_{i + 1:02d}.wav", tree_fall(rng), PEAK["world"])
         write("world/fence_break", f"ph_fence_{i + 1:02d}.wav", fence_break(rng), PEAK["world"])
     write("ui/click", "ph_click_01.wav", ui_click(rng), PEAK["ui"])
+    write("ui/denied", "ph_denied_01.wav", denied_tone(rng), PEAK["signal"])
+    for lang in ("de", "ru"):
+        for i, text in enumerate(RADIO[lang]["request"]):
+            x = radio(lang, text, rng)
+            if x is not None:
+                write(f"radio/{lang}/request", f"ph_request_{i + 1:02d}.wav", x, PEAK["radio"])
+        for i, text in enumerate(ARRIVAL[lang]):
+            x = speak(lang, text, rng)
+            if x is not None:
+                write(f"voices/{lang}/reinforce_arrived", f"ph_arrived_{i + 1:02d}.wav", x, PEAK["voice"])
     for lang, kinds in PHRASES.items():
         for kind, texts in kinds.items():
             for i, text in enumerate(texts):

@@ -49,10 +49,25 @@ var _focus_ref: WeakRef = null
 var _knowledge: SquadKnowledge = SquadKnowledge.new()
 ## Spielzeit, ab der wieder ein Soldat des Trupps eine Granate werfen darf.
 var _next_grenade_time: float = 0.0
+## Trupptyp (Flyweight) oder [code]null[/code] beim klassischen Trupp ohne Typ.
+var _squad_type: SquadType = null
+## Laufende Pionierarbeit oder [code]null[/code].
+var _work: EngineeringWork = null
+## Zahl der fertigen oder begonnenen Feldstellungen.
+var _fortifications_started: int = 0
 
 
 ## Kleinster Abstand zwischen zwei Granatenwürfen desselben Trupps (s).
 const GRENADE_INTERVAL: float = 6.0
+## Höchstzahl der Feldstellungen, die ein Pioniertrupp baut.
+const MAX_FORTIFICATIONS: int = 3
+## Abstand (m) der Feldstellung vor der Truppmitte.
+const FORTIFICATION_AHEAD: float = 3.0
+## Abstand (m) der Pioniere hinter der Baustelle während des Baus.
+const BUILD_STANDOFF: float = 2.5
+## Pionieraufgaben (siehe [method execute_engineering]).
+const TASK_BUILD: StringName = &"build"
+const TASK_CLEAR: StringName = &"clear"
 
 
 # ================================================================ Erzeugung
@@ -66,6 +81,21 @@ func configure(display_name: String, faction: Faction.Id, player_controlled: boo
 	var flat := Vector3(enemy_direction.x, 0.0, enemy_direction.z)
 	_enemy_direction = flat.normalized() if flat.length_squared() > 0.001 else Vector3.FORWARD
 	name = display_name.validate_node_name().replace(" ", "_").replace(".", "")
+
+
+## Setzt den Trupptyp (vom [SquadBuilder], vor dem Einfügen).
+func set_squad_type(type: SquadType) -> void:
+	_squad_type = type
+
+
+## Liefert den Trupptyp oder [code]null[/code] (klassischer Trupp ohne Typ).
+func get_squad_type() -> SquadType:
+	return _squad_type
+
+
+## Liefert die Kennung des Trupptyps; ohne Typ [code]&"rifle"[/code].
+func get_type_id() -> StringName:
+	return _squad_type.id if _squad_type else &"rifle"
 
 
 ## Ersetzt die Formationsstrategie.
@@ -87,9 +117,11 @@ func add_soldier(soldier: Soldier) -> void:
 	roster_changed.emit()
 
 
-## Meldet den Trupp beim [code]SquadRegistry[/code] an.
+## Meldet den Trupp beim [code]SquadRegistry[/code] an (ein ganz gefallener
+## Trupp nicht mehr).
 func _enter_tree() -> void:
-	SquadRegistry.register(self)
+	if _soldiers.is_empty() or get_alive_strength() > 0:
+		SquadRegistry.register(self)
 
 
 ## Meldet den Trupp beim [code]SquadRegistry[/code] ab.
@@ -206,7 +238,7 @@ func get_focus_target() -> Squad:
 func claim_grenade_throw(now: float) -> bool:
 	if now < _next_grenade_time:
 		return false
-	_next_grenade_time = now + GRENADE_INTERVAL
+	_next_grenade_time = now + (_squad_type.grenade_interval if _squad_type else GRENADE_INTERVAL)
 	return true
 
 
@@ -336,9 +368,67 @@ func _assign_formation(assignment: SlotAssignment, target: Vector3, facing: Vect
 		assignment.take_nearest(slot).move_to(slot, facing, null, run)
 
 
-## Ein Soldat ist gefallen: Beobachter informieren.
+## Pionierarbeit: [constant TASK_BUILD] baut eine Feldstellung vor dem Trupp
+## (Front in Feindrichtung, höchstens [constant MAX_FORTIFICATIONS]),
+## [constant TASK_CLEAR] räumt Bäume und Zäune im Umkreis. Nur Trupptypen mit
+## [member SquadType.can_build]. Liefert [code]true[/code], wenn die Arbeit beginnt.
+func execute_engineering(task: StringName) -> bool:
+	if not can_engineer() or get_alive_strength() == 0:
+		return false
+	if is_instance_valid(_work):
+		_work.cancel()
+	var center := get_center()
+	var facing := _enemy_direction
+	match task:
+		TASK_BUILD:
+			if _fortifications_started >= MAX_FORTIFICATIONS:
+				return false
+			var spot := center + facing * FORTIFICATION_AHEAD
+			_work = FortificationSite.new(self, facing)
+			_work.position = spot
+			_fortifications_started += 1
+			_work.completed.connect(_on_fortification_built.bind(spot, facing))
+			execute_move(spot - facing * BUILD_STANDOFF, facing, false)
+		TASK_CLEAR:
+			_work = ObstacleClearing.new(self)
+			_work.position = center
+			execute_stop()
+		_:
+			return false
+	_work.name = "Pionierarbeit"
+	get_tree().current_scene.add_child(_work, true)
+	return true
+
+
+## Liefert [code]true[/code], wenn der Trupp Pionierarbeit leisten kann.
+func can_engineer() -> bool:
+	return _squad_type != null and _squad_type.can_build
+
+
+## Liefert die Zahl der Feldstellungen, die der Trupp noch bauen kann.
+func get_fortifications_left() -> int:
+	return MAX_FORTIFICATIONS - _fortifications_started if can_engineer() else 0
+
+
+## Liefert die laufende Pionierarbeit oder [code]null[/code].
+func get_engineering_work() -> EngineeringWork:
+	return _work if is_instance_valid(_work) else null
+
+
+## Feldstellung fertig: die neuen Deckungsplätze besetzen.
+func _on_fortification_built(spot: Vector3, facing: Vector3) -> void:
+	if get_alive_strength() > 0:
+		execute_move(spot, facing, true)
+
+
+## Ein Soldat ist gefallen: Beobachter informieren. Ist der ganze Trupp
+## gefallen, meldet er sich beim [code]SquadRegistry[/code] ab (Truppleiste,
+## Icons, Höchstzahl der Trupps); die Gefallenen bleiben liegen.
 func _on_soldier_died() -> void:
 	roster_changed.emit()
+	if get_alive_strength() == 0:
+		set_selected(false)
+		SquadRegistry.unregister(self)
 
 
 ## Liefert alle Deckungsplätze der Szene.

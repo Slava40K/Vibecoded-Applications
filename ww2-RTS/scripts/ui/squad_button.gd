@@ -40,6 +40,12 @@ func get_squad() -> Squad:
 	return _squad
 
 
+## Setzt die angezeigte Zifferntaste (nach dem Wegfall eines Trupps).
+func set_hotkey(hotkey: int) -> void:
+	_hotkey = hotkey
+	_refresh_text()
+
+
 ## Zeigt Schnelltaste, Name, Stärke und Feuerbefehl, z. B.
 ## "1  1. Trupp  (8/10)" und darunter "Feuer halten" oder "Ziel: Feind 1".
 func _refresh_text() -> void:

@@ -87,6 +87,8 @@ var _health: SoldierHealth = SoldierHealth.new()
 var _combat: SoldierCombat
 ## Handgranaten (wird in [method _ready] erzeugt).
 var _grenadier: SoldierGrenadier
+## Handgranaten beim Eintreffen (vom [SquadBuilder] je Trupptyp gesetzt).
+var _starting_grenades: int = SoldierGrenadier.START_COUNT
 ## Restzeit (s), in der sich der Soldat vor einer Granate flach hingeworfen hat.
 var _dive_left: float = 0.0
 ## Granaten, vor denen der Soldat schon reagiert hat: gerundete Landestelle ->
@@ -125,6 +127,21 @@ func configure(faction: Faction.Id, role: SoldierRole.Id, weapon: WeaponData, sq
 	_role = role
 	_weapon = weapon
 	_squad = squad
+
+
+## Setzt die Zahl der Handgranaten beim Eintreffen (vor dem Einfügen).
+func set_starting_grenades(count: int) -> void:
+	_starting_grenades = maxi(0, count)
+
+
+## Liefert die Zahl der Handgranaten beim Eintreffen.
+func get_starting_grenades() -> int:
+	return _starting_grenades
+
+
+## Liefert den Trupptyp des eigenen Trupps oder [code]null[/code].
+func get_squad_type() -> SquadType:
+	return _squad.get_squad_type() if is_instance_valid(_squad) else null
 
 
 ## Baut Kollision, Wegfindung, Modell und Auswahlring auf und startet im Zustand "Bereit".
@@ -365,7 +382,8 @@ func _evade_grenade(point: Vector3, data: GrenadeData, time_left: float) -> void
 ## Erhöht die Niederhaltung um [param amount] (knappe Fehlschüsse).
 func add_suppression(amount: float) -> void:
 	if is_alive():
-		_combat.add_suppression(amount)
+		var type := get_squad_type()
+		_combat.add_suppression(amount * (type.suppression_factor if type else 1.0))
 
 
 ## Liefert [code]true[/code], solange der Soldat lebt.

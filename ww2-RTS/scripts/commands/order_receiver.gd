@@ -56,3 +56,9 @@ extends RefCounted
 
 ## Liefert [code]true[/code], wenn der Empfänger keine ansprechbaren Einheiten enthält.
 @abstract func is_empty() -> bool
+
+
+## Pionierarbeit ([constant Squad.TASK_BUILD] oder [constant Squad.TASK_CLEAR]).
+## Nicht abstrakt: Empfänger ohne Pioniere tun nichts.
+func receive_engineering(_task: StringName) -> void:
+	pass

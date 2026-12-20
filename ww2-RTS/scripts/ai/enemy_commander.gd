@@ -3,45 +3,110 @@ extends Node
 ## Führt alle Trupps einer computergesteuerten Partei.
 ##
 ## Jeder Trupp hat seine eigene [SquadAI]; der Kommandeur stimmt sie ab:
-## - Ziel ist die Flagge ([CapturePoint]).
-## - Feuer und Bewegung: Kennt irgendein Trupp Gegner, springt immer nur ein
-##   Trupp, während die anderen aus der Deckung Feuerschutz geben
+## - Ziele sind die Flaggen ([CapturePoint]). Jeder Trupp bekommt eine
+##   eigene Flagge ([method SquadAI.set_objective]): Angegriffen wird die
+##   nächste Flagge, die nicht sicher in eigener Hand ist. Eine eingenommene
+##   Flagge hält ein Trupp; weitere Trupps dort ziehen zur nächsten. Hat ein
+##   Trupp seine Flagge sicher und greift kein anderer an, zieht er selbst
+##   weiter ([method _reassign]). Gehören alle Flaggen der KI, bekommt jede
+##   Flagge ohne Halter einen Trupp von einer Flagge mit mehreren.
+## - Feuer und Bewegung: Kennt ein Trupp mit derselben Flagge Gegner, springt
+##   immer nur einer, während die anderen aus der Deckung Feuerschutz geben
 ##   ([method may_bound]). Ohne Feindberührung rücken alle zugleich vor.
-## - Jeder Trupp bekommt eine eigene Angriffsbahn ([constant LANE_SPACING]
-##   seitlich versetzt), damit die Trupps nicht in dieselbe Deckung drängen
-##   und die Flagge von zwei Seiten fassen.
+## - Trupps mit derselben Flagge bekommen eigene Angriffsbahnen
+##   ([constant LANE_SPACING] seitlich versetzt), damit sie nicht in dieselbe
+##   Deckung drängen und die Flagge von zwei Seiten fassen.
+## - Verstärkung: Der Kommandeur kauft mit den Nachschubpunkten seiner
+##   Partei Trupps nach einem festen Plan ([constant PURCHASE_PLAN]) und
+##   übernimmt eintreffende Trupps ([signal ReinforcementManager.squad_arrived]).
 ## - Die KI startet erst, wenn die Wegfindung fertig ist, und nach
 ##   [member start_delay] Sekunden.
 
 ## Seitlicher Abstand der Angriffsbahnen (m).
 const LANE_SPACING: float = 20.0
+## Abstand der Neuverteilung der Ziele (s).
+const REASSIGN_INTERVAL: float = 5.0
+## Abstand der Kaufentscheidungen (s).
+const PURCHASE_INTERVAL: float = 3.0
+## Reihenfolge der Käufe (wiederholt sich): vor allem Schützen, dazu
+## Spezialisten. Der Kommandeur spart jeweils auf den nächsten Eintrag.
+const PURCHASE_PLAN: Array[StringName] = [&"rifle", &"assault", &"mg", &"rifle", &"sniper", &"at",
+	&"rifle", &"elite", &"recon", &"assault", &"pioneer", &"mg"]
 
 ## Wartezeit nach dem Start der Karte (s).
 @export var start_delay: float = 5.0
 
 ## Die gesteuerten Trupps.
 var _ais: Array[SquadAI] = []
-## Das Ziel.
-var _objective: CapturePoint
+## Alle Flaggen.
+var _objectives: Array[CapturePoint] = []
 ## Läuft die KI schon?
 var _running: bool = false
+## Partei der KI (aus dem ersten Trupp bzw. [method set_reinforcements]).
+var _faction: int = -1
+## Verstärkungssystem oder [code]null[/code] (dann kauft die KI nichts).
+var _reinforcements: ReinforcementManager = null
+## Sammelpunkt für nachgekaufte Trupps (Rückzug).
+var _default_rally: Vector3 = Vector3.ZERO
+## Hat die KI schon einen Sammelpunkt?
+var _has_rally: bool = false
+## Nächster Eintrag in [constant PURCHASE_PLAN].
+var _plan_index: int = 0
+## Restzeiten (s).
+var _reassign_left: float = 0.0
+var _purchase_left: float = 0.0
 
 
-## Legt das Ziel fest.
+## Legt eine einzelne Flagge als Ziel fest (wie bisher).
 func set_objective(objective: CapturePoint) -> void:
-	_objective = objective
+	set_objectives([objective])
+
+
+## Legt alle Flaggen als mögliche Ziele fest.
+func set_objectives(objectives: Array[CapturePoint]) -> void:
+	_objectives = objectives.duplicate()
+
+
+## Verbindet die KI mit dem Verstärkungssystem: sie kauft für [param faction]
+## Trupps und übernimmt die eintreffenden.
+func set_reinforcements(manager: ReinforcementManager, faction: Faction.Id) -> void:
+	_reinforcements = manager
+	_faction = faction
+	manager.squad_arrived.connect(_on_squad_arrived)
+
+
+## Setzt den Rückzugs-Sammelpunkt für Trupps, die über die Verstärkung kommen.
+func set_default_rally(rally: Vector3) -> void:
+	_default_rally = rally
+	_has_rally = true
 
 
 ## Übernimmt [param squad] mit dem Rückzugs-Sammelpunkt [param rally].
 func add_squad(squad: Squad, rally: Vector3) -> SquadAI:
+	if _faction < 0:
+		_faction = squad.get_faction()
+	if not _has_rally:
+		_default_rally = rally
+		_has_rally = true
 	var ai := SquadAI.new(squad, self, rally)
 	_ais.append(ai)
+	if _running:
+		_assign_new(ai)
+		_assign_lanes()
 	return ai
 
 
-## Liefert das Ziel oder [code]null[/code].
+## Liefert die erste Flagge oder [code]null[/code] (ältere Aufrufer).
 func get_objective() -> CapturePoint:
-	return _objective if is_instance_valid(_objective) else null
+	for objective in _objectives:
+		if is_instance_valid(objective):
+			return objective
+	return null
+
+
+## Liefert alle Flaggen.
+func get_objectives() -> Array[CapturePoint]:
+	return _objectives
 
 
 ## Liefert die KIs der Trupps.
@@ -51,6 +116,8 @@ func get_squad_ais() -> Array[SquadAI]:
 
 ## Startet die KI (nach Wegfindung und Wartezeit).
 func start() -> void:
+	for ai in _ais:
+		_assign_new(ai)
 	_assign_lanes()
 	if start_delay > 0.0:
 		await get_tree().create_timer(start_delay, false).timeout
@@ -58,39 +125,200 @@ func start() -> void:
 
 
 ## Liefert [code]true[/code], wenn [param asker] jetzt springen darf
-## (siehe Klassenbeschreibung).
+## (siehe Klassenbeschreibung; nur Trupps mit derselben Flagge zählen).
 func may_bound(asker: SquadAI) -> bool:
+	var group := _group_of(asker.get_objective())
 	var contact := false
-	for ai in _ais:
-		if ai.get_squad().get_alive_strength() > 0 and not ai.threats().is_empty():
+	for ai in group:
+		if not ai.threats().is_empty():
 			contact = true
 			break
 	if not contact:
 		return true
-	for ai in _ais:
-		if ai != asker and ai.get_squad().get_alive_strength() > 0 and ai.get_state().is_bounding(ai):
+	for ai in group:
+		if ai != asker and ai.get_state().is_bounding(ai):
 			return false
 	return true
 
 
-## Verteilt die Bahnen gleichmäßig um die Mitte (zwei Trupps: −10 m und +10 m),
-## geordnet nach der seitlichen Lage der Sammelpunkte, damit sich die Wege
-## der Trupps nicht kreuzen.
-func _assign_lanes() -> void:
-	var objective := get_objective()
-	if objective == null:
-		return
-	var ordered := _ais.duplicate()
-	ordered.sort_custom(func(a: SquadAI, b: SquadAI) -> bool:
-		return a.lateral_of(a.get_rally()) < b.lateral_of(b.get_rally()))
-	var count := ordered.size()
-	for i in count:
-		(ordered[i] as SquadAI).set_lane_offset((i - (count - 1) / 2.0) * LANE_SPACING)
-
-
-## Lässt jede Trupp-KI im Takt entscheiden.
+## Lässt jede Trupp-KI im Takt entscheiden, verteilt die Ziele neu und kauft.
 func _physics_process(delta: float) -> void:
 	if not _running:
 		return
+	_reassign_left -= delta
+	if _reassign_left <= 0.0:
+		_reassign_left = REASSIGN_INTERVAL
+		_reassign()
+	_purchase_left -= delta
+	if _purchase_left <= 0.0:
+		_purchase_left = PURCHASE_INTERVAL
+		_purchase()
 	for ai in _ais:
 		ai.update(delta)
+
+
+# ================================================================ Ziele
+
+## Liefert die lebenden KIs, deren Ziel [param objective] ist.
+func _group_of(objective: CapturePoint) -> Array[SquadAI]:
+	var result: Array[SquadAI] = []
+	for ai in _living():
+		if ai.get_objective() == objective:
+			result.append(ai)
+	return result
+
+
+## Liefert die KIs mit lebenden Soldaten.
+func _living() -> Array[SquadAI]:
+	var result: Array[SquadAI] = []
+	for ai in _ais:
+		if is_instance_valid(ai.get_squad()) and ai.get_squad().get_alive_strength() > 0:
+			result.append(ai)
+	return result
+
+
+## Liefert [code]true[/code], wenn [param objective] sicher in eigener Hand ist.
+func _is_secure(objective: CapturePoint) -> bool:
+	return objective.get_owner_faction() == _faction and not objective.is_contested()
+
+
+## Liefert die Flaggen, die angegriffen werden müssen.
+func _targets() -> Array[CapturePoint]:
+	var result: Array[CapturePoint] = []
+	for objective in _objectives:
+		if is_instance_valid(objective) and not _is_secure(objective):
+			result.append(objective)
+	return result
+
+
+## Liefert die Flagge aus [param candidates], die [param from] am nächsten liegt.
+static func _nearest(candidates: Array[CapturePoint], from: Vector3) -> CapturePoint:
+	var best: CapturePoint = null
+	var best_distance := INF
+	for objective in candidates:
+		var distance := objective.global_position.distance_to(from)
+		if distance < best_distance:
+			best_distance = distance
+			best = objective
+	return best
+
+
+## Gibt einer neuen KI ein Ziel: die nächste anzugreifende Flagge, sonst die
+## eigene Flagge, die dem Gegner am nächsten liegt (dort wird zuerst angegriffen).
+func _assign_new(ai: SquadAI) -> void:
+	var targets := _targets()
+	if not targets.is_empty():
+		ai.set_objective(_nearest(targets, ai.get_squad().get_center()))
+		return
+	var front: CapturePoint = null
+	var front_distance := -INF
+	for objective in _objectives:
+		if not is_instance_valid(objective):
+			continue
+		var distance := objective.global_position.distance_to(_default_rally)
+		if distance > front_distance:
+			front_distance = distance
+			front = objective
+	ai.set_objective(front)
+
+
+## Verteilt die Ziele neu (siehe Klassenbeschreibung).
+func _reassign() -> void:
+	var targets := _targets()
+	if targets.is_empty():
+		_balance_defenders()
+		return
+	var living := _living()
+	var attackers := 0
+	for ai in living:
+		if ai.get_objective() == null or targets.has(ai.get_objective()):
+			attackers += 1
+	var changed := false
+	var defenders: Dictionary = {}  # Flagge -> schon ein Halter
+	for ai in living:
+		var objective := ai.get_objective()
+		if objective != null and targets.has(objective):
+			continue
+		if objective == null or defenders.has(objective) or attackers == 0:
+			ai.set_objective(_nearest(targets, ai.get_squad().get_center()))
+			attackers += 1
+			changed = true
+		else:
+			defenders[objective] = true
+	if changed:
+		_assign_lanes()
+
+
+## Alle Flaggen sind in eigener Hand: Flaggen ohne Halter bekommen den
+## nächsten Trupp von einer Flagge, die mehrere Halter hat.
+func _balance_defenders() -> void:
+	var groups: Dictionary = {}
+	for objective in _objectives:
+		if is_instance_valid(objective):
+			groups[objective] = _group_of(objective)
+	var changed := false
+	for objective: CapturePoint in groups:
+		if not (groups[objective] as Array).is_empty():
+			continue
+		var best: SquadAI = null
+		var best_distance := INF
+		for other: CapturePoint in groups:
+			var group: Array = groups[other]
+			if group.size() < 2:
+				continue
+			for ai: SquadAI in group:
+				var distance := ai.get_squad().get_center().distance_to(objective.global_position)
+				if distance < best_distance:
+					best_distance = distance
+					best = ai
+		if best:
+			(groups[best.get_objective()] as Array).erase(best)
+			best.set_objective(objective)
+			(groups[objective] as Array).append(best)
+			changed = true
+	if changed:
+		_assign_lanes()
+
+
+## Verteilt die Bahnen je Flagge gleichmäßig um die Mitte (zwei Trupps: −10 m
+## und +10 m), geordnet nach der seitlichen Lage der Trupps, damit sich ihre
+## Wege nicht kreuzen.
+func _assign_lanes() -> void:
+	var groups: Dictionary = {}
+	for ai in _living():
+		var objective := ai.get_objective()
+		if objective == null:
+			continue
+		if not groups.has(objective):
+			groups[objective] = []
+		groups[objective].append(ai)
+	for objective: CapturePoint in groups:
+		var ordered: Array = groups[objective]
+		ordered.sort_custom(func(a: SquadAI, b: SquadAI) -> bool:
+			return a.lateral_of(a.get_squad().get_center()) < b.lateral_of(b.get_squad().get_center()))
+		var count := ordered.size()
+		for i in count:
+			(ordered[i] as SquadAI).set_lane_offset((i - (count - 1) / 2.0) * LANE_SPACING)
+
+
+# ================================================================ Verstärkung
+
+## Kauft den nächsten Trupp des Plans, sobald die Punkte reichen.
+func _purchase() -> void:
+	if _reinforcements == null or _faction < 0:
+		return
+	var type_id := PURCHASE_PLAN[_plan_index % PURCHASE_PLAN.size()]
+	if _reinforcements.check_request(_faction, type_id) != ReinforcementManager.OK:
+		return
+	if _reinforcements.request(_faction, type_id):
+		_plan_index += 1
+
+
+## Ein Trupp ist eingetroffen: eigene übernehmen.
+func _on_squad_arrived(squad: Squad) -> void:
+	if squad.get_faction() != _faction or squad.is_player_controlled():
+		return
+	for ai in _ais:
+		if ai.get_squad() == squad:
+			return
+	add_squad(squad, _default_rally if _has_rally else squad.get_center())

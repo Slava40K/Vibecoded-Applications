@@ -150,10 +150,17 @@ func build(faction: int, weapon_id: StringName) -> void:
 
 	_weapon_holder = _pivot(_torso, HOLD_LOW[0])
 	_build_weapon(_weapon_holder, weapon_id)
-	var length: float = Weapons.get_data(weapon_id)["length"]
+	var length := weapon_length(weapon_id)
 	_grips[1] = Vector3(0.0, -0.04, 0.02)                        # rechte Hand am Griff
 	_grips[0] = Vector3(0.0, -0.03, -minf(0.42, length * 0.4))   # linke Hand vorne am Schaft
 	_last_yaw = global_rotation.y if is_inside_tree() else 0.0
+
+
+## Länge der Waffe in Metern: aus den Spieldaten, sonst aus der Tabelle der Modelle.
+static func weapon_length(weapon_id: StringName) -> float:
+	if Weapons.has_weapon(weapon_id):
+		return Weapons.get_data(weapon_id)["length"]
+	return SoldierMeshes.WEAPON_LENGTHS.get(weapon_id, 1.1)
 
 
 func _part(parent: Node3D, name: StringName, u: Dictionary) -> MeshInstance3D:
@@ -165,8 +172,7 @@ func _part(parent: Node3D, name: StringName, u: Dictionary) -> MeshInstance3D:
 
 
 func _build_weapon(parent: Node3D, weapon_id: StringName) -> void:
-	var data := Weapons.get_data(weapon_id)
-	var length: float = data["length"]
+	var length := weapon_length(weapon_id)
 	var rear := 0.25           # Kolbenende liegt hinter dem Halter (+Z)
 	var front := rear - length # Mündung (-Z)
 	_muzzle = _pivot(parent, Vector3(0.0, 0.015, front))

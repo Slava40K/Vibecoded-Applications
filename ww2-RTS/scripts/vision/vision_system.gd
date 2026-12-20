@@ -103,7 +103,9 @@ func _scan(viewer: Soldier) -> void:
 ## Prüfung sieht: bereits entdeckte Ziele werden verfolgt, solange die
 ## Sichtlinie besteht; neue Ziele werden ausgewürfelt.
 func _sees(viewer: Soldier, target: Soldier, knowledge: SquadKnowledge, eye: Vector3, viewer_peek: float) -> bool:
-	var distance := viewer.global_position.distance_to(target.global_position)
+	# Trupptypen: Späher sehen weiter, Getarnte werden später entdeckt. Beides
+	# wirkt wie eine kürzere bzw. längere Entfernung (auch auf die Obergrenze).
+	var distance := viewer.global_position.distance_to(target.global_position) / _range_factor(viewer, target)
 	var tracking := knowledge.is_current(target, _now)
 	var reach := _model.tracking_reach(target) if tracking else _model.max_reach(target)
 	if distance > reach:
@@ -114,3 +116,16 @@ func _sees(viewer: Soldier, target: Soldier, knowledge: SquadKnowledge, eye: Vec
 	if visibility < VisionConfig.MIN_VISIBILITY:
 		return false
 	return tracking or _rng.randf() < _model.detection_chance(distance, target, visibility)
+
+
+## Liefert den Faktor auf die Sichtweite von [param viewer] auf [param target]
+## aus den Trupptypen ([member SquadType.spotting] × [member SquadType.concealment]).
+static func _range_factor(viewer: Soldier, target: Soldier) -> float:
+	var factor := 1.0
+	var viewer_type := viewer.get_squad_type()
+	if viewer_type:
+		factor *= viewer_type.spotting
+	var target_type := target.get_squad_type()
+	if target_type:
+		factor *= target_type.concealment
+	return maxf(factor, 0.05)
