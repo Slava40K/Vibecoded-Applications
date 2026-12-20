@@ -278,3 +278,73 @@ Alle roten Tests in den Läufen 1 bis 3 sind echte Funde (unten). Rund 2 Minuten
 ## Geänderte Dateien
 
 Nur unter `tests/`. Am Spielcode wurde nichts geändert. `tests/.tmp_append.md` (leeres Überbleibsel) wurde entfernt.
+
+
+# Runde 6 (20.12.2026 nachmittags): Flagge, Punkte, Gegner-KI und Kartengenerator
+
+Stand: Branch `sync/stand-runde6` (Commit 03a4128, lokaler Stand vom 20.12., 12:18).
+
+| Stand | Tests | grün | rot | Laufzeitfehler | übersprungen |
+|---|---|---|---|---|---|
+| Ausgangslage | 648 | 634 | 10 | 3 | 1 |
+| nach Anpassung und neuen Tests, Lauf 1 | 755 | 744 | 8 | 2 | 1 |
+| Lauf 2 | 754 | 743 | 8 | 2 | 1 |
+| Lauf 3 | 754 | 744 | 7 | 2 | 1 |
+| nach den Korrekturen der Agenten (51b445b), Lauf 1 | 758 | 756 | 1 | 0 | 1 |
+| Lauf 2 | 758 | 756 | 1 | 0 | 1 |
+
+Lauf 1 enthielt noch die alten Graben-Tests (drei statt zwei). Der sporadische Fehler in Lauf 2 (`test_retargets_immediately_when_target_dies`) war ein Testproblem und ist behoben. Alle übrigen roten Tests sind echte Befunde (siehe unten).
+
+## Angepasste Tests
+
+- **Schießen in Bewegung:** `RealisticHitChance.SHOOTER_MOVING` gibt es nicht mehr; `test_hit_chance.gd` rechnet mit `WeaponData.moving_fire_factor`. In `test_run_and_halt.gd` prüft der Renner-Test das MG (schießt nie in Bewegung), der Geher-Test bekommt den Gegner gemeldet.
+- **Ausweichen:** `test_squad_move_skips_detached` erlaubt 0,5 m Versatz (SoldierSeparation).
+- **Sicht:** Startabstand nur noch "> 1,5 × MAX_SIGHT_RANGE" (Karte jetzt 860 m); Sichttests rechnen mit `_sure(STAND)`.
+- **Gräben:** Die Gräben gräbt der Kartengenerator ins hügelige Gelände (Sohle 1,2 m unter dem Gelände an der Grabenmitte). Geprüft wird über die hohen Deckungen unter `TrenchCover`: auf der Sohle, im Mittel 1,2 m und überall mindestens 0,5 m tief, Wand davor mindestens 1,2 m über der Sohle. Hangprüfung ohne Graben-Ausnahme.
+- **Gegner im Graben:** ersetzt durch "Sammelpunkte der KI liegen im Graben" und den Start an EnemySquad1/2 (`test_conquest_map.gd`).
+- **Testrahmen:** `map_case.gd` wartet nach `nav_ready` in Echtzeit, bis das Server-Netz an jeder Kachel liegt (Befund N2). Doppelte Deckungspunkte werden mit Namen gemeldet.
+- **Kampf:** `test_retargets_immediately_when_target_dies` tötet erst, wenn der Trupp zwei Gegner kennt.
+
+## Neue Tests (110)
+
+| Datei | Tests | Inhalt |
+|---|---|---|
+| `integration/test_conquest.gd` | 25 | CapturePoint (Radius und Höhe, 20 s Eroberung, mehr Soldaten bis 4, umkämpft, erst neutralisieren, abgewehrter Angriff, kein Verfall, Signale und GameEvents, echte Zählung lebender Soldaten, Optik), ConquestRules (Punkte je Sekunde, Sieg bei 300, nur einmal, Ausschalten, eigenständiger Überlebender), ObjectiveHud (Texte, Punkte, Ende-Anzeige, Pause) |
+| `integration/test_enemy_ai.gd` | 25 | SquadAI-Zustände und Übergänge, Rückzugsschwellen (8 und 12 Mann), Sammeln 40 s, zu schwache Trupps, EnemyCommander (Feuer und Bewegung, Angriffsbahnen), CoverBoundSelector (Ziel in Reichweite, Anmarsch 70 m, Deckung 12–45 m mit 8 m Fortschritt, Gefahr, besetzte Deckung, offenes Feld 30 m, Deckung in der Nähe) |
+| `integration/test_soldier_separation.gd` | 10 | Radien im Stand und Lauf, nur seitlich an Stehenden vorbei, Stockwerke, Gefallene, Deckung, Höchstgeschwindigkeit, Trupp ohne Überlappung |
+| `unit/test_moving_fire.gd` | 7 | MOVING_FIRE vollständig, MG nur im Stand, Faktoren je Gattung, moving_range, MP am besten, Gewehr ca. 100 m |
+| `integration/test_target_selection.gd` | +3 | Zielwahl in Bewegung bis moving_range, im Stand volle Reichweite, MG in Bewegung ohne Ziel |
+| `system/test_conquest_map.gd` | 9 | Start an den Markern, Flagge am Marker und auf dem Netz, gleich weit zur Flagge, genug Deckung im Radius, Regeln und Anzeige verbunden, KI führt beide Trupps, KI rückt vor, Hilfefenster, Marker wie in karte.json |
+| `system/test_controls_and_hud.gd` | +4 | Einzel-Icon (erscheint, Klick und Shift-Klick, verschwindet beim Eingliedern und Tod, nicht für Gegner) |
+| `unit/test_help_text.gd` | 5 | Hilfetext passt zu Radius, Punkten, Sichtweiten, Gewehr in Bewegung, Wurfweite und Tasten |
+| `unit/test_graphics_contracts.gd` | +3 | Fahne: Vertrag, Tuchhöhe, Farbe |
+| `integration/test_audio_events.gd` | +3 | Flaggen- und Rundenend-Klänge vorhanden und richtig zugeordnet |
+| `integration/test_nav_tiles.gd` | +1 | nav_ready erst, wenn jede Kachel abfragbar ist (N2) |
+| Unentschieden | +4 | beide Seiten zugleich ausgelöscht: match_ended(−1, draw), keine Punkte danach, HUD "Unentschieden", Ton weder Sieg noch Niederlage |
+
+Außerdem von Hand geprüft: Ein Neubau mit `tools/map_builder/build_map.py` aus `maps_src/test_map` ergibt Byte für Byte die eingecheckte Szene und das Gelände.
+
+## Befunde
+
+Bestätigt behoben: G1, G2, N1, A1 (Runde 5). K2 (Runde 5) ist durch N2 erklärt.
+
+### Mittel
+- **N2 (Gameplay-Logic, `scripts/world/nav_region.gd`, `_apply_tile`).** `nav_ready` kommt direkt nach dem Zuweisen der letzten Kachel, bevor der NavigationServer sie übernommen hat. Beim Signal fehlte auf der Karte der Streifen x > 300 m, in einer frischen Welt das ganze Netz. Vorschlag: auf `NavigationServer3D.map_changed` warten. Test: `test_nav_ready_means_every_tile_is_queryable`.
+- **K4 (Terrain-Builder).** 23 hohe Graben-Deckungen ohne Wand in Blickrichtung (meist in eine Sappe oder einen Ausgang gerichtet); ein Stehender ist dort ungedeckt. Test: `test_trench_wall_in_front_of_fire_positions`.
+- **P1 (Graphics-Modelling, offen seit Runde 5).** `pixel_fx.gd:129`. Tests: `test_pixel_fx.gd`.
+- **F1 (Audio-Design, offen seit Runde 4).** Stimmen für run, stop, rejoin fehlen.
+
+### Niedrig
+- **K3 (Terrain-Builder).** FlagCover verdoppelt die Deckungspunkte von Sandbags8–11 (8 Paare). Test: `test_cover_points_valid`.
+- **K5 (Terrain-Builder).** Cover157 (0,26 m) und Cover213 (0,32 m) kaum vertieft. Test: `test_trench_floor_about_1_2_m_below_ground`.
+- **K1 (offen).** Fence46 und Fence93 nicht am Boden. Test: `test_destructibles_valid`.
+- **H1 (Gameplay-Logic).** Taste R (Eingliedern) fehlt im Hilfetext. Test: `test_help_lists_the_player_keys`.
+- Hinweise ohne Test: gleichzeitiges Ausschalten beider Seiten ergibt immer Sieg Sowjetisch; `SoldierSeparation._tie_breaker` ist nicht gegenläufig.
+
+## Gegenprüfung nach den Korrekturen (Branch-Stand 51b445b)
+
+Behoben und grün: N2 und H1 (Gameplay-Logic, dazu Unentschieden und gegenläufiger Tie-Breaker), K1, K3, K4, K5 (Terrain-Builder, FlagCover entfällt, 265 Grabenplätze), P1 (Graphics-Modelling), F1 (Audio-Design). Der Flaggen-Test verlangt kein FlagCover mehr, nur mindestens vier Deckungsplätze im Radius.
+
+Zwischendurch gefunden und behoben: **A2 (Audio-Design, `game_event_sound_mapper.gd`, `_on_match_ended`).** Beim Unentschieden (winner −1) spielte die Niederlagen-Fanfare. Test: `test_draw_plays_neither_victory_nor_defeat`.
+
+Endstand (Branch-Stand 6c660aa): **758 Tests, 757 grün, 0 rot, 1 übersprungen.** Keine offenen Befunde aus Runde 6.

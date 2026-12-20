@@ -567,3 +567,80 @@ func test_picker_rects() -> void:
 	assert_eq(picker.squads_in_rect(Rect2(0, 0, 5, 5)).size(), 0, "leerer Rahmen")
 	var all := _rect_around(s1.alive_soldiers() + s2.alive_soldiers())
 	assert_eq(picker.squads_in_rect(all).size(), 2, "großer Rahmen: beide Trupps")
+
+
+# --- Runde 6: Icon für eigenständige Soldaten (SoldierIcon) -------------------------------------
+
+func _soldier_icon(s: Soldier) -> SoldierIcon:
+	return _icons()._soldier_icons.get(s) as SoldierIcon
+
+
+func _left_click_on(icon: SoldierIcon, shift: bool = false) -> void:
+	icon._gui_input(_mouse(MOUSE_BUTTON_LEFT, icon.size / 2.0, true, false, shift))
+
+
+func test_detached_soldier_gets_an_icon() -> void:
+	var s: Soldier = s1.alive_soldiers()[3]
+	assert_null(_soldier_icon(s), "eingegliedert: kein Einzel-Icon")
+	s1.set_member_detached(s, true)
+	await wait_frames(3)
+	var icon := _soldier_icon(s)
+	assert_not_null(icon, "eigenständig: Einzel-Icon")
+	if icon == null:
+		return
+	assert_eq(icon.get_soldier(), s, "Icon gehört zum Soldaten")
+	assert_true(icon.visible, "sichtbar")
+	assert_eq(icon._tag, s1.get_display_name().left(1), "zeigt die Truppnummer")
+	assert_true(icon.tooltip_text.contains(s1.get_display_name()), "Tooltip nennt den Trupp")
+	var expected := camera().unproject_position(s.global_position + Vector3.UP * SquadIconLayer.SOLDIER_ICON_HEIGHT)
+	assert_true((icon.position + icon.size / 2.0).distance_to(expected) < 2.0, "über dem Soldaten")
+
+
+func test_soldier_icon_click_selects_only_him() -> void:
+	var a: Soldier = s1.alive_soldiers()[3]
+	var b: Soldier = s2.alive_soldiers()[2]
+	s1.set_member_detached(a, true)
+	s2.set_member_detached(b, true)
+	sel.select_only(s1)
+	await wait_frames(3)
+	_left_click_on(_soldier_icon(a))
+	assert_eq(sel.get_soldiers(), [a] as Array[Soldier], "Klick: nur dieser Soldat")
+	assert_false(sel.has(s1), "Trupp nicht mehr gewählt")
+	_left_click_on(_soldier_icon(b), true)
+	assert_eq(sel.get_soldiers().size(), 2, "Shift + Klick nimmt dazu")
+	await wait_frames(2)
+	assert_true(_soldier_icon(a)._selected and _soldier_icon(b)._selected, "beide Icons leuchten")
+	_left_click_on(_soldier_icon(a), true)
+	assert_eq(sel.get_soldiers(), [b] as Array[Soldier], "Shift + Klick nimmt wieder heraus")
+	await wait_frames(2)
+	assert_false(_soldier_icon(a)._selected, "Icon nicht mehr hervorgehoben")
+
+
+func test_soldier_icon_disappears_on_rejoin_and_death() -> void:
+	var a: Soldier = s1.alive_soldiers()[3]
+	var b: Soldier = s1.alive_soldiers()[4]
+	s1.set_member_detached(a, true)
+	s1.set_member_detached(b, true)
+	await wait_frames(3)
+	assert_not_null(_soldier_icon(a), "Vorbedingung: Icon A")
+	s1.set_member_detached(a, false)
+	await wait_frames(3)
+	assert_null(_soldier_icon(a), "eingegliedert: Icon weg")
+	var icon_b := _soldier_icon(b)
+	b.receive_hit(Vector3.FORWARD)
+	b.receive_hit(Vector3.FORWARD)
+	await wait_frames(3)
+	assert_null(_soldier_icon(b), "gefallen: Icon weg")
+	assert_true(not is_instance_valid(icon_b) or icon_b.is_queued_for_deletion(), "Icon wird freigegeben")
+	if is_instance_valid(icon_b):
+		icon_b._gui_input(_mouse(MOUSE_BUTTON_LEFT, Vector2.ONE, true))
+		assert_false(sel.get_soldiers().has(b), "Klick auf Gefallenen wählt nichts")
+
+
+func test_enemy_detached_soldiers_get_no_icon() -> void:
+	var enemy := enemy_squads()[0]
+	var e: Soldier = enemy.alive_soldiers()[0]
+	enemy.set_member_detached(e, true)
+	await wait_frames(3)
+	assert_null(_soldier_icon(e), "nur eigene Soldaten haben Einzel-Icons")
+	enemy.set_member_detached(e, false)

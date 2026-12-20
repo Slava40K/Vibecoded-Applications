@@ -4,7 +4,7 @@ extends HitChanceModel
 ##
 ## Chance = Grundgenauigkeit der Waffe
 ##        × Distanzfaktor  (siehe [method distance_factor])
-##        × Schützenfaktor (Haltung, Bewegung, Verwundung, Niederhalten)
+##        × Schützenfaktor (Haltung, Bewegung je Waffe, Verwundung, Niederhalten)
 ##        × Zielfaktor     (Haltung, Bewegung)
 ##        × Deckungsfaktor (1 − protection, wenn die Deckung zum Schützen zeigt)
 
@@ -12,8 +12,6 @@ extends HitChanceModel
 const SHOOTER_STANCE: Dictionary = { Stance.Id.STAND: 0.8, Stance.Id.CROUCH: 1.0, Stance.Id.PRONE: 1.2 }
 ## Größe des Ziels je Haltung (liegend am kleinsten).
 const TARGET_STANCE: Dictionary = { Stance.Id.STAND: 1.0, Stance.Id.CROUCH: 0.7, Stance.Id.PRONE: 0.4 }
-## Faktor, wenn der Schütze läuft.
-const SHOOTER_MOVING: float = 0.3
 ## Faktor, wenn das Ziel läuft (ein laufender Mensch ist größer, aber schwerer zu treffen).
 const TARGET_MOVING: float = 0.9
 ## Faktor für verwundete Schützen.
@@ -63,7 +61,7 @@ static func distance_factor(distance: float, weapon: WeaponData) -> float:
 func _shooter_factor(shooter: Soldier) -> float:
 	var factor: float = SHOOTER_STANCE[shooter.get_stance()]
 	if shooter.is_moving():
-		factor *= SHOOTER_MOVING
+		factor *= shooter.get_weapon().moving_fire_factor(shooter.is_running())
 	if shooter.is_wounded():
 		factor *= SHOOTER_WOUNDED
 	factor *= 1.0 - SUPPRESSION_PENALTY * shooter.get_suppression()

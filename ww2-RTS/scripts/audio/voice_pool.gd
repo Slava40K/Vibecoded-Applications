@@ -66,6 +66,12 @@ func play_2d(cue: SoundCue, extra_db: float = 0.0) -> bool:
 	return true
 
 
+## Stoppt alle Klänge in der Welt; Klänge ohne Position laufen weiter.
+func stop_all_3d() -> void:
+	for player in _players_3d:
+		player.stop()
+
+
 ## Stoppt alle Klänge und gibt die Streams frei (beim Beenden des Spiels).
 func release_all() -> void:
 	for player: Node in _players_3d + _players_2d:

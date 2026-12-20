@@ -15,7 +15,8 @@ extends NavigationRegion3D
 ##    ([member NavigationRegion3D.navigation_mesh]) mit eigenem
 ##    Begrenzungsquader gerechnet ("backen", Hintergrund-Threads, höchstens
 ##    [member _max_parallel_bakes] gleichzeitig).
-## 3. Sind alle Kacheln einmal fertig, werden [signal nav_ready] und
+## 3. Sind alle Kacheln einmal fertig und vom NavigationServer übernommen
+##    (nächster Abgleich der Karte), werden [signal nav_ready] und
 ##    [signal GameEvents.navigation_ready] gesendet.
 ##
 ## Änderungen der Karte (Entwurfsmuster [b]Observer[/b]):
@@ -31,6 +32,10 @@ extends NavigationRegion3D
 ## Wird einmal gesendet, wenn alle Kacheln zum ersten Mal fertig sind.
 signal nav_ready
 
+## Höchstens so viele Physikbilder auf den Abgleich der Karte warten.
+const MAX_SYNC_FRAMES: int = 120
+## Abstand (m), bis zu dem ein Prüfpunkt als von der Karte übernommen gilt.
+const SYNC_TOLERANCE: float = 0.5
 ## Kantenlänge einer Kachel in Metern (gleich den Gelände-Kacheln der Grafik).
 const TILE_SIZE: float = 100.0
 ## Rand in Metern, den jede Kachel über ihre Grenze hinaus mitbetrachtet,
@@ -49,6 +54,8 @@ var is_nav_ready: bool:
 		return _is_nav_ready
 
 var _is_nav_ready: bool = false
+## Wartet die Meldung gerade auf den Abgleich der Karte?
+var _announcing: bool = false
 ## Eingelesene Kollisionsgeometrie der gesamten Karte.
 var _source: NavigationMeshSourceGeometryData3D
 ## Gesamtbereich, über den die Kacheln gelegt werden.
@@ -111,7 +118,7 @@ func _initial_bake() -> void:
 	_parse_source()
 	_bounds = bake_bounds if bake_bounds.has_volume() else _source.get_bounds()
 	var first := _tile_of(_bounds.position)
-	var last := _tile_of(_bounds.end)
+	var last := _tile_of(_last_point_of(_bounds))
 	for x in range(first.x, last.x + 1):
 		for z in range(first.y, last.y + 1):
 			var coord := Vector2i(x, z)
@@ -201,10 +208,57 @@ func _apply_tile(coord: Vector2i, mesh: NavigationMesh) -> void:
 		_dirty_while_baking.erase(coord)
 		_queue.append(coord)
 	_start_next_bakes()
-	if not _is_nav_ready and _never_baked.is_empty():
-		_is_nav_ready = true
-		nav_ready.emit()
-		GameEvents.navigation_ready.emit()
+	if not _is_nav_ready and not _announcing and _never_baked.is_empty():
+		_announce_ready()
+
+
+## Meldet die fertige Wegfindung erst, wenn der NavigationServer jede Kachel
+## übernommen hat: Zugewiesene Netze gelten erst nach einem Abgleich der
+## Karte, und der läuft unabhängig von der Zuweisung. Geprüft wird je Kachel
+## ein Eckpunkt ihres Netzes; erst wenn die Karte ihn kennt, zählt die Kachel.
+## Vorher fänden Wegsuchen dort kein Netz.
+func _announce_ready() -> void:
+	_announcing = true
+	var map := get_world_3d().navigation_map
+	var pending: Array[Vector3] = []
+	for coord: Vector2i in _tiles:
+		var mesh: NavigationMesh = _tiles[coord].navigation_mesh
+		if mesh and mesh.get_polygon_count() > 0:
+			var region := _tiles[coord] as NavigationRegion3D
+			pending.append(region.global_transform * _probe_point(mesh, coord))
+	var frames := 0
+	while not pending.is_empty() and frames < MAX_SYNC_FRAMES:
+		await get_tree().physics_frame
+		frames += 1
+		if not is_inside_tree():
+			return
+		pending = pending.filter(func(point: Vector3) -> bool:
+			return NavigationServer3D.map_get_closest_point(map, point).distance_to(point) > SYNC_TOLERANCE)
+	_announcing = false
+	_is_nav_ready = true
+	nav_ready.emit()
+	GameEvents.navigation_ready.emit()
+
+
+## Liefert den Mittelpunkt des Polygons von [param mesh], das der Mitte der
+## Kachel [param coord] am nächsten liegt: ein Punkt, den nur diese Kachel
+## abdeckt (Eckpunkte am Rand teilt sie mit den Nachbarn).
+func _probe_point(mesh: NavigationMesh, coord: Vector2i) -> Vector3:
+	var middle := Vector3((coord.x + 0.5) * TILE_SIZE, 0.0, (coord.y + 0.5) * TILE_SIZE)
+	var vertices := mesh.get_vertices()
+	var best := Vector3.ZERO
+	var best_distance := INF
+	for index in mesh.get_polygon_count():
+		var polygon := mesh.get_polygon(index)
+		var center := Vector3.ZERO
+		for vertex in polygon:
+			center += vertices[vertex]
+		center /= polygon.size()
+		var distance := Vector2(center.x - middle.x, center.z - middle.z).length()
+		if distance < best_distance:
+			best_distance = distance
+			best = center
+	return best
 
 
 ## Kachelkoordinate eines Weltpunkts (x/z).
@@ -212,11 +266,18 @@ func _tile_of(point: Vector3) -> Vector2i:
 	return Vector2i(floori(point.x / TILE_SIZE), floori(point.z / TILE_SIZE))
 
 
+## Liefert den letzten Punkt, der noch in [param box] liegt: knapp vor dem
+## Ende, damit eine Karte bis genau 500 m nicht eine leere Kachelreihe
+## dahinter bekommt (das Ende einer Box gehört zur nächsten Kachel).
+static func _last_point_of(box: AABB) -> Vector3:
+	return box.end - Vector3(0.001, 0.0, 0.001)
+
+
 ## Alle vorhandenen Kacheln, die [param area] (plus Rand) berühren.
 func _tiles_touching(area: AABB) -> Array[Vector2i]:
 	var grown := area.grow(TILE_BORDER)
 	var first := _tile_of(grown.position)
-	var last := _tile_of(grown.end)
+	var last := _tile_of(_last_point_of(grown))
 	var result: Array[Vector2i] = []
 	for x in range(first.x, last.x + 1):
 		for z in range(first.y, last.y + 1):

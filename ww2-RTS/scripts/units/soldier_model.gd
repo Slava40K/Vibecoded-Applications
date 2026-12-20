@@ -68,7 +68,8 @@ const THROW_FOLLOW := Vector3(-0.06, 0.3, -0.36)
 const MAX_GIBS := 40
 const AIM_HOLD_TIME: float = 2.5
 
-static var _gibs: Array[Node3D] = []
+## Untypisiert: nach einem Weltwechsel können hier freigegebene Knoten liegen.
+static var _gibs: Array = []
 
 var _body: Node3D
 var _hips: Node3D
@@ -498,6 +499,7 @@ func play_death(direction: Vector3) -> void:
 		tween.tween_property(_torso, "rotation", Vector3(0.15, 0.0, randf_range(-0.2, 0.2)), 0.4)
 		for i in 2:
 			tween.tween_property(_thighs[i], "rotation:z", 0.15 * (-1.0 if i == 0 else 1.0), 0.4)
+		tween.chain().tween_callback(_settle_limbs)
 		return
 
 	var kind := randi() % 3
@@ -532,6 +534,51 @@ func play_death(direction: Vector3) -> void:
 		for i in 2:
 			tween.tween_property(_thighs[i], "rotation:x", 0.2, t).set_delay(delay)
 			tween.tween_property(_shins[i], "rotation:x", -0.5, t).set_delay(delay)
+	tween.chain().tween_callback(_settle_limbs)
+
+
+## Nach dem Fallen: Arme und Beine, die in die Luft ragen, auf den Boden legen.
+## Jedes Glied (Knochenachse lokal −Y) wird so gedreht, dass es waagerecht und
+## leicht nach unten zeigt; Kinder werden nach dem Elternteil berechnet.
+func _settle_limbs() -> void:
+	if _body == null or not is_inside_tree():
+		return
+	var along := _body.global_basis * Vector3.DOWN   # Richtung Füße
+	along.y = 0.0
+	if along.length_squared() < 0.01:
+		along = global_basis * Vector3.BACK
+	along = along.normalized()
+	var chains: Array = []
+	for i in 2:
+		chains.append([_upper_arms[i], _forearms[i]])
+		chains.append([_thighs[i], _shins[i]])
+	var nodes: Array[Node3D] = []
+	var saved: Array[Transform3D] = []
+	var targets: Array[Quaternion] = []
+	for chain in chains:
+		for node: Node3D in chain:
+			if not is_instance_valid(node) or not node.is_visible_in_tree():
+				continue
+			nodes.append(node)
+			saved.append(node.transform)
+			var d := (node.global_basis * Vector3.DOWN).normalized()
+			if d.y < -0.15:
+				targets.append(node.quaternion)
+				continue
+			var h := Vector3(d.x, 0.0, d.z)
+			h = h.normalized() if h.length_squared() > 0.04 else along
+			var goal := (h + Vector3(0.0, -0.15, 0.0)).normalized()
+			var rot := Basis(Quaternion(d, goal))
+			var gb := node.global_basis
+			node.global_basis = (rot * gb.orthonormalized()).scaled_local(gb.get_scale())
+			targets.append(node.quaternion)
+	for k in range(nodes.size() - 1, -1, -1):
+		nodes[k].transform = saved[k]
+	if nodes.is_empty():
+		return
+	var tw := create_tween().set_parallel(true)
+	for k in nodes.size():
+		tw.tween_property(nodes[k], "quaternion", targets[k], 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
 ## Wurfanimation (THROW_TIME s). Die Granate verlässt die Hand nach THROW_RELEASE s;
@@ -650,11 +697,12 @@ func dismember(part: StringName, direction: Vector3) -> bool:
 
 
 static func _register_gib(gib: Node3D) -> void:
+	_gibs = _gibs.filter(is_instance_valid)
 	_gibs.append(gib)
 	while _gibs.size() > MAX_GIBS:
-		var old: Node3D = _gibs.pop_front()
+		var old: Variant = _gibs.pop_front()
 		if is_instance_valid(old):
-			old.queue_free()
+			(old as Node).queue_free()
 	# Nach dem Liegenbleiben einfrieren, spart Physik-Rechenzeit (gebundene Methode:
 	# wird das Teil vorher entfernt, fällt die Verbindung von selbst weg)
 	gib.get_tree().create_timer(6.0).timeout.connect(gib.set.bind(&"freeze", true))

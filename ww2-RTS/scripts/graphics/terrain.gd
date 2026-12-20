@@ -22,6 +22,8 @@ const GRIME_SHADER: Shader = preload("res://assets/shaders/grime.gdshader")
 @export var tile_size: float = 100.0
 
 var _built: Array[Node] = []
+var _patch_size: float = 0.0
+var _patch_index: Dictionary = {}   # Vector2i -> TerrainData (gleich große, am Raster ausgerichtete Kacheln)
 
 
 func _ready() -> void:
@@ -34,6 +36,11 @@ func _ready() -> void:
 ## Bodenhöhe an der Weltposition (x, z). Außerhalb des Geländes: Randhöhe.
 func height_at(x: float, z: float) -> float:
 	var local := to_local(Vector3(x, 0.0, z))
+	if _patch_size > 0.0:
+		var key := Vector2i(floori(local.x / _patch_size), floori(local.z / _patch_size))
+		var hit: TerrainData = _patch_index.get(key)
+		if hit:
+			return hit.height_at(local.x, local.z) + global_position.y
 	for p in patches:
 		if p and p.contains(local.x, local.z):
 			return p.height_at(local.x, local.z) + global_position.y
@@ -46,11 +53,32 @@ func _build() -> void:
 	for n in _built:
 		n.queue_free()
 	_built.clear()
+	_index_patches()
 	if data:
 		_build_grid(data, tile_size)
 	for p in patches:
 		if p:
 			_build_grid(p, p.size)
+
+
+## Schnelle Suche nach der feinen Kachel unter einem Punkt (viele kleine Grabenkacheln).
+func _index_patches() -> void:
+	_patch_index.clear()
+	_patch_size = 0.0
+	var size := -1.0
+	for p in patches:
+		if p == null:
+			continue
+		if size < 0.0:
+			size = p.size
+		elif not is_equal_approx(size, p.size):
+			return   # unterschiedliche Größen: lineare Suche
+	if size <= 0.0:
+		return
+	for p in patches:
+		var key := Vector2i(floori((p.origin.x - p.size * 0.5) / size + 0.5), floori((p.origin.y - p.size * 0.5) / size + 0.5))
+		_patch_index[key] = p
+	_patch_size = size
 
 
 ## Baut ein Raster in Kacheln. Rasterzellen in [member TerrainData.holes] werden ausgelassen.
@@ -61,22 +89,44 @@ func _build_grid(d: TerrainData, tile: float) -> void:
 		return
 	var step := d.get_step()
 	var cells := maxi(1, int(round(tile / step)))
+	var hole_map := _hole_map(d)
 	var j0 := 0
 	while j0 < n - 1:
 		var i0 := 0
 		while i0 < n - 1:
-			_build_tile(d, i0, j0, mini(i0 + cells, n - 1), mini(j0 + cells, n - 1))
+			_build_tile(d, i0, j0, mini(i0 + cells, n - 1), mini(j0 + cells, n - 1), hole_map)
 			i0 += cells
 		j0 += cells
 
 
-func _build_tile(d: TerrainData, i0: int, j0: int, i1: int, j1: int) -> void:
+## Rasterzellen, die eine feinere Kachel abdeckt (1 = auslassen), einmal je Raster gerechnet.
+func _hole_map(d: TerrainData) -> PackedByteArray:
+	var map := PackedByteArray()
+	if d.holes.is_empty():
+		return map
+	var n := d.resolution - 1
+	var step := d.get_step()
+	var half := d.size * 0.5
+	map.resize(n * n)
+	for r in d.holes:
+		var ia := maxi(int(ceil((r.position.x + half) / step - 0.5)), 0)
+		var ib := mini(int(floor((r.end.x + half) / step - 0.5)), n - 1)
+		var ja := maxi(int(ceil((r.position.y + half) / step - 0.5)), 0)
+		var jb := mini(int(floor((r.end.y + half) / step - 0.5)), n - 1)
+		for j in range(ja, jb + 1):
+			for i in range(ia, ib + 1):
+				map[j * n + i] = 1
+	return map
+
+
+func _build_tile(d: TerrainData, i0: int, j0: int, i1: int, j1: int, hole_map := PackedByteArray()) -> void:
 	var n := d.resolution
 	var step := d.get_step()
 	var half := d.size * 0.5
 	var h := d.heights
 	var m := d.masks
 	var has_masks := m.size() == n * n * 3
+	var has_wall := m.size() == n * n * 4   # vierte Maske: Grabenwand
 	var w := i1 - i0 + 1
 	var count := w * (j1 - j0 + 1)
 
@@ -96,10 +146,12 @@ func _build_tile(d: TerrainData, i0: int, j0: int, i1: int, j1: int) -> void:
 			var hd := h[k - n] if j > 0 else h[k]
 			var hu := h[k + n] if j < n - 1 else h[k]
 			normals[v] = Vector3(hl - hr, 2.0 * step, hd - hu).normalized()
-			if has_masks:
-				colors[v] = Color(m[k * 3] / 255.0, m[k * 3 + 1] / 255.0, m[k * 3 + 2] / 255.0, 1.0)
+			if has_wall:
+				colors[v] = Color(m[k * 4] / 255.0, m[k * 4 + 1] / 255.0, m[k * 4 + 2] / 255.0, m[k * 4 + 3] / 255.0)
+			elif has_masks:
+				colors[v] = Color(m[k * 3] / 255.0, m[k * 3 + 1] / 255.0, m[k * 3 + 2] / 255.0, 0.0)
 			else:
-				colors[v] = Color(0, 0, 0, 1)
+				colors[v] = Color(0, 0, 0, 0)
 			v += 1
 
 	var indices := PackedInt32Array()
@@ -107,16 +159,8 @@ func _build_tile(d: TerrainData, i0: int, j0: int, i1: int, j1: int) -> void:
 	var t := 0
 	for j in range(j0, j1):
 		for i in range(i0, i1):
-			if not d.holes.is_empty():
-				var cx := d.origin.x - half + (i + 0.5) * step
-				var cz := d.origin.y - half + (j + 0.5) * step
-				var skip := false
-				for r in d.holes:
-					if r.has_point(Vector2(cx, cz)):
-						skip = true
-						break
-				if skip:
-					continue
+			if not hole_map.is_empty() and hole_map[j * (n - 1) + i] == 1:
+				continue
 			var a := (j - j0) * w + (i - i0)
 			var b := a + 1
 			var c := a + w
@@ -152,9 +196,65 @@ func _build_tile(d: TerrainData, i0: int, j0: int, i1: int, j1: int) -> void:
 		return
 	var col := CollisionShape3D.new()
 	col.name = "TerrainCollision_%d_%d" % [i0, j0]
-	col.shape = mesh.create_trimesh_shape()
+	if d != data:
+		# Feine Grabenkacheln: ebene Bereiche mit wenigen großen Dreiecken. Spart
+		# Rechenzeit beim Backen der Navigation, die Grabenwände bleiben genau.
+		var shape := ConcavePolygonShape3D.new()
+		shape.set_faces(_simplified_faces(verts, w, j1 - j0 + 1))
+		col.shape = shape
+	else:
+		col.shape = mesh.create_trimesh_shape()
 	add_child(col)
 	_built.append(col)
+
+
+## Dreiecke für die Kollision einer Kachel (w × h Punkte): Blöcke von 4 × 4 Zellen,
+## die eben sind (alle Punkte höchstens 3 cm neben der Ebene durch die Ecken),
+## werden zu zwei Dreiecken; sonst Blöcke von 2 × 2, sonst einzelne Zellen.
+func _simplified_faces(v: PackedVector3Array, w: int, h: int) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	var j := 0
+	while j < h - 1:
+		var i := 0
+		while i < w - 1:
+			_emit_block(faces, v, w, h, i, j, 4)
+			i += 4
+		j += 4
+	return faces
+
+
+func _emit_block(faces: PackedVector3Array, v: PackedVector3Array, w: int, h: int, i: int, j: int, size: int) -> void:
+	var i1 := mini(i + size, w - 1)
+	var j1 := mini(j + size, h - 1)
+	if i1 <= i or j1 <= j:
+		return
+	if size == 1 or _is_flat(v, w, i, j, i1, j1):
+		var a := v[j * w + i]
+		var b := v[j * w + i1]
+		var c := v[j1 * w + i]
+		var e := v[j1 * w + i1]
+		faces.append_array([a, b, c, b, e, c])
+		return
+	var half := maxi(size / 2, 1)
+	for dj in [0, half]:
+		for di in [0, half]:
+			if i + di < w - 1 and j + dj < h - 1:
+				_emit_block(faces, v, w, h, i + di, j + dj, half)
+
+
+func _is_flat(v: PackedVector3Array, w: int, i0: int, j0: int, i1: int, j1: int) -> bool:
+	var a := v[j0 * w + i0].y
+	var b := v[j0 * w + i1].y
+	var c := v[j1 * w + i0].y
+	var e := v[j1 * w + i1].y
+	for j in range(j0, j1 + 1):
+		var fz := float(j - j0) / float(j1 - j0)
+		for i in range(i0, i1 + 1):
+			var fx := float(i - i0) / float(i1 - i0)
+			var p := lerpf(lerpf(a, b, fx), lerpf(c, e, fx), fz)
+			if absf(v[j * w + i].y - p) > 0.03:
+				return false
+	return true
 
 
 ## Gibt allen Schmutz-Materialien unter dem Elternknoten die Bodenhöhe mit,

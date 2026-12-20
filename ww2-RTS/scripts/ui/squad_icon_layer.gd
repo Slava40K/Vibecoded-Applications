@@ -1,7 +1,9 @@
 class_name SquadIconLayer
 extends Control
 ## Ebene im HUD, die über jedem eigenen Trupp und über jedem entdeckten
-## feindlichen Trupp ein [SquadIcon] anzeigt.
+## feindlichen Trupp ein [SquadIcon] anzeigt, dazu über jedem eigenständigen
+## eigenen Soldaten ein kleines [SoldierIcon] (liegt über den Trupp-Icons,
+## damit es klickbar bleibt).
 ##
 ## Entwurfsmuster: [b]Observer[/b]. Icons entstehen und verschwinden über
 ## [signal SquadRegistry.squad_registered] / [signal SquadRegistry.squad_unregistered];
@@ -14,11 +16,15 @@ extends Control
 
 ## Höhe des Icons über der Truppmitte in Metern.
 const ICON_HEIGHT: float = 3.2
+## Höhe des Icons über einem eigenständigen Soldaten in Metern.
+const SOLDIER_ICON_HEIGHT: float = 2.4
 
 ## Spielersteuerung (Auswahl, Befehle).
 var _controller: PlayerController
 ## Trupp -> Icon.
 var _icons: Dictionary = {}
+## Eigenständiger Soldat -> Icon.
+var _soldier_icons: Dictionary = {}
 
 
 ## Erzeugt die Ebene für [param controller].
@@ -59,6 +65,9 @@ func _remove_icon(squad: Squad) -> void:
 ## Setzt die Hervorhebung aller eigenen Icons nach der Auswahl.
 func _refresh_highlights() -> void:
 	var selection := _controller.get_selection()
+	var chosen := selection.get_soldiers()
+	for soldier: Soldier in _soldier_icons:
+		(_soldier_icons[soldier] as SoldierIcon).set_selected(chosen.has(soldier))
 	for squad: Squad in _icons:
 		var icon: SquadIcon = _icons[squad]
 		if not is_instance_valid(squad) or not squad.is_player_controlled():
@@ -82,6 +91,37 @@ func _process(_delta: float) -> void:
 			continue
 		icon.visible = true
 		icon.place_at(camera.unproject_position(anchor as Vector3))
+	_update_soldier_icons(camera)
+
+
+## Legt Icons für neu eigenständige Soldaten an, entfernt die von
+## eingegliederten oder gefallenen und setzt alle über ihren Soldaten.
+func _update_soldier_icons(camera: Camera3D) -> void:
+	var detached: Array[Soldier] = []
+	for squad: Squad in _icons:
+		if is_instance_valid(squad) and squad.is_player_controlled():
+			detached.append_array(squad.detached_soldiers())
+	for soldier: Variant in _soldier_icons.keys():
+		if not is_instance_valid(soldier) or not detached.has(soldier):
+			(_soldier_icons[soldier] as SoldierIcon).queue_free()
+			_soldier_icons.erase(soldier)
+	var added := false
+	for soldier in detached:
+		if not _soldier_icons.has(soldier):
+			var created := SoldierIcon.new(soldier, _controller)
+			add_child(created)  # zuletzt angelegt = oben, bekommt Klicks zuerst
+			_soldier_icons[soldier] = created
+			added = true
+	if added:
+		_refresh_highlights()
+	for soldier: Soldier in _soldier_icons:
+		var icon: SoldierIcon = _soldier_icons[soldier]
+		var point := soldier.global_position + Vector3.UP * SOLDIER_ICON_HEIGHT
+		if camera == null or camera.is_position_behind(point):
+			icon.visible = false
+			continue
+		icon.visible = true
+		icon.place_at(camera.unproject_position(point))
 
 
 ## Liefert den Weltpunkt für das Icon von [param squad] oder [code]null[/code],

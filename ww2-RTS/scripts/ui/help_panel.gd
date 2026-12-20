@@ -1,6 +1,66 @@
 class_name HelpPanel
 extends PanelContainer
 ## Hilfefenster mit der Tastenbelegung; F1 blendet es ein und aus.
+##
+## Der Text steht hier im Code und nicht in der Karte: Karten erzeugt der
+## Kartengenerator ([code]tools/map_builder[/code]), dort ginge er bei jedem
+## Neubau verloren. Das [Label] im Panel (sonst ein neues) bekommt ihn beim Start.
+
+## Hilfetext (Spielziel, Kamera, Trupps, Kampf, Handgranaten, Test).
+const HELP_TEXT: String = "Ziel\n" \
+	+ "  Flagge an der Dorfkreuzung einnehmen und halten (allein im Umkreis von 15 m)\n" \
+	+ "  Je Sekunde Halten 1 Punkt, 300 Punkte gewinnen; Anzeige oben in der Mitte\n" \
+	+ "  Die Gegner steuert eine KI, die nur weiß, was ihre Soldaten sehen\n" \
+	+ "\n" \
+	+ "Kamera\n" \
+	+ "  WASD / Pfeiltasten / Bildschirmrand: verschieben (Shift = schneller)\n" \
+	+ "  Q / E oder mittlere Maustaste: drehen und neigen,  Mausrad: zoomen\n" \
+	+ "\n" \
+	+ "Trupps\n" \
+	+ "  Linksklick auf Soldat oder Rahmen ziehen: Trupp wählen (Shift = dazu)\n" \
+	+ "  Doppelklick auf Soldat: nur diesen Soldaten wählen (Shift = dazu)\n" \
+	+ "  Eigenständige Soldaten haben ein kleines hellblaues Icon: anklicken zum Auswählen\n" \
+	+ "  R: eigenständige Soldaten wieder eingliedern\n" \
+	+ "  1 / 2: Trupp wählen\n" \
+	+ "  Rechtsklick: hingehen, Deckung in der Nähe wird automatisch besetzt\n" \
+	+ "  Doppel-Rechtsklick: hinrennen\n" \
+	+ "  Rechte Maustaste ziehen: Blickrichtung festlegen\n" \
+	+ "  Alt + Rechtsklick: ohne Deckung, nur Formation\n" \
+	+ "  V / C / X: stehen / hocken / liegen\n" \
+	+ "  Befehlsleiste unten rechts: alle Befehle per Klick (Esc bricht ab)\n" \
+	+ "\n" \
+	+ "Kampf\n" \
+	+ "  Soldaten schießen selbst auf entdeckte Gegner in Reichweite\n" \
+	+ "  Gezielt trifft man im Stand: MGs schießen nur im Stand, MPs auch in Bewegung,\n" \
+	+ "  Gewehre in Bewegung kaum (nur bis ca. 100 m)\n" \
+	+ "  Sicht höchstens 120 m: Stehende werden ab ca. 85 m entdeckt, Hockende 40 m, Liegende 17 m\n" \
+	+ "  Hügel und Gebäude verdecken, Bäume dämpfen; Schießen verrät die Stellung\n" \
+	+ "  Unentdeckte Gegner sind ausgeblendet (Nebel des Krieges)\n" \
+	+ "\n" \
+	+ "Handgranaten\n" \
+	+ "  Jeder Soldat hat eine und wirft sie selbst auf bekannte Gegner in 8 bis 35 m\n" \
+	+ "  (nicht bei Feuer halten, nicht im Lauf, nie nahe an Kameraden)\n" \
+	+ "  Wer eine Granate landen sieht, sucht von selbst Deckung\n" \
+	+ "  Rechtsklick auf Gegner: Feuer auf diesen Trupp konzentrieren\n" \
+	+ "  H: Feuer halten ein/aus (zum Anschleichen)\n" \
+	+ "\n" \
+	+ "Test\n" \
+	+ "  Strg + Linksklick auf Baum/Zaun: umwerfen\n" \
+	+ "  F8: Nebel des Krieges aus/an (nur Debug)\n" \
+	+ "  F1: diese Hilfe ein-/ausblenden"
+
+
+## Setzt den Hilfetext in das Label des Panels.
+func _ready() -> void:
+	var label: Label = null
+	for child in get_children():
+		if child is Label:
+			label = child
+			break
+	if label == null:
+		label = Label.new()
+		add_child(label)
+	label.text = HELP_TEXT
 
 
 ## Schaltet die Sichtbarkeit bei der Aktion "toggle_help" um.

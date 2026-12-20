@@ -177,7 +177,7 @@ func test_one_tree_halves_detection_range() -> void:
 
 
 func test_dead_soldiers_neither_see_nor_are_seen() -> void:
-	var a := lone_soldier(Faction.Id.GERMAN, Vector3(0, 0, 50))
+	var a := lone_soldier(Faction.Id.GERMAN, Vector3(0, 0, _sure(Stance.Id.STAND)))
 	var b := lone_soldier(Faction.Id.SOVIET, Vector3(0, 0, 0))
 	await let_vision_run()
 	assert_true(knows(a, b), "Vorbedingung: entdeckt")
@@ -197,7 +197,7 @@ func test_whole_squad_knows_what_one_soldier_sees() -> void:
 	var enemy := lone_soldier(Faction.Id.SOVIET, Vector3(0, 0, 0))
 	sandbox.add_wall(Vector3(0, 0, 50), Vector3(40, 5, 1))  # der Trupp steht hinter einer Mauer
 	var scout: Soldier = squad.alive_soldiers()[2]
-	sandbox.place(scout, Vector3(0, 0, 30))  # nur der Späher steht davor
+	sandbox.place(scout, Vector3(0, 0, _sure(Stance.Id.STAND)))  # nur der Späher steht davor (sicher entdeckt)
 	await let_vision_run()
 	assert_true(squad.get_knowledge().is_current(enemy, VisionService.now()), "der Trupp kennt den Gegner")
 	var los := LineOfSight.new(sandbox.get_world_3d().direct_space_state)
@@ -212,7 +212,7 @@ func test_whole_squad_knows_what_one_soldier_sees() -> void:
 
 
 func test_knowledge_is_per_squad_but_faction_query_covers_all() -> void:
-	var seeing := lone_soldier(Faction.Id.GERMAN, Vector3(0, 0, 40))
+	var seeing := lone_soldier(Faction.Id.GERMAN, Vector3(0, 0, _sure(Stance.Id.STAND)))
 	var blind := lone_soldier(Faction.Id.GERMAN, Vector3(60, 0, 40))
 	var enemy := lone_soldier(Faction.Id.SOVIET, Vector3(0, 0, 0))
 	sandbox.add_wall(Vector3(40, 0, 20), Vector3(1, 6, 60))  # Mauer zwischen "blind" und dem Gegner

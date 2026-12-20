@@ -28,11 +28,29 @@ extends Object
 ## - burst_pause: Sekunden Pause nach einem Feuerstoß
 ## - suppression: Niederhaltewirkung eines knappen Fehlschusses (0–1)
 ## - tracer_every: jede wievielte Kugel als Leuchtspur gezeigt wird
+## - walk_fire / run_fire: Genauigkeitsfaktor beim Schießen im Gehen bzw.
+##   Rennen (0 = in dieser Bewegung wird nicht geschossen). Ohne Angabe gilt
+##   der Wert der Waffengattung aus [constant MOVING_FIRE].
+## - moving_reach: Anteil der wirksamen Reichweite, bis zu dem in Bewegung
+##   überhaupt geschossen wird (weiter lohnt sich kein Schuss aus der Hüfte).
 ##
 ## Prinzip für alle Waffentypen: Die größte Reichweite ist der historische
 ## Visierbereich, die wirksame Reichweite die Entfernung, auf der ein Soldat
 ## im Gefecht noch gezielt trifft (Gewehr ca. 225 m, MP ca. 50 m, MG mit
 ## Zweibein ca. 300 m).
+
+## Schießen in Bewegung je Waffengattung (Werte siehe oben). Grundsatz: Wer
+## genau treffen will, bleibt stehen. Maschinengewehre schießen nur im Stand
+## (Zweibein); Maschinenpistolen sind für Feuer aus der Bewegung gemacht und
+## verlieren am wenigsten; Gewehre treffen im Gehen kaum noch, im Rennen fast
+## nie. Pistolen und Schrotflinten gibt es noch nicht, ihre Werte stehen bereit.
+const MOVING_FIRE: Dictionary = {
+	&"mg": {"walk_fire": 0.0, "run_fire": 0.0, "moving_reach": 0.0},
+	&"smg": {"walk_fire": 0.35, "run_fire": 0.15, "moving_reach": 1.0},
+	&"rifle": {"walk_fire": 0.1, "run_fire": 0.03, "moving_reach": 0.45},
+	&"pistol": {"walk_fire": 0.3, "run_fire": 0.12, "moving_reach": 1.0},
+	&"shotgun": {"walk_fire": 0.4, "run_fire": 0.2, "moving_reach": 1.0},
+}
 
 ## Rohdaten je Waffe.
 const _DATA: Dictionary = {
@@ -75,7 +93,9 @@ static func has_weapon(id: StringName) -> bool:
 static func get_weapon(id: StringName) -> WeaponData:
 	assert(has_weapon(id), "Unbekannte Waffe: %s" % id)
 	if not _cache.has(id):
-		_cache[id] = WeaponData.new(id, _DATA[id])
+		var data: Dictionary = (MOVING_FIRE.get(_DATA[id]["kind"], MOVING_FIRE[&"rifle"]) as Dictionary).duplicate()
+		data.merge(_DATA[id], true)
+		_cache[id] = WeaponData.new(id, data)
 	return _cache[id]
 
 

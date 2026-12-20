@@ -38,11 +38,13 @@ func select(shooter: Soldier, focus: Squad) -> Soldier:
 	return _nearest_visible(shooter, known)
 
 
-## Liefert den nächsten Soldaten aus [param candidates] in Waffenreichweite,
+## Liefert den nächsten Soldaten aus [param candidates] in Waffenreichweite
+## (in Bewegung nur bis [member WeaponData.moving_range]),
 ## zu dem der Schütze eine Sichtlinie hat.
 func _nearest_visible(shooter: Soldier, candidates: Array) -> Soldier:
 	var origin := shooter.global_position
-	var reach := shooter.get_weapon().max_range
+	var weapon := shooter.get_weapon()
+	var reach := weapon.moving_range if shooter.is_moving() else weapon.max_range
 	var in_range: Array[Soldier] = []
 	for target: Soldier in candidates:
 		if target.get_faction() == shooter.get_faction() or not target.is_alive():

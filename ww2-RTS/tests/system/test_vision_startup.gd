@@ -23,7 +23,7 @@ func test_start_distance_is_beyond_sight() -> void:
 	# Vorgabe: Beim Start sieht niemand niemanden; der Abstand muss über der Sichtweite liegen.
 	var d: float = player_squads()[0].get_center().distance_to(enemy_squads()[0].get_center())
 	assert_true(d > VisionConfig.MAX_SIGHT_RANGE * 1.5, "Startabstand %.0f m deutlich über der Sichtweite %.0f m" % [d, VisionConfig.MAX_SIGHT_RANGE])
-	assert_between(d, 550.0, 650.0, "Startabstand rund 590 m (Startmarker, 20.12.)")
+	# Runde 6: Die Gegner starten mit KI an EnemySquad1/2 (nicht mehr im Graben); kein fester Abstand mehr.
 
 
 func test_nobody_sees_anybody_at_start() -> void:

@@ -66,8 +66,12 @@ func test_dead_soldier_never_fires() -> void:
 func test_retargets_immediately_when_target_dies() -> void:
 	var a := lone_soldier(Faction.Id.GERMAN, Vector3(0, 0, 30), Vector3.FORWARD, 2, false)
 	var squad := sandbox.spawn_squad("Ziele", Faction.Id.SOVIET, Vector3(0, 0, -30), Vector3.BACK, 8, false, true)
-	var ok := await wait_until(func() -> bool: return a.get_combat().get_target() != null, 3.0)
-	assert_true(ok, "erstes Ziel")
+	# Runde 6: Erst töten, wenn der Trupp mindestens zwei Gegner kennt; sonst gibt es
+	# (Entdeckung ist ein Wurf) manchmal kein zweites Ziel (sporadisch 1 von 3 Läufen).
+	var ok := await wait_until(func() -> bool:
+		return a.get_combat().get_target() != null \
+			and a.get_squad().get_knowledge().current_contacts(VisionService.now()).size() >= 2, 5.0)
+	assert_true(ok, "erstes Ziel, zweiter Gegner entdeckt")
 	var first := a.get_combat().get_target()
 	kill(first)
 	await wait_frames(2)

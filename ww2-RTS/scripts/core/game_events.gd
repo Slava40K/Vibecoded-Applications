@@ -95,3 +95,21 @@ signal explosion(position: Vector3, power: float)
 ## [signal soldier_died] desselben Soldaten.
 @warning_ignore("unused_signal")
 signal soldier_dismembered(soldier: Soldier, position: Vector3, part: StringName)
+
+
+# ================================================================ Flagge und Rundenende
+
+## Eine Flagge hat den Halter gewechselt: [param faction] = neuer Halter
+## (−1 = neutralisiert, sonst [enum Faction.Id]).
+@warning_ignore("unused_signal")
+signal flag_captured(faction: int, position: Vector3)
+
+## Eine Flagge ist umkämpft ([param contested] = true) oder nicht mehr.
+@warning_ignore("unused_signal")
+signal flag_contested(contested: bool, position: Vector3)
+
+## Die Runde ist entschieden. [param winner]: Partei ([enum Faction.Id]) oder
+## −1 bei Unentschieden. [param reason]: score (Punkte erreicht), elimination
+## (Gegner hat keine Soldaten mehr) oder draw (beide Seiten zugleich ausgelöscht).
+@warning_ignore("unused_signal")
+signal match_ended(winner: int, reason: StringName)

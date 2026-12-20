@@ -146,3 +146,24 @@ func test_change_before_first_bake_is_harmless() -> void:
 	assert_true(await _wait_ready(nav), "Netz wird trotzdem fertig")
 	await wait_seconds(NavRegion.REBAKE_DELAY + 0.5)
 	assert_true(nav.is_nav_ready, "bleibt fertig")
+
+
+func test_nav_ready_means_every_tile_is_queryable() -> void:
+	# Runde 6: Auf der Karte fehlte beim Signal nav_ready noch der Kachelstreifen
+	# x > 300 m im NavigationServer (28 Krater-Deckungen "42–156 m neben dem Netz",
+	# wenige Sekunden später 0). Ursache: nav_ready kommt direkt nach dem Zuweisen der
+	# letzten Kachel; der Server übernimmt sie erst beim nächsten Abgleich der Karte.
+	# Wer beim Signal sofort Wege sucht (GameSetup, KI, Tests), findet dort kein Netz.
+	var s := NavRegion.TILE_SIZE
+	nav = _make(AABB(Vector3(0, -5, 0), Vector3(3 * s, 10, s)))
+	var gaps: Array[float] = []
+	nav.nav_ready.connect(func() -> void:
+		var map := nav.get_world_3d().navigation_map
+		for i in 3:
+			var p := Vector3((i + 0.5) * s, 0, 0.5 * s)
+			var c := NavigationServer3D.map_get_closest_point(map, p)
+			gaps.append(Vector2(c.x - p.x, c.z - p.z).length()))
+	assert_true(await _wait_ready(nav), "Netz wird fertig")
+	assert_eq(gaps.size(), 3, "beim Signal geprüft")
+	for i in gaps.size():
+		assert_true(gaps[i] < 1.0, "Kachel %d beim Signal nav_ready im Server (%.1f m daneben)" % [i, gaps[i]])
