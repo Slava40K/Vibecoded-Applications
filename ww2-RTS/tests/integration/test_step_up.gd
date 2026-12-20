@@ -39,12 +39,25 @@ func test_climbs_onto_platform_and_stays_there() -> void:
 
 func test_does_not_climb_high_wall() -> void:
 	var s := lone_soldier(Faction.Id.GERMAN, Vector3(0, 0, 8))
-	sandbox.add_wall(Vector3(0, 0, 4), Vector3(30, 0.5, 1.0))  # 0,5 m: höher als eine Stufe
+	# Runde 5: Höhe aus MAX_STEP_HEIGHT (seit 20.12. 0,5 m statt 0,35 m) plus 0,2 m.
+	sandbox.add_wall(Vector3(0, 0, 4), Vector3(30, Soldier.MAX_STEP_HEIGHT + 0.2, 1.0))
 	await wait_frames(2)
 	var max_y := await _walk(s, Vector3(0, 0, 0), 8.0)
 	assert_true(max_y < 0.1, "bleibt unten (größte Höhe %.2f m)" % max_y)
 	assert_true(s.global_position.z > 4.4, "kommt nicht durch/über die Mauer (z=%.2f)" % s.global_position.z)
 	assert_true(s.get_state() is SoldierIdleState, "festgehangen → Bereit")
+
+
+func test_climbs_step_just_below_max_height() -> void:
+	# Grenzwert: knapp unter MAX_STEP_HEIGHT muss der Soldat noch hinaufkommen
+	# (die Wegfindung führt laut Soldier über Kanten bis rund 0,4 m).
+	var h := Soldier.MAX_STEP_HEIGHT - 0.05
+	var s := lone_soldier(Faction.Id.GERMAN, Vector3(0, 0, 8))
+	sandbox.add_wall(Vector3(0, 0, 2), Vector3(30, h, 4.0))
+	await wait_frames(2)
+	var max_y := await _walk(s, Vector3(0, 0, 2), 10.0)
+	assert_true(max_y > h - 0.1, "steigt auf %.2f m hohe Kante (größte Höhe %.2f m)" % [h, max_y])
+	assert_true(s.global_position.z < 3.5, "kommt oben an (z=%.2f)" % s.global_position.z)
 
 
 func test_does_not_climb_by_repeated_steps() -> void:

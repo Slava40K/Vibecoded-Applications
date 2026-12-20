@@ -137,9 +137,10 @@ func test_focus_cleared_when_target_wiped_out() -> void:
 
 
 func test_focus_target_freed() -> void:
-	var a := sandbox.spawn_squad("A", Faction.Id.GERMAN, Vector3(0, 0, 50), Vector3.FORWARD, 8, true, false)
-	var e := sandbox.spawn_squad("E", Faction.Id.SOVIET, Vector3(0, 0, -50), Vector3.BACK, 8)
-	var e2 := sandbox.spawn_squad("E2", Faction.Id.SOVIET, Vector3(30, 0, -50), Vector3.BACK, 8)
+	# Runde 5: 40 m statt 100 m Abstand (Sicht auf Stehende seit 19.12. nur noch 85 m).
+	var a := sandbox.spawn_squad("A", Faction.Id.GERMAN, Vector3(0, 0, 20), Vector3.FORWARD, 8, true, false)
+	var e := sandbox.spawn_squad("E", Faction.Id.SOVIET, Vector3(0, 0, -20), Vector3.BACK, 8)
+	var e2 := sandbox.spawn_squad("E2", Faction.Id.SOVIET, Vector3(15, 0, -20), Vector3.BACK, 8)
 	a.execute_attack(e)
 	await wait_seconds(1.5)
 	e.free()

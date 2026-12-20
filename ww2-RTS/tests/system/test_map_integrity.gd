@@ -72,15 +72,64 @@ func test_destructibles_valid() -> void:
 
 
 func test_spawn_points_on_navigation() -> void:
+	# Runde 5: Startaufstellung über Marker unter SpawnPoints (20.12.). Geprüft werden alle
+	# Marker, die GameSetup nennt; die Rückfall-Koordinaten gelten nur ohne Marker.
 	var map := scene.get_viewport().world_3d.navigation_map
-	var points: Array[Vector3] = []
+	var root := scene.get_node_or_null(^"SpawnPoints")
+	assert_not_null(root, "Knoten SpawnPoints vorhanden")
+	if root == null:
+		return
+	var names: Array[String] = []
 	for k in GameSetup.PLAYER_SQUADS:
-		points.append(GameSetup.PLAYER_SQUADS[k])
+		names.append(GameSetup.PLAYER_SQUADS[k][0])
 	for k in GameSetup.ENEMY_SQUADS:
-		points.append_array(GameSetup.ENEMY_SQUADS[k])
-	for p in points:
+		names.append(GameSetup.ENEMY_SQUADS[k][0])
+		names.append(GameSetup.ENEMY_SQUADS[k][1])
+	for marker_name in names:
+		var marker := root.get_node_or_null(marker_name) as Node3D
+		assert_not_null(marker, "Marker %s vorhanden" % marker_name)
+		if marker == null:
+			continue
+		var p := marker.global_position
 		var c := NavigationServer3D.map_get_closest_point(map, p)
-		assert_true(Vector2(c.x - p.x, c.z - p.z).length() < 1.0, "Start-/Zielpunkt %s auf Navigationsnetz" % p)
+		assert_true(Vector2(c.x - p.x, c.z - p.z).length() < 1.0, "Marker %s (%s) auf dem Navigationsnetz (nächster Punkt %s)" % [marker_name, p, c])
+
+
+func test_spawn_markers_face_the_enemy() -> void:
+	var root := scene.get_node_or_null(^"SpawnPoints")
+	if root == null:
+		skip("kein SpawnPoints-Knoten")
+		return
+	for k in GameSetup.PLAYER_SQUADS:
+		var m := root.get_node_or_null(GameSetup.PLAYER_SQUADS[k][0]) as Node3D
+		if m:
+			assert_true((-m.global_basis.z).dot(GameSetup.NORTH) > 0.7, "Spieler-Marker %s blickt nach Norden" % m.name)
+	for k in GameSetup.ENEMY_SQUADS:
+		var m := root.get_node_or_null(GameSetup.ENEMY_SQUADS[k][0]) as Node3D
+		if m:
+			assert_true((-m.global_basis.z).dot(GameSetup.SOUTH) > 0.7, "Gegner-Marker %s blickt nach Süden" % m.name)
+
+
+func test_player_squads_start_where_the_markers_are() -> void:
+	var root := scene.get_node_or_null(^"SpawnPoints")
+	if root == null:
+		skip("kein SpawnPoints-Knoten")
+		return
+	var markers: Array[Vector3] = []
+	for k in GameSetup.PLAYER_SQUADS:
+		var m := root.get_node_or_null(GameSetup.PLAYER_SQUADS[k][0]) as Node3D
+		if m:
+			markers.append(m.global_position)
+	var enemy_positions: Array[Vector3] = []
+	for k in GameSetup.ENEMY_SQUADS:
+		var m := root.get_node_or_null(GameSetup.ENEMY_SQUADS[k][0]) as Node3D
+		if m:
+			enemy_positions.append(m.global_position)
+	var min_gap := INF
+	for p in markers:
+		for e in enemy_positions:
+			min_gap = minf(min_gap, Vector2(p.x - e.x, p.z - e.z).length())
+	assert_true(min_gap > VisionConfig.MAX_SIGHT_RANGE, "Spieler starten außer Sicht des Feindgrabens (%.0f m > %.0f m)" % [min_gap, VisionConfig.MAX_SIGHT_RANGE])
 
 
 func test_enemies_reach_trench() -> void:

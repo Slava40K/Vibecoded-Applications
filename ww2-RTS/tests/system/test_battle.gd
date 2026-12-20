@@ -123,6 +123,30 @@ func _on_fired(s: Soldier) -> void:
 		_violate("Festgenagelter schießt")
 
 
+## z des Feindgrabens laut Startmarkern (SpawnPoints/EnemyPosition1), sonst Rückfallwert.
+func _trench_z() -> float:
+	var marker := scene.get_node_or_null(^"SpawnPoints/EnemyPosition1") as Node3D
+	return marker.global_position.z if marker else -160.0
+
+
+## Bodenhöhe an (x, z) per Strahl von oben (Ebene Welt).
+func _ground_y(x: float, z: float) -> float:
+	var space := scene.get_viewport().world_3d.direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(Vector3(x, 80.0, z), Vector3(x, -80.0, z), PhysicsLayers.WORLD)
+	var hit := space.intersect_ray(q)
+	return (hit["position"] as Vector3).y if not hit.is_empty() else 0.0
+
+
+## Setzt alle Soldaten von [param squad] in Linie um [param center] (Testaufbau, kein Befehl).
+func _teleport_squad(squad: Squad, center: Vector3) -> void:
+	var soldiers := squad.alive_soldiers()
+	for i in soldiers.size():
+		var x := center.x + (i - soldiers.size() / 2.0) * 2.5
+		var s: Soldier = soldiers[i]
+		s.global_position = Vector3(x, _ground_y(x, center.z) + 0.1, center.z)
+		s.velocity = Vector3.ZERO
+
+
 func test_battle_invariants_and_balance() -> void:
 	var pc := player_controller()
 	var inv := pc.get_invoker()
@@ -135,10 +159,17 @@ func test_battle_invariants_and_balance() -> void:
 		if first_death_time < 0.0:
 			first_death_time = elapsed
 	GameEvents.soldier_died.connect(died_cb)
-	# Vorrücken bis ca. 120 m vor den Feindgraben, Trupp 1 mit Fokus.
+	# Runde 5 (große Karte seit 20.12.): Spieler starten 590 m vor dem Feindgraben, die Sicht
+	# reicht nur 120 m. Der Anmarsch ist nicht Gegenstand dieses Tests; die Spieler-Trupps
+	# werden deshalb 110 m vor den Graben gesetzt (außer Sicht) und rücken von dort vor.
+	var trench_z := _trench_z()
+	for i in players.size():
+		_teleport_squad(players[i], Vector3(-15.0 + 30.0 * i, 0.0, trench_z + 110.0))
+	await wait_frames(5)
+	# Vorrücken bis ca. 70 m vor den Feindgraben (Sicht auf Stehende 85 m), Trupp 1 mit Fokus.
 	inv.execute(StanceCommand.new(Stance.Id.CROUCH), players[0].as_order_receiver())
-	inv.execute(MoveCommand.new(Vector3(-15, 0, 60), Vector3(0, 0, -1), true), players[0].as_order_receiver())
-	inv.execute(MoveCommand.new(Vector3(15, 0, 60), Vector3(0, 0, -1), true), players[1].as_order_receiver())
+	inv.execute(MoveCommand.new(Vector3(-15, 0, trench_z + 70.0), Vector3(0, 0, -1), true), players[0].as_order_receiver())
+	inv.execute(MoveCommand.new(Vector3(15, 0, trench_z + 70.0), Vector3(0, 0, -1), true), players[1].as_order_receiver())
 	inv.execute(AttackCommand.new(enemy[0]), players[0].as_order_receiver())
 	var last_alive := {}
 	var frame_times: Array[int] = []
@@ -155,7 +186,7 @@ func test_battle_invariants_and_balance() -> void:
 		if frame == 60 * 90:
 			# Halbzeit: Trupp 2 hält Feuer, Trupp 1 rückt weiter vor (Bewegung unter Beschuss).
 			inv.execute(FireModeCommand.new(true), players[1].as_order_receiver())
-			inv.execute(MoveCommand.new(Vector3(-10, 0, -40), Vector3(0, 0, -1), true), players[0].as_order_receiver())
+			inv.execute(MoveCommand.new(Vector3(-10, 0, trench_z + 30.0), Vector3(0, 0, -1), true), players[0].as_order_receiver())
 	GameEvents.soldier_died.disconnect(died_cb)
 	frame_times.sort()
 	print("      Ergebnis nach %d s: Schüsse D:%d S:%d, Gefallene D:%d S:%d, erster Gefallener nach %.1f s" % [seconds, shots[0], shots[1], deaths[0], deaths[1], first_death_time])

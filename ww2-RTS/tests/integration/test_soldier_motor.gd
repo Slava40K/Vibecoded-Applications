@@ -102,12 +102,15 @@ func test_stuck_signal_when_blocked() -> void:
 	motor.set_destination(Vector3(20, 0, 50))
 	# Der Körper wird nicht bewegt (niemand wendet die Geschwindigkeit an): er hängt fest.
 	s.set_physics_process(false)
+	# Seit 20.12.: Vor dem Aufgeben weicht der Soldat MAX_RECOVERIES-mal kurz zurück
+	# (BACKOFF_DURATION) und setzt neu an; erst dann kommt stuck.
+	var expected := (SoldierMotor.MAX_RECOVERIES + 1) * SoldierMotor.STUCK_TIMEOUT
 	var steps := 0
-	while stuck.count == 0 and steps < 200:
+	while stuck.count == 0 and steps < int(expected * 60.0) + 120:
 		motor.compute_velocity(1.0 / 60.0, 3.0)
 		steps += 1
-	assert_eq(stuck.count, 1, "stuck nach rund 1 s ohne Fortschritt")
-	assert_between(steps / 60.0, 0.95, 1.15, "nach STUCK_TIMEOUT")
+	assert_eq(stuck.count, 1, "stuck nach den Befreiungsversuchen")
+	assert_between(steps / 60.0, expected - 0.05, expected + 0.15 + SoldierMotor.MAX_RECOVERIES * SoldierMotor.BACKOFF_DURATION, "nach (MAX_RECOVERIES + 1) × STUCK_TIMEOUT (%.2f s)" % (steps / 60.0))
 	assert_almost(stuck.args[0][0], 20.0, 0.5, "meldet die Restentfernung")
 	assert_false(motor.is_active(), "danach nicht mehr aktiv")
 	s.set_physics_process(true)

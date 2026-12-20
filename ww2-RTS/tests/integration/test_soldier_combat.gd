@@ -111,11 +111,13 @@ func test_target_freed_is_handled() -> void:
 
 
 func test_two_squads_fight_to_casualties() -> void:
-	var de := sandbox.spawn_squad("DE", Faction.Id.GERMAN, Vector3(0, 0, 60), Vector3.FORWARD, 10, false, false)
-	var su := sandbox.spawn_squad("SU", Faction.Id.SOVIET, Vector3(0, 0, -60), Vector3.BACK, 10, false, false)
+	# Runde 5: Abstand aus der Sicht auf Stehende (vorher fest 120 m, heute weiter als 85 m Sicht).
+	var d := VisionConfig.DETECTION_RANGE[Stance.Id.STAND] * 0.7
+	var de := sandbox.spawn_squad("DE", Faction.Id.GERMAN, Vector3(0, 0, d / 2.0), Vector3.FORWARD, 10, false, false)
+	var su := sandbox.spawn_squad("SU", Faction.Id.SOVIET, Vector3(0, 0, -d / 2.0), Vector3.BACK, 10, false, false)
 	var died := watch(GameEvents.soldier_died)
 	await wait_seconds(30.0)
-	assert_true(died["count"] > 0, "nach 30 s auf 120 m offenem Feld gibt es Gefallene (%d)" % died["count"])
+	assert_true(died["count"] > 0, "nach 30 s auf %.0f m offenem Feld gibt es Gefallene (%d)" % [d, died["count"]])
 	for s in de._soldiers + su._soldiers:
 		if not s.is_alive():
 			assert_null(s.get_combat().get_target(), "Gefallener ohne Ziel")

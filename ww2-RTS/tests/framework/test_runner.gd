@@ -104,6 +104,7 @@ func _run_suite(level: String, path: String) -> void:
 func _run_test(level: String, suite: Node, suite_file: String, test_name: String) -> void:
 	var t0 := Time.get_ticks_usec()
 	suite._begin_test(test_name)
+	_reset_static_state()
 	_logger.take_errors()
 	await _call_with_timeout(suite, &"before_each", suite.get_timeout_seconds())
 	var finished: bool = await _call_with_timeout(suite, StringName(test_name), suite.get_timeout_seconds())
@@ -199,3 +200,11 @@ func _write_junit() -> void:
 		file.store_line('  </testsuite>')
 	file.store_line('</testsuites>')
 	print("JUnit-Bericht: ", ProjectSettings.globalize_path(_report_path))
+
+
+## Testisolation: statische Zustände des Spiels zurücksetzen, die sonst Knoten
+## aus der Sandbox des vorigen Tests festhalten. Der Fehler selbst (freigegebene
+## Decals in PixelFX._decals) ist in integration/test_pixel_fx.gd eigens geprüft.
+func _reset_static_state() -> void:
+	PixelFX._decals.clear()
+	SoldierModel._gibs.clear()

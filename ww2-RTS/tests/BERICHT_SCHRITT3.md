@@ -209,3 +209,72 @@ Auch mit dem Sichtsystem bleibt es bei 20:0 bzw. 20:1 für die Verteidiger. Die 
 - `docs/QA_AUFTRAG_TESTLUECKEN.md` (neu, Auftragstext)
 
 Hinweis: `tests/.tmp_append.md` liegt als Überbleibsel im Repository und wurde nicht angefasst.
+
+# Runde 5 (20.12.2026 nachts): Testlücken nach Granaten, großer Karte und neuer Sichtweite
+
+Auftrag des Nutzers (20.12., 01:25): vorhandene Tests im Repository analysieren, fehlende schreiben, ausführen, nötige Änderungen an Gameplay-Logic weitergeben. Geprüft gegen den **lokalen Spielstand vom 20.12., 01:26** (Projektordner des Nutzers), nicht gegen den älteren Spielcode im Repository. Godot 4.8-stable, Linux headless, `--fixed-fps 60`, alle Ebenen.
+
+| Stand | Tests | grün | rot | Laufzeitfehler | übersprungen |
+|---|---|---|---|---|---|
+| Ausgangslage Unit + Integration | 474 (2 Dateien laden nicht) | 293 | 19 | 161 | 1 |
+| Ausgangslage System | 87 | 76 | 10 | 1 | 0 |
+| nach Anpassung und neuen Tests, Lauf 1 | 661 | 652 | 6 | 2 | 1 |
+| Lauf 2 | 661 | 651 | 7 | 2 | 1 |
+| Lauf 3 | 661 | 652 | 6 | 2 | 1 |
+
+Alle roten Tests in den Läufen 1 bis 3 sind echte Funde (unten). Rund 2 Minuten je Lauf.
+
+## Angepasste Tests (geänderte Vorgaben, kein Fehler im Spiel)
+
+- **Testrahmen:** `test_runner.gd` setzt vor jedem Test die statischen Listen `PixelFX._decals` und `SoldierModel._gibs` zurück (Testisolation). Ohne das brachen 161 Tests mit Folgefehlern aus Fund P1 ab. Der Fund selbst ist in `integration/test_pixel_fx.gd` geprüft.
+- **Sichtweite 120 m** (Nutzer, 19.12.): `unit/test_vision_detection.gd`, `integration/test_vision_system.gd`, `integration/test_target_selection.gd` rechnen alle Entfernungen jetzt aus `VisionConfig`. Feste Werte stehen nur noch in `test_config_contract_values`. Neu: `test_config_is_consistent`.
+- `unit/test_weapons.gd::test_range_vs_sight`: Die Regel „MPs reichen weniger weit als die Sicht auf Stehende" entfällt (MP 120 m, Sicht stehend 85 m).
+- `integration/test_qafix1_regression.gd`: `test_firing_soldier_visible_to_400m` heißt jetzt `test_firing_soldier_revealed_within_flash_range`.
+- Gefechte in `test_soldier_combat.gd` und `test_squad.gd` finden auf kürzere Entfernung statt.
+- **Audio:** `play_layered` hat den neuen Parameter `extra_db`. Die Test-Attrappen sind angepasst, deshalb laden die beiden Audio-Dateien wieder. `explosions/` gilt als bekanntes Klang-Schema.
+- **Geometrie-Signal:** Destructible sendet nur noch `world_geometry_changed_at(area)`. Neu geprüft: Der Bereich enthält den Fußpunkt und ist 2 × `FALLEN_AREA_RADIUS` breit.
+- **Motor:** `stuck` kommt erst nach `MAX_RECOVERIES` Befreiungsversuchen, also nach (2 + 1) × 1 s.
+- **Stufenhöhe 0,5 m:** Die „hohe Mauer" ist jetzt `MAX_STEP_HEIGHT` + 0,2 m hoch. Neu: Eine Kante knapp unter `MAX_STEP_HEIGHT` wird erstiegen.
+- **Große Karte:**
+  - Die Startpunkte kommen aus den Markern unter `SpawnPoints`, mit neuen Tests für Blickrichtung und Startabstand über der Sichtweite.
+  - Der Start-Test geht 30 m vor den eigenen Startpunkt.
+  - Das 3-Minuten-Gefecht setzt die Spieler 110 m vor den Feindgraben, weil der Anmarsch über 590 m nicht Gegenstand des Tests ist.
+  - Der Gelände-Vertrag liest Größe und Raster aus den Daten (siehe Frage 1).
+
+## Neue Tests (53)
+
+| Datei | Tests | Inhalt |
+|---|---|---|
+| `unit/test_grenades.gd` | 11 | Granatenwerte, Flyweight, Wurfparabel trifft das Ziel (auch bergauf, steiler, Grenzfälle), Körperteile, Konstanten, Modell-Hooks (`play_throw`, `get_hand_position`, `dismember`, `play_hit(direction)`), Optik-Szenen |
+| `integration/test_grenades.gd` | 30 | Wirkung (Reichweiten, Todesradius, Mauer, Körperteile vor dem Tod, eigene Seite, Tote, Bäume/Zäune), Warnung (Sicht, Mauer, Nähe, Zünder zu kurz, gelöschter Soldat), Flucht (`is_safe`, bleiben/hinwerfen/weglaufen, sichere Deckung), Werfen (bekannter Gegner, zu nah/zu weit, Kamerad am Ziel, Feuer halten, Dach, ein Wurf je Trupp und Intervall, Tod vor dem Loslassen), Klänge |
+| `integration/test_nav_tiles.gd` | 6 | Kachelzahl, `nav_ready` genau einmal, Weg über Kachelgrenzen, Neuberechnung nur betroffener Kacheln, Sammeln mehrerer Meldungen, Meldung vor dem ersten Backen |
+| `integration/test_pixel_fx.gd` | 2 | Bodenflecken und Leichenteile nach Weltwechsel (Fund P1) |
+| übrige | 4 | Stufe knapp unter der Höchsthöhe, Sicht-Stimmigkeit, zwei Startmarker-Tests |
+
+## Funde
+
+### Mittel
+- **P1 (Graphics-Modelling, `scripts/graphics/pixel_fx.gd:129`, `scripts/units/soldier_model.gd:655`).** `PixelFX._decals` und `SoldierModel._gibs` sind statische Listen. Wird die Welt gelöscht (Neustart, Szenenwechsel), bleiben freigegebene Knoten darin. Beim Kürzen weist `var old: Decal = _decals.pop_front()` einen freigegebenen Knoten einer typisierten Variablen zu. Das ergibt bei jedem neuen Fleck einen Laufzeitfehler, im Test 2637 Fehler in einem Lauf. Korrektur: erst prüfen, dann typisieren, etwa `var old = _decals.pop_front()` und `if is_instance_valid(old): old.queue_free()`, oder die Liste beim Austritt der Welt leeren. Tests: `integration/test_pixel_fx.gd`.
+- **G1 (Gameplay-Logic, `scripts/combat/grenades/grenade_blast.gd`, `_affect`).** Die Regel für abgerissene Körperteile (näher als 1 m) prüft keine Deckung. Ein Soldat 0,8 m hinter einer Mauer stirbt, obwohl die Klassenbeschreibung sagt: „Gelände, Gräben und Mauern schützen ganz." Typischer Fall: Eine Granate landet direkt vor der Hauswand oder der Grabenwand. Korrektur: `_exposure` vor der Körperteil-Regel prüfen. Test: `test_wall_protects_even_within_dismember_distance`.
+- **F1 (offen seit Runde 4, Audio-Design).** Für `run`, `stop` und `rejoin` fehlen weiterhin Stimmen.
+
+### Niedrig
+- **G2 (Gameplay-Logic, `scripts/units/soldier.gd`, `notice_grenade`).** `_noticed_grenades` merkt sich bemerkte Granaten über die auf 0,5 m gerundete Landestelle und wird nie geleert. Landet später eine zweite Granate an derselben Stelle (Grabenplatz, Tür), reagiert der Soldat nicht mehr. Korrektur: als Schlüssel die Granate selbst (Instanz-ID) verwenden, oder Einträge nach Ablauf des Zünders löschen. Test: `test_second_grenade_at_same_spot_is_noticed_again`.
+- **N1 (Gameplay-Logic, `scripts/world/nav_region.gd`, `_initial_bake`).** `_tile_of(_bounds.end)` nimmt die Kachel hinter dem Rand mit, wenn der Rand genau auf einer Kachelgrenze liegt. Die Karte −500 … 500 m bekommt deshalb 11 × 11 = 121 statt 100 Kacheln. Die 21 zusätzlichen Kacheln liegen außerhalb des Geländes und verlängern nur das Backen beim Start, das headless schon rund 1.000 Bilder dauert. Korrektur: Für das Ende `_tile_of(_bounds.end - Vector3(0.001, 0, 0.001))` verwenden, ebenso in `_tiles_touching`. Test: `test_tiles_cover_bounds_without_extra_ring`.
+- **A1 (Rückfall, Gameplay-Logic, `scripts/combat/line_of_sight.gd`).** Die Korrektur aus Runde 4 (acht Zäune) steht nur im Repository, nicht im lokalen Projekt. Lokal ist `visibility_between` wieder auf dem alten Stand. Muss beim Abgleich von lokal und Repository übernommen werden, sonst überschreibt der lokale Stand die Korrektur.
+- **K1 (Graphics-Modelling, Karte).** `Navigation/Fences/Fence89` bei (255,5, 0, −290) steht mit dem Ursprung mehr als 0,6 m neben dem Boden und kippt deshalb falsch (`test_destructibles_valid`, alle Läufe).
+- **K2 (sporadisch, Graphics-Modelling oder Gameplay).** `Craters/Cover184` und `Cover185` bei x ≈ 422 m lagen in 2 von 4 Systemläufen 22 m neben dem Navigationsnetz, in den anderen nicht (`test_cover_points_valid`). Die Ursache ist unklar: Entweder fehlt dort zeitweise eine Kachel, oder die Kachel am Kartenrand wird unterschiedlich gebacken.
+
+## Fragen zur Spezifikation
+
+1. **HANDOFF.md, Abschnitt „Gelände" (Graphics).** Dort stehen noch die Werte der 400-m-Karte: 1-m-Raster, Hügel bis 7,5 m, Senken bis −4,7 m, sechs Häuser, zwei Grabenlinien mit je fünf Segmenten. Gemessen: 1000 m, 2-m-Grundraster mit feineren Teilrastern, Hügel bis 15,8 m, Senken bis −7,3 m, 14 Häuser, 15 Grabensegmente. Die Tests prüfen nur noch plausible Bereiche, bis der Vertrag aktualisiert ist.
+2. **Sicht 120 m und Waffenreichweiten.** Gewehre (500 m) und MGs (800 m) können nie weiter als 120 m schießen, weil niemand weiter sieht. Ist das so gewollt? Am Spiel nichts geändert.
+3. Frage 2 aus Runde 4 (Obergrenze der Hindernisse) ist weiterhin offen: Test übersprungen.
+
+## Balancing (nur gemessen)
+
+3-Minuten-Gefecht, Spieler 110 m vor dem Graben abgesetzt: 20 : 0, 20 : 1, 20 : 0, 20 : 3 Gefallene (Deutsche : Sowjets). Der erste Gefallene fällt nach 2 bis 6 s. Die Angreifer verlieren weiterhin alle.
+
+## Geänderte Dateien
+
+Nur unter `tests/`. Am Spielcode wurde nichts geändert. `tests/.tmp_append.md` (leeres Überbleibsel) wurde entfernt.
