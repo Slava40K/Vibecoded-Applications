@@ -155,12 +155,14 @@ static func has_material(key: StringName) -> bool:
 static func get_material(key: StringName) -> ShaderMaterial:
 	if _cache.has(key):
 		return _cache[key]
-	var actual := key
 	if not DEFINITIONS.has(key):
 		push_warning("PropMaterials: unbekanntes Material '%s', nehme '%s'." % [key, FALLBACK])
-		actual = FALLBACK
-	var material := _build(DEFINITIONS[actual])
-	material.resource_name = String(actual)
+		# Das Ersatzmaterial wird wie jedes andere geteilt, nicht je Schlüssel neu gebaut
+		var fallback := get_material(FALLBACK)
+		_cache[key] = fallback
+		return fallback
+	var material := _build(DEFINITIONS[key])
+	material.resource_name = String(key)
 	_cache[key] = material
 	return material
 

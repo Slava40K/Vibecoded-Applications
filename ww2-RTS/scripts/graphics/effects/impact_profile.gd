@@ -115,7 +115,6 @@ static func _create(surface_id: StringName) -> ImpactProfile:
 			# Funken und ein Hauch grauer Rauch
 			profile.lift = 0.35
 			profile.back_spray = 0.85
-			profile.lifetime = 0.6
 			profile.layers = [
 				{"name": "Funken", "amount": 9, "lifetime": 0.24, "spread": 50.0, "vel": Vector2(5.0, 11.0),
 					"gravity": Vector3(0.0, -9.0, 0.0), "size": Vector2(0.04, 0.08), "grow": [[0.0, 1.0], [1.0, 0.4]],
@@ -154,7 +153,8 @@ static func _create(surface_id: StringName) -> ImpactProfile:
 						[Color(0.17, 0.13, 0.09), Color(0.27, 0.21, 0.15), Color(0.24, 0.27, 0.16), Color(0.4, 0.39, 0.36)]),
 				_cloud(6, Vector2(0.4, 1.6), Vector2(0.3, 0.55), Color(0.3, 0.26, 0.2), Color(0.4, 0.36, 0.3)),
 			]
-	profile.lifetime = minf(profile.lifetime, MAX_LIFETIME)
+	# Der Effekt bleibt, bis das letzte Teilchen verschwunden ist, aber nie länger als erlaubt
+	profile.lifetime = minf(maxf(profile.lifetime, profile.longest_particle_lifetime() + 0.05), MAX_LIFETIME)
 	return profile
 
 
