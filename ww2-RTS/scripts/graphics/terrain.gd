@@ -26,11 +26,18 @@ var _patch_size: float = 0.0
 var _patch_index: Dictionary = {}   # Vector2i -> TerrainData (gleich große, am Raster ausgerichtete Kacheln)
 
 
+## Meldet das Gelände schon beim Betreten der Szene in der Gruppe [code]terrain[/code]
+## an, damit Bausteine es finden, auch wenn sie in der Szene vor ihm stehen.
+func _enter_tree() -> void:
+	add_to_group(&"terrain")
+
+
 func _ready() -> void:
 	add_to_group(&"terrain")
 	_build()
 	if not Engine.is_editor_hint():
 		_apply_ground_levels()
+		_spawn_scatter()
 
 
 ## Bodenhöhe an der Weltposition (x, z). Außerhalb des Geländes: Randhöhe.
@@ -47,6 +54,67 @@ func height_at(x: float, z: float) -> float:
 	if data == null:
 		return global_position.y
 	return data.height_at(local.x, local.z) + global_position.y
+
+
+## Flächenmasken an der Weltposition (x, z): r = Weg/Schlamm, g = Feld,
+## b = Krater, a = Grabenwand (je 0..1). Feine Kacheln (Gräben) haben Vorrang.
+func mask_at(x: float, z: float) -> Color:
+	var local := to_local(Vector3(x, 0.0, z))
+	var patch := _patch_at(local.x, local.z)
+	if patch:
+		return patch.mask_at(local.x, local.z)
+	if data == null:
+		return Color(0.0, 0.0, 0.0, 0.0)
+	return data.mask_at(local.x, local.z)
+
+
+## Liefert [code]true[/code], wenn an der Weltposition (x, z) eine feine Kachel
+## liegt (Grabenbereich). Dort wächst nichts und es liegt kein Streugut.
+func has_fine_patch_at(x: float, z: float) -> bool:
+	var local := to_local(Vector3(x, 0.0, z))
+	return _patch_at(local.x, local.z) != null
+
+
+## Anteil der Kraterfläche (0..1) im Umkreis [param radius] um die Weltposition
+## (x, z): größter Wert aus Mitte und acht Punkten auf dem Kreis. Für zerschossene
+## Bäume und beschädigte Häuser nahe an Einschlägen.
+func crater_amount_near(x: float, z: float, radius: float) -> float:
+	var amount := mask_at(x, z).b
+	for i in 8:
+		var angle := TAU * float(i) / 8.0
+		amount = maxf(amount, mask_at(x + cos(angle) * radius, z + sin(angle) * radius).b)
+	return amount
+
+
+## Liefert das Gelände der Szene, in der [param node] steckt (oder [code]null[/code]).
+static func find_for(node: Node) -> Terrain:
+	if node == null or not node.is_inside_tree():
+		return null
+	return node.get_tree().get_first_node_in_group(&"terrain") as Terrain
+
+
+## Liefert die feine Kachel unter dem lokalen Punkt (x, z) oder [code]null[/code].
+func _patch_at(x: float, z: float) -> TerrainData:
+	if _patch_size > 0.0:
+		var hit: TerrainData = _patch_index.get(Vector2i(floori(x / _patch_size), floori(z / _patch_size)))
+		if hit:
+			return hit
+		return null
+	for p in patches:
+		if p and p.contains(x, z):
+			return p
+	return null
+
+
+## Legt die Streuung aus Gräsern, Büschen, Steinen und Trümmern an ([GroundScatter]).
+## Reine Optik und nur im Spiel, nicht im Editor; die Karte speichert davon nichts.
+func _spawn_scatter() -> void:
+	if data == null or get_node_or_null(^"GroundScatter") != null:
+		return
+	var scatter := GroundScatter.new()
+	scatter.name = "GroundScatter"
+	add_child(scatter)
+	scatter.setup(self)
 
 
 func _build() -> void:
