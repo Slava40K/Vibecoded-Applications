@@ -68,7 +68,8 @@ const THROW_FOLLOW := Vector3(-0.06, 0.3, -0.36)
 const MAX_GIBS := 40
 const AIM_HOLD_TIME: float = 2.5
 
-static var _gibs: Array[Node3D] = []
+## Untypisiert: nach einem Weltwechsel können hier freigegebene Knoten liegen.
+static var _gibs: Array = []
 
 var _body: Node3D
 var _hips: Node3D
@@ -696,11 +697,12 @@ func dismember(part: StringName, direction: Vector3) -> bool:
 
 
 static func _register_gib(gib: Node3D) -> void:
+	_gibs = _gibs.filter(is_instance_valid)
 	_gibs.append(gib)
 	while _gibs.size() > MAX_GIBS:
-		var old: Node3D = _gibs.pop_front()
+		var old: Variant = _gibs.pop_front()
 		if is_instance_valid(old):
-			old.queue_free()
+			(old as Node).queue_free()
 	# Nach dem Liegenbleiben einfrieren, spart Physik-Rechenzeit (gebundene Methode:
 	# wird das Teil vorher entfernt, fällt die Verbindung von selbst weg)
 	gib.get_tree().create_timer(6.0).timeout.connect(gib.set.bind(&"freeze", true))

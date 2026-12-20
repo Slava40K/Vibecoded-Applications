@@ -10,7 +10,8 @@ const MAX_DECALS := 140
 
 static var _materials: Dictionary = {}
 static var _textures: Dictionary = {}
-static var _decals: Array[Decal] = []
+## Untypisiert: nach einem Weltwechsel können hier freigegebene Knoten liegen.
+static var _decals: Array = []
 
 
 ## Einmaliger Partikelstoß. cfg-Schlüssel (alle optional):
@@ -124,11 +125,12 @@ static func decal(world: Node3D, pos: Vector3, size: float, kind: StringName, gr
 	if grow_time > 0.0:
 		d.scale = Vector3(0.2, 1.0, 0.2)
 		d.create_tween().tween_property(d, "scale", Vector3.ONE, grow_time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_decals = _decals.filter(is_instance_valid)
 	_decals.append(d)
 	while _decals.size() > MAX_DECALS:
-		var old: Decal = _decals.pop_front()
+		var old: Variant = _decals.pop_front()
 		if is_instance_valid(old):
-			old.queue_free()
+			(old as Node).queue_free()
 	return d
 
 
