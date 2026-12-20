@@ -61,6 +61,7 @@ Graphics-Modelling besitzt:
 - `scripts/units/soldier_model.gd` (Modell und Animation des Soldaten).
 - `tools/scene_gen/prefabs.py` und `scene.py` (Generator der Bausteine; überschreibt Szenen beim Ausführen). Karten baut seit 20.12.2026 der Terrain-Builder.
 - `scripts/graphics/props/*`, `scripts/graphics/scatter/*`, `scripts/graphics/effects/*` (seit der Grafik-Überarbeitung vom 20.12.2026: Aussehen der Bausteine, Bodenbewuchs und Einschläge entstehen zur Laufzeit; Aufbau, Dateiliste und Hinweise zum Zusammenführen stehen in `GRAFIK_UPDATE.md`).
+- `scripts/graphics/vehicles/*`, `scenes/vehicles/*` (seit 20.12.2026: Modelle für T-34, Panzer III und Panzer IV mit drehbarem Turm, Rohr, laufenden Ketten und Wrack-Fassung. Nur Optik, keine Kollision und keine Spiellogik. Aufbau, vorgeschlagene Schnittstelle `TankVisual` für eine künftige Panzer-Einheit und Vorschauszene stehen in `PANZER_MODELLE.md`).
 
 Gameplay-Logic besitzt:
 - `scripts/core/*` (Grundtypen, Autoloads, GameSetup), `scripts/commands/*`, `scripts/player/*`, `scripts/ui/*`, `scripts/data/*`, `scripts/debug/*`, `scripts/camera/*`, `docs/ARCHITEKTUR.md`.
