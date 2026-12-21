@@ -3,7 +3,7 @@ extends "res://tests/framework/integration_case.gd"
 ## [CapturePoint] (Eroberung, umkämpft, neutralisieren, Zählung echter Soldaten),
 ## [ConquestRules] (Punkte, Sieg nach Punkten oder durch Ausschalten) und die
 ## Anzeige [ObjectiveHud]. Spezifikation: Klassenbeschreibungen in
-## scripts/objectives und HELP_TEXT ("allein im Umkreis von 15 m", 300 Punkte).
+## scripts/objectives und HELP_TEXT ("allein im Umkreis von 15 m", seit 21.12.2026 1000 Punkte).
 
 var _point: CapturePoint
 var _rules: ConquestRules
@@ -242,9 +242,10 @@ func test_score_ends_match_once_at_score_to_win() -> void:
 	assert_eq(ended.count, 1, "kein zweites Ende")
 
 
-func test_default_score_to_win_is_300() -> void:
+func test_default_score_to_win_is_1000() -> void:
+	# 21.12.2026: auf Wunsch des Nutzers verdoppelt (vorher 500, davor 300).
 	var rules := ConquestRules.new()
-	assert_eq(rules.score_to_win, 300.0, "300 Punkte (Hilfetext)")
+	assert_eq(rules.score_to_win, 1000.0, "1000 Punkte (Hilfetext)")
 	assert_eq(rules.points_per_second, 1.0, "1 Punkt je Sekunde")
 	rules.free()
 
