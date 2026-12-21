@@ -31,6 +31,10 @@ var _variant: int = 0
 var _wrecked: bool = false
 ## Zufall mit festem Startwert aus Typ, Ausführung und Zustand.
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## Mündungen der Maschinengewehre: Die Hooks tragen sie ein, wenn sie das
+## Bug-MG (in der Wanne) und das achsparallele MG (am Schildzapfen) bauen.
+var _bow_mg_muzzle: Vector3 = Vector3.ZERO
+var _coax_muzzle: Vector3 = Vector3.ZERO
 
 
 ## Legt den Baumeister für [param blueprint] in der Ausführung [param variant] an.
@@ -61,6 +65,8 @@ func build() -> TankParts:
 	parts.turret = turret.commit(_material)
 	parts.mantlet = mantlet.commit(_material)
 	parts.barrel = barrel.commit(_material)
+	parts.bow_mg_muzzle = _bow_mg_muzzle
+	parts.coax_muzzle = _coax_muzzle
 	parts.triangle_count = hull.triangle_count() + turret.triangle_count() + mantlet.triangle_count() \
 			+ barrel.triangle_count()
 	var layout := _bp.track_layout()

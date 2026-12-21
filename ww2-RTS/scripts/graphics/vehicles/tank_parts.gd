@@ -30,5 +30,9 @@ var track_broken: ArrayMesh
 ## Drehung des Turms und Rohrstellung in der Ruhelage (Wracks: verdreht, Rohr gesenkt).
 var rest_turret_yaw: float = 0.0
 var rest_gun_elevation: float = 0.0
+## Mündung des Bug-MGs in der Wanne (im Panzer) und des achsparallelen MGs
+## neben der Kanone (am Schildzapfen, bewegt sich mit Turm und Rohr).
+var bow_mg_muzzle: Vector3 = Vector3.ZERO
+var coax_muzzle: Vector3 = Vector3.ZERO
 ## Zahl der Dreiecke von Wanne, Turm, Blende, Rohr und beiden Ketten zusammen.
 var triangle_count: int = 0

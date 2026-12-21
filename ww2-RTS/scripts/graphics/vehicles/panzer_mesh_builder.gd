@@ -138,7 +138,8 @@ func _front_details(b: PropMeshBuilder) -> void:
 	_box_on(b, key, ball, Vector3(0.36, 0.03, 0.34), Vector3.ZERO, 0.9)
 	b.blob(key, Vector3(0.0, 0.03, 0.0), Vector3(0.13, 0.1, 0.13), _rng, 0.0, 8, 4, 1.0, 0.8, false, ball)
 	var muzzle := ball.origin + ball.basis.y * 0.1
-	b.cylinder(&"tank_steel", muzzle, muzzle + Vector3(0.0, -0.01, -0.34), 0.022, 0.018, 6, 0.9, false, true)
+	_bow_mg_muzzle = muzzle + Vector3(0.0, -0.01, -0.34)
+	b.cylinder(&"tank_steel", muzzle, _bow_mg_muzzle, 0.022, 0.018, 6, 0.9, false, true)
 	# Bremsluken auf der Bugoberseite
 	var tub := _shape.tub_profile
 	for x: float in [-0.44, 0.44]:
@@ -380,7 +381,8 @@ func _build_mantlet(b: PropMeshBuilder) -> void:
 	b.tube(key, PackedVector3Array([Vector3(0.0, 0.0, -0.06 - size.z), Vector3(0.0, 0.0, -_shape.sleeve.z)]),
 			PackedFloat32Array([_shape.sleeve.x, _shape.sleeve.y]), 10, PackedFloat32Array([0.9, 1.0]), false, true)
 	var mg := Vector3(size.x * 0.3, 0.02, -0.06 - size.z)
-	b.cylinder(&"tank_steel", mg, mg + Vector3(0.0, 0.0, -0.2), 0.024, 0.02, 6, 0.9, false, true)
+	_coax_muzzle = mg + Vector3(0.0, 0.0, -0.2)
+	b.cylinder(&"tank_steel", mg, _coax_muzzle, 0.024, 0.02, 6, 0.9, false, true)
 	# Sehöffnung des Richtschützen
 	b.box(&"void", Vector3(-size.x * 0.3, size.y * 0.12, -0.06 - size.z - 0.002), Vector3(0.07, 0.05, 0.004), Transform3D.IDENTITY)
 

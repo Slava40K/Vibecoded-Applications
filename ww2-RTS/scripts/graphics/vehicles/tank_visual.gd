@@ -11,19 +11,22 @@ extends Node3D
 ## [codeblock]
 ## Hull (MeshInstance3D)         Wanne, Laufwerk, Anbauteile
 ## TrackLeft, TrackRight         Ketten
+## BowMg (Marker3D)              Mündung des Bug-MGs
 ## Turret (Node3D)               dreht um y
 ##   TurretMesh
 ##   Gun (Node3D)                schwenkt um x (Schildzapfen)
 ##     Mantlet, Barrel           Blende; das Rohr läuft beim Schuss zurück
-##     Muzzle (Marker3D)         Mündung
+##     Muzzle (Marker3D)         Mündung der Kanone
+##     CoaxMuzzle (Marker3D)     Mündung des achsparallelen MGs
 ## [/codeblock]
 ## Der Panzer schaut nach −Z, der Ursprung liegt am Boden unter der Wannenmitte.
 ##
 ## Schnittstelle für die Spiellogik (Vorschlag, siehe PANZER_MODELLE.md):
 ## [method build], [method set_turret_yaw], [method set_gun_elevation],
-## [method aim_at], [method set_track_travel], [method play_fire],
-## [method get_muzzle_position], [method get_muzzle_direction],
-## [method get_blueprint].
+## [method aim_at], [method aim_angles_to], [method set_track_travel],
+## [method play_fire], [method get_muzzle_position], [method get_muzzle_direction],
+## [method get_trunnion_position], [method get_coax_muzzle_position],
+## [method get_bow_mg_position], [method get_blueprint].
 
 ## Wird nach jedem (Neu-)Aufbau gesendet.
 signal rebuilt
@@ -33,6 +36,17 @@ const WRECK_TURRET_TILT: float = 4.0
 ## Dauer von Rücklauf und Vorlauf des Rohrs in Sekunden.
 const RECOIL_BACK_TIME: float = 0.05
 const RECOIL_RETURN_TIME: float = 0.45
+## Mündungsfeuer der Kanone: Dauer in Sekunden, Länge je Meter Kaliber, Farbe
+## und Stärke des Lichtblitzes.
+const FLASH_TIME: float = 0.09
+const FLASH_LENGTH_PER_CALIBER: float = 20.0
+const FLASH_COLOR: Color = Color(1.0, 0.5, 0.1, 0.8)
+## Farbe des weißglühenden Kerns.
+const FLASH_CORE_COLOR: Color = Color(1.0, 0.92, 0.5)
+## Breite der Flamme als Anteil ihrer Länge.
+const FLASH_WIDTH: float = 0.24
+const FLASH_LIGHT_ENERGY: float = 6.0
+const FLASH_LIGHT_RANGE: float = 14.0
 
 ## Panzertyp.
 @export var kind: TankBlueprint.Kind = TankBlueprint.Kind.T34:
@@ -75,6 +89,8 @@ var _gun: Node3D
 var _mantlet: MeshInstance3D
 var _barrel: MeshInstance3D
 var _muzzle: Marker3D
+var _coax_muzzle: Marker3D
+var _bow_mg: Marker3D
 ## Zurückgelegter Weg der linken (x) und rechten (y) Kette in Metern.
 var _track_travel: Vector2 = Vector2.ZERO
 ## Laufender Rücklauf des Rohrs.
@@ -111,6 +127,8 @@ func rebuild() -> void:
 	_barrel.mesh = _parts.barrel
 	_barrel.position = Vector3.ZERO
 	_muzzle.position = bp.muzzle_local()
+	_coax_muzzle.position = _parts.coax_muzzle
+	_bow_mg.position = _parts.bow_mg_muzzle
 	_track_left.position = Vector3(-bp.track_center, 0.0, 0.0)
 	_track_right.position = Vector3(bp.track_center, 0.0, 0.0)
 	_apply_pose()
@@ -163,12 +181,23 @@ func get_gun_elevation() -> float:
 ## schrittweise aufrufen.
 func aim_at(target: Vector3) -> bool:
 	var bp := get_blueprint()
-	var local := to_local(target) - bp.turret_pivot
-	set_turret_yaw(atan2(-local.x, -local.z))
-	var reach := maxf(Vector2(local.x, local.z).length() + bp.gun_pivot.z, 0.01)
-	var wanted := rad_to_deg(atan2(local.y - bp.gun_pivot.y, reach))
-	set_gun_elevation(deg_to_rad(wanted))
+	var angles := aim_angles_to(target)
+	set_turret_yaw(angles.x)
+	set_gun_elevation(angles.y)
+	var wanted := rad_to_deg(angles.y)
 	return wanted >= bp.elevation_min and wanted <= bp.elevation_max
+
+
+## Liefert, wie Turm und Rohr stehen müssten, um auf den Punkt [param target]
+## (Weltkoordinaten) zu zeigen: [code]x[/code] = Turmdrehung, [code]y[/code] =
+## Rohrerhöhung, beide im Bogenmaß und unbegrenzt. Die Spiellogik fährt diese
+## Winkel mit ihrer Richtgeschwindigkeit an ([method set_turret_yaw],
+## [method set_gun_elevation]).
+func aim_angles_to(target: Vector3) -> Vector2:
+	var bp := get_blueprint()
+	var local := to_local(target) - bp.turret_pivot
+	var reach := maxf(Vector2(local.x, local.z).length() + bp.gun_pivot.z, 0.01)
+	return Vector2(atan2(-local.x, -local.z), atan2(local.y - bp.gun_pivot.y, reach))
 
 
 ## Stellt die Ketten nach dem zurückgelegten Weg in Metern (links, rechts;
@@ -178,10 +207,11 @@ func set_track_travel(left: float, right: float) -> void:
 	_apply_tracks()
 
 
-## Spielt den Rücklauf des Rohrs beim Schuss (kein Ton, kein Mündungsfeuer).
+## Spielt den Schuss der Kanone: Rücklauf des Rohrs und Mündungsfeuer (kein Ton).
 func play_fire() -> void:
 	if wrecked or _barrel == null:
 		return
+	_spawn_muzzle_flash()
 	if _recoil and _recoil.is_valid():
 		_recoil.kill()
 	_recoil = create_tween()
@@ -201,6 +231,30 @@ func get_muzzle_direction() -> Vector3:
 	if _gun == null or not is_inside_tree():
 		return Vector3.FORWARD
 	return -_gun.global_basis.z.normalized()
+
+
+## Liefert den Schildzapfen in Weltkoordinaten: den Punkt, um den das Rohr
+## schwenkt. Von hier prüft die Spiellogik die Schusslinie.
+func get_trunnion_position() -> Vector3:
+	if _gun == null or not is_inside_tree():
+		return global_position if is_inside_tree() else position
+	return _gun.global_position
+
+
+## Liefert die Mündung des achsparallelen MGs in Weltkoordinaten. Es schießt
+## in dieselbe Richtung wie die Kanone ([method get_muzzle_direction]).
+func get_coax_muzzle_position() -> Vector3:
+	if _coax_muzzle == null or not is_inside_tree():
+		return get_muzzle_position()
+	return _coax_muzzle.global_position
+
+
+## Liefert die Mündung des Bug-MGs in Weltkoordinaten. Es sitzt fest in der
+## Wanne; seinen Schwenkbereich kennt die Spiellogik.
+func get_bow_mg_position() -> Vector3:
+	if _bow_mg == null or not is_inside_tree():
+		return global_position if is_inside_tree() else position
+	return _bow_mg.global_position
 
 
 ## Baut neu, sobald der Knoten in der Szene steht (für die Setter der Exporte).
@@ -225,9 +279,9 @@ func _ensure_nodes() -> void:
 	_turret.add_child(_gun)
 	_mantlet = _add_mesh(_gun, "Mantlet")
 	_barrel = _add_mesh(_gun, "Barrel")
-	_muzzle = Marker3D.new()
-	_muzzle.name = "Muzzle"
-	_gun.add_child(_muzzle)
+	_muzzle = _add_marker(_gun, "Muzzle")
+	_coax_muzzle = _add_marker(_gun, "CoaxMuzzle")
+	_bow_mg = _add_marker(self, "BowMg")
 
 
 ## Hängt ein leeres Mesh-Kind mit dem Namen [param node_name] an [param parent].
@@ -236,6 +290,69 @@ func _add_mesh(parent: Node, node_name: String) -> MeshInstance3D:
 	instance.name = node_name
 	parent.add_child(instance)
 	return instance
+
+
+## Hängt eine Markierung mit dem Namen [param node_name] an [param parent].
+func _add_marker(parent: Node, node_name: String) -> Marker3D:
+	var marker := Marker3D.new()
+	marker.name = node_name
+	parent.add_child(marker)
+	return marker
+
+
+## Zeigt für einen Augenblick das Mündungsfeuer der Kanone: eine leuchtende,
+## nach vorn gestreckte Flamme und einen Lichtblitz, die sich selbst entfernen.
+func _spawn_muzzle_flash() -> void:
+	if _muzzle == null or not is_inside_tree():
+		return
+	var flash := Node3D.new()
+	flash.name = "MuzzleFlash"
+	_muzzle.add_child(flash)
+	var length := get_blueprint().caliber * FLASH_LENGTH_PER_CALIBER
+	var size := Vector3(length * FLASH_WIDTH, length * FLASH_WIDTH, length)
+	# Äußere Flamme und ein kürzerer, weißglühender Kern.
+	var outer := _flash_material(FLASH_COLOR)
+	var core := _flash_material(FLASH_CORE_COLOR)
+	var flame := _flash_flame(outer, size, length * 0.45)
+	flash.add_child(flame)
+	flash.add_child(_flash_flame(core, size * 0.55, length * 0.22))
+	var light := OmniLight3D.new()
+	light.light_color = FLASH_COLOR
+	light.light_energy = FLASH_LIGHT_ENERGY
+	light.omni_range = FLASH_LIGHT_RANGE
+	flash.add_child(light)
+	var tween := flash.create_tween()
+	tween.tween_property(flame, ^"scale", flame.scale * 1.6, FLASH_TIME)
+	tween.parallel().tween_property(outer, ^"albedo_color:a", 0.0, FLASH_TIME)
+	tween.parallel().tween_property(core, ^"albedo_color:a", 0.0, FLASH_TIME)
+	tween.parallel().tween_property(light, ^"light_energy", 0.0, FLASH_TIME)
+	tween.tween_callback(flash.queue_free)
+
+
+## Liefert ein selbstleuchtendes, durchscheinendes Material in [param color].
+func _flash_material(color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = color
+	return material
+
+
+## Baut eine Flamme des Mündungsfeuers: ein gestrecktes Ellipsoid der Größe
+## [param size], dessen Mitte [param ahead] Meter vor der Mündung liegt.
+func _flash_flame(material: Material, size: Vector3, ahead: float) -> MeshInstance3D:
+	var shape := SphereMesh.new()
+	shape.radius = 0.5
+	shape.height = 1.0
+	shape.radial_segments = 8
+	shape.rings = 4
+	shape.material = material
+	var flame := MeshInstance3D.new()
+	flame.mesh = shape
+	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	flame.scale = size
+	flame.position.z = -ahead
+	return flame
 
 
 ## Überträgt Turmdrehung und Rohrstellung auf die Knoten. Ein Wrack bleibt in
