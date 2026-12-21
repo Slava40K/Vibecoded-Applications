@@ -28,23 +28,8 @@ func fire_mounted(weapon: WeaponData, muzzle: Vector3, own_radius: float, target
 	var aim := LineOfSight.aim_point_of(target)
 	var direction := (aim - muzzle).normalized()
 	GameEvents.shot_fired.emit(weapon.id, muzzle, direction, faction)
-
 	var hits := _rng.randf() < chance
-	var end_point := aim if hits else _miss_point(muzzle, aim)
-	var impact := _first_obstacle(muzzle, end_point, own_radius, LineOfSight.peek_radius_of(target) if hits else 0.0)
-	var tracer := shot_index % weapon.tracer_every == 0
-
-	var passing_point := aim
-	if impact.is_hit:
-		_hit_obstacle(impact, direction)
-		end_point = impact.position
-		if impact.position.distance_to(muzzle) < muzzle.distance_to(aim) - NEAR_MISS_RADIUS:
-			passing_point = impact.position  # Kugel steckt vor dem Ziel fest
-	elif hits:
-		GameEvents.bullet_impact.emit(aim, Surface.FLESH)
-		target.receive_hit(direction)
-	GameEvents.bullet_path.emit(muzzle, end_point, weapon.id, tracer)
-	_suppress_near(target, passing_point, weapon.suppression_power, faction)
+	_fly_bullet(weapon, muzzle, muzzle, own_radius, target, hits, shot_index, faction)
 
 
 ## Liefert das erste Hindernis, das ein Geschoss auf dem Weg von [param from]

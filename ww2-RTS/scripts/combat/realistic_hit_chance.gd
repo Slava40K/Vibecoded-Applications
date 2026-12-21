@@ -4,12 +4,18 @@ extends HitChanceModel
 ##
 ## Chance = Grundgenauigkeit der Waffe
 ##        × Distanzfaktor  (siehe [method distance_factor])
-##        × Schützenfaktor (Haltung, Bewegung je Waffe, Verwundung, Niederhalten)
+##        × Schützenfaktor (Haltung bzw. aufgelegt in Deckung, Bewegung je Waffe,
+##                          Verwundung, Niederhalten)
 ##        × Zielfaktor     (Haltung, Bewegung)
 ##        × Deckungsfaktor (1 − protection, wenn die Deckung zum Schützen zeigt)
 
 ## Genauigkeit des Schützen je Haltung (liegend am ruhigsten).
 const SHOOTER_STANCE: Dictionary = { Stance.Id.STAND: 0.8, Stance.Id.CROUCH: 1.0, Stance.Id.PRONE: 1.2 }
+## Genauigkeit eines Schützen in Deckung: Er legt die Waffe auf (Fensterbrett,
+## Brustwehr, Sandsäcke) und schießt so ruhig wie liegend, auch wenn er dafür
+## steht (Fenster, Grabenwand). Ohne das wäre ein Schütze am Fenster schlechter
+## als ein Gegner, der offen im Feld liegt.
+const SHOOTER_RESTED: float = 1.2
 ## Größe des Ziels je Haltung (liegend am kleinsten).
 const TARGET_STANCE: Dictionary = { Stance.Id.STAND: 1.0, Stance.Id.CROUCH: 0.7, Stance.Id.PRONE: 0.4 }
 ## Faktor, wenn das Ziel läuft (ein laufender Mensch ist größer, aber schwerer zu treffen).
@@ -57,10 +63,13 @@ static func distance_factor(distance: float, weapon: WeaponData) -> float:
 	return FACTOR_AT_EFFECTIVE * pow(FACTOR_AT_MAX / FACTOR_AT_EFFECTIVE, t)
 
 
-## Faktor aus Haltung, Bewegung, Verwundung und Niederhaltung des Schützen
-## sowie seiner Ausbildung ([member SquadType.accuracy_factor]).
+## Faktor aus Haltung (in Deckung mindestens [constant SHOOTER_RESTED]),
+## Bewegung, Verwundung und Niederhaltung des Schützen sowie seiner Ausbildung
+## ([member SquadType.accuracy_factor]).
 func _shooter_factor(shooter: Soldier) -> float:
 	var factor: float = SHOOTER_STANCE[shooter.get_stance()]
+	if shooter.get_current_cover():
+		factor = maxf(factor, SHOOTER_RESTED)
 	if shooter.is_moving():
 		factor *= shooter.get_weapon().moving_fire_factor(shooter.is_running())
 	if shooter.is_wounded():

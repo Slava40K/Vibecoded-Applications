@@ -105,6 +105,44 @@ func test_cover_flank_threshold() -> void:
 	assert_almost(model.chance(shooter, target), before, 0.0005, "90° Flanke ungeschützt")
 
 
+func test_shooter_in_cover_rests_weapon() -> void:
+	# Fehlerbericht 21.12.2026: Schützen am Fenster (stehend, 0,8) trafen schlechter
+	# als ein Gegner, der offen im Krater lag (1,2). In Deckung wird aufgelegt.
+	await set_stance(shooter, Stance.Id.STAND)
+	await set_stance(target, Stance.Id.STAND)
+	var d := shooter.global_position.distance_to(target.global_position)
+	assert_almost(model.chance(shooter, target), _base(d) * 0.8, 0.0005, "stehend ohne Deckung: freihändig")
+	var window := sandbox.add_cover(shooter.global_position, Vector3.FORWARD, 0.8, CoverPoint.CoverType.WINDOW)
+	put_in_cover(shooter, window)
+	await wait_frames(2)
+	assert_eq(shooter.get_stance(), Stance.Id.STAND, "Vorbedingung: am Fenster steht der Schütze")
+	assert_almost(model.chance(shooter, target), _base(d) * RealisticHitChance.SHOOTER_RESTED, 0.0005,
+			"am Fenster aufgelegt: so ruhig wie liegend")
+
+
+func test_rested_never_worse_than_own_stance() -> void:
+	var cover := sandbox.add_cover(shooter.global_position, Vector3.FORWARD, 0.6)
+	put_in_cover(shooter, cover)
+	for stance in [Stance.Id.STAND, Stance.Id.CROUCH, Stance.Id.PRONE]:
+		await set_stance(shooter, stance)
+		var d := shooter.global_position.distance_to(target.global_position)
+		var expected: float = _base(d) * maxf(RealisticHitChance.SHOOTER_STANCE[stance], RealisticHitChance.SHOOTER_RESTED) * RealisticHitChance.TARGET_STANCE[target.get_stance()]
+		assert_almost(model.chance(shooter, target), expected, 0.0005, "Haltung %d in Deckung" % stance)
+
+
+func test_window_defender_out_shoots_prone_attacker_in_open() -> void:
+	# Kernaussage des Fehlerberichts als Zahl: Schütze am Fenster (Schutz 0,8 zum
+	# Gegner) gegen einen liegenden Gegner ohne Deckungspunkt, beide mit Kar98k.
+	var window := sandbox.add_cover(shooter.global_position, Vector3.FORWARD, 0.8, CoverPoint.CoverType.WINDOW)
+	put_in_cover(shooter, window)
+	await set_stance(target, Stance.Id.PRONE)
+	await wait_frames(2)
+	var defender := model.chance(shooter, target)
+	var attacker := model.chance(target, shooter)
+	assert_true(defender > attacker * 1.5,
+			"Verteidiger am Fenster trifft deutlich besser (%.3f) als der Liegende im Feld (%.3f)" % [defender, attacker])
+
+
 func test_full_protection_means_zero() -> void:
 	var cover := sandbox.add_cover(target.global_position, Vector3.BACK, 1.0)
 	put_in_cover(target, cover)
