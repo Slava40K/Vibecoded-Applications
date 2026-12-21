@@ -207,6 +207,12 @@ func set_track_travel(left: float, right: float) -> void:
 	_apply_tracks()
 
 
+## Liefert den Weg beider Ketten in Metern (links, rechts) aus
+## [method set_track_travel].
+func get_track_travel() -> Vector2:
+	return _track_travel
+
+
 ## Spielt den Schuss der Kanone: Rücklauf des Rohrs und Mündungsfeuer (kein Ton).
 func play_fire() -> void:
 	if wrecked or _barrel == null:
