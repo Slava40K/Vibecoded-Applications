@@ -52,6 +52,8 @@ func _wait_for_server_map(nav: NavRegion) -> void:
 
 
 func after_all() -> void:
+	# Ein Spielende pausiert den Baum (ObjectiveHud); der nächste Test braucht ihn wieder laufend.
+	get_tree().paused = false
 	if is_instance_valid(scene):
 		get_tree().current_scene = null
 		scene.free()
@@ -72,6 +74,23 @@ func enemy_squads() -> Array[Squad]:
 		if not s.is_player_controlled():
 			result.append(s)
 	return result
+
+
+## Verstärkungssystem der Karte (von [GameSetup] angelegt).
+func reinforcements() -> ReinforcementManager:
+	return scene.get_node_or_null(^"GameSetup/Reinforcements") as ReinforcementManager
+
+
+## Seit dem Verstärkungssystem (21.12.2026) beginnt jede Seite mit nur einem
+## Trupp. Tests, die zwei eigene Trupps brauchen, stellen einen zweiten
+## Schützentrupp [param offset] neben den ersten, so wie ihn eine Verstärkung
+## brächte (gleicher Weg: [method ReinforcementManager.spawn_now]).
+func add_player_squad(offset: Vector3 = Vector3(30, 0, 0), type_id: StringName = &"rifle") -> Squad:
+	var first := player_squads()[0]
+	var squad := reinforcements().spawn_now(first.get_faction(), type_id, first.get_center() + offset, GameSetup.NORTH)
+	squad.execute_stance(Stance.Id.CROUCH)
+	await wait_frames(5)
+	return squad
 
 
 func camera() -> Camera3D:

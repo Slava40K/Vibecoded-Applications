@@ -312,8 +312,8 @@ func test_contract_every_audio_file_is_licensed() -> void:
 
 func test_contract_every_sound_folder_is_used_or_known() -> void:
 	# Umgekehrte Richtung: geladene Kennungen folgen dem bekannten Schema.
-	# Runde 5: "explosions/" (Handgranaten, 20.12.) ergänzt.
-	var prefixes := ["weapons/", "impacts/", "explosions/", "voices/de/", "voices/ru/", "foley/", "world/", "ui/", "flyby", "ambience", "music"]
+	# Runde 5: "explosions/" (Handgranaten, 20.12.) ergänzt; 21.12.: "radio/" (Funk zur Verstärkung).
+	var prefixes := ["weapons/", "impacts/", "explosions/", "voices/de/", "voices/ru/", "radio/de/", "radio/ru/", "foley/", "world/", "ui/", "flyby", "ambience", "music"]
 	for id in AudioService.get_sound_ids():
 		var ok := false
 		for prefix: String in prefixes:
@@ -404,3 +404,79 @@ func test_draw_plays_neither_victory_nor_defeat() -> void:
 	assert_has(_ids(), &"<stop>", "Gefechtsklänge enden")
 	assert_not_has(_ids(), &"music/victory", "Unentschieden ist kein Sieg")
 	assert_not_has(_ids(), &"music/defeat", "Unentschieden ist keine Niederlage")
+
+
+# --- Verstärkung und neue Waffen (seit 21.12.2026) ------------------------------------------
+
+## Fassade, die nur die Klänge kennt, die man ihr gibt (für die Ersatztabelle der Waffen).
+class KnownSoundsService extends FakeService:
+	var known: Array[StringName] = []
+
+	func has_sound(id: StringName) -> bool:
+		return known.has(id)
+
+
+func test_contract_reinforcement_sounds_exist() -> void:
+	for id: StringName in [&"radio/de/request", &"radio/ru/request", &"voices/de/reinforce_arrived",
+			&"voices/ru/reinforce_arrived", &"ui/denied"]:
+		assert_true(AudioService.has_sound(id), "Klang vorhanden: %s" % id)
+
+
+func test_reinforcement_sounds_from_the_player_view() -> void:
+	sandbox.spawn_squad("Spieler", Faction.Id.GERMAN, Vector3(0, 0, 60), Vector3.FORWARD, 8, true)
+	var arriving := sandbox.spawn_squad("Rot", Faction.Id.SOVIET, Vector3(0, 0, -60), Vector3.BACK, 8)
+	var mapper := GameEventSoundMapper.new(_service)
+	mapper.bind(GameEvents)
+	GameEvents.reinforcement_requested.emit(&"assault", Faction.Id.GERMAN)
+	GameEvents.reinforcement_requested.emit(&"assault", Faction.Id.SOVIET)
+	GameEvents.reinforcement_denied.emit(&"elite", Faction.Id.GERMAN)
+	GameEvents.reinforcement_denied.emit(&"elite", Faction.Id.SOVIET)
+	GameEvents.reinforcement_arrived.emit(arriving, Vector3(1, 0, -60))
+	mapper.unbind(GameEvents)
+	assert_eq(_service.calls, [[&"radio/de/request", null], [&"ui/denied", null], [&"voices/ru/reinforce_arrived", Vector3(1, 0, -60)]],
+		"Funk und Fehlerton nur für den Spieler, Ankunftsruf in der Sprache des Trupps am Ankunftsort")
+
+
+func test_unbind_disconnects_everything() -> void:
+	var mapper := GameEventSoundMapper.new(_service)
+	mapper.bind(GameEvents)
+	mapper.unbind(GameEvents)
+	for signal_name: StringName in GameEventSoundMapper._BINDINGS:
+		if GameEvents.has_signal(signal_name):
+			assert_false(GameEvents.is_connected(signal_name, Callable(mapper, GameEventSoundMapper._BINDINGS[signal_name])), "getrennt: %s" % signal_name)
+	mapper.unbind(GameEvents)  # zweimal ist kein Fehler
+
+
+func test_new_weapons_fall_back_to_similar_sounds() -> void:
+	var service := KnownSoundsService.new()
+	service.known = [&"weapons/kar98k/near", &"weapons/mp40/near", &"weapons/mg34/near", &"weapons/stg44/near"]
+	var mapper := GameEventSoundMapper.new(service)
+	assert_eq(mapper.resolve_weapon(&"stg44"), &"stg44", "eigene Klänge haben Vorrang")
+	assert_eq(mapper.resolve_weapon(&"mg42"), &"mg34", "MG 42 klingt wie MG 34")
+	assert_eq(mapper.resolve_weapon(&"fg42"), &"mp40", "FG 42 klingt wie MP 40")
+	assert_eq(mapper.resolve_weapon(&"laser"), GameEventSoundMapper.DEFAULT_WEAPON, "unbekannt: Standardwaffe")
+	mapper._on_shot_fired(&"mg42", Vector3(3, 0, 3), Vector3.FORWARD, Faction.Id.GERMAN)
+	assert_eq(service.calls[-1][0], &"weapons/mg34/near", "Schuss spielt den Ersatzklang")
+	service.known = []
+	assert_eq(mapper.resolve_weapon(&"laser"), &"laser", "ohne Standardklang bleibt die Kennung (stumm wie früher)")
+	service.free()
+
+
+func test_contract_every_weapon_has_a_sound() -> void:
+	var mapper := GameEventSoundMapper.new(AudioService)
+	for id: StringName in Weapons._DATA:
+		var sound := mapper.resolve_weapon(id)
+		assert_true(AudioService.has_sound(StringName("weapons/%s/near" % sound)), "Schussklang für %s (über %s)" % [id, sound])
+		assert_true(AudioService.has_sound(StringName("weapons/%s/far" % sound)), "ferner Schussklang für %s (über %s)" % [id, sound])
+
+
+## Befund für Audio-Design (21.12.2026): Die Pionierbefehle (B, N) melden die
+## Befehlsarten build und clear über GameEvents.order_issued; dafür gibt es
+## noch keine Stimmen, der Befehl bleibt stumm. Wie bei allen anderen
+## Befehlsarten soll ein Ruf kommen.
+func test_contract_voice_sounds_exist_for_engineering_orders() -> void:
+	for task: StringName in [Squad.TASK_BUILD, Squad.TASK_CLEAR]:
+		var kind := EngineeringCommand.new(task).get_order_kind()
+		for faction: Faction.Id in [Faction.Id.GERMAN, Faction.Id.SOVIET]:
+			var id := StringName("voices/%s/%s" % [GameEventSoundMapper.language_of(faction), kind])
+			assert_true(AudioService.has_sound(id), "Stimme für Befehlsart vorhanden: %s" % id)

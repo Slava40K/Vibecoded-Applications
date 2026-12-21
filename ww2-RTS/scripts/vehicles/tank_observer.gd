@@ -102,7 +102,9 @@ func _scan() -> void:
 ## Sichtlinie besteht; neue Ziele werden ausgewürfelt (wie
 ## [method VisionSystem._sees]).
 func _sees(target: Soldier, eye: Vector3, own_radius: float, los: LineOfSight, now: float) -> bool:
-	var distance := eye.distance_to(target.global_position)
+	# Tarnung der Trupptypen (Scharfschützen, Aufklärer) wirkt wie im
+	# [VisionSystem] als größere Entfernung, auch für die Panzerbesatzung.
+	var distance := eye.distance_to(target.global_position) / concealment_of(target)
 	var tracking := _knowledge.is_current(target, now)
 	var reach := _model.tracking_reach(target) if tracking else _model.max_reach(target)
 	if distance > reach:
@@ -111,3 +113,10 @@ func _sees(target: Soldier, eye: Vector3, own_radius: float, los: LineOfSight, n
 	if visibility < VisionConfig.MIN_VISIBILITY:
 		return false
 	return tracking or _rng.randf() < _model.detection_chance(distance, target, visibility)
+
+
+## Liefert den Tarnfaktor von [param target] aus seinem Trupptyp
+## ([member SquadType.concealment], kleiner = später entdeckt); ohne Typ 1.
+static func concealment_of(target: Soldier) -> float:
+	var type := target.get_squad_type()
+	return maxf(type.concealment, 0.05) if type else 1.0

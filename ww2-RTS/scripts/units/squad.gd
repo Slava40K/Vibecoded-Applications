@@ -375,14 +375,17 @@ func _assign_formation(assignment: SlotAssignment, target: Vector3, facing: Vect
 func execute_engineering(task: StringName) -> bool:
 	if not can_engineer() or get_alive_strength() == 0:
 		return false
+	if task not in [TASK_BUILD, TASK_CLEAR]:
+		return false
+	# Ein abgelehnter Bauauftrag (Höchstzahl erreicht) bricht die laufende Arbeit nicht ab.
+	if task == TASK_BUILD and _fortifications_started >= MAX_FORTIFICATIONS:
+		return false
 	if is_instance_valid(_work):
 		_work.cancel()
 	var center := get_center()
 	var facing := _enemy_direction
 	match task:
 		TASK_BUILD:
-			if _fortifications_started >= MAX_FORTIFICATIONS:
-				return false
 			var spot := center + facing * FORTIFICATION_AHEAD
 			_work = FortificationSite.new(self, facing)
 			_work.position = spot

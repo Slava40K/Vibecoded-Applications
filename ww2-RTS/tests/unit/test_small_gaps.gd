@@ -35,7 +35,9 @@ const README_KEYS: Dictionary = {
 	"Pfeiltasten": [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT],
 	"Shift = schneller": [KEY_SHIFT],
 	"Q / E": [KEY_Q, KEY_E],
-	"1/2 wählt Trupp": [KEY_1, KEY_2],
+	"1 bis 6 wählt Trupp": [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6],
+	"B: Feldstellung bauen": [KEY_B],
+	"N: Bäume und Zäune räumen": [KEY_N],
 	"V / C / X": [KEY_V, KEY_C, KEY_X],
 	"H: Feuer halten": [KEY_H],
 	"F1: Hilfe": [KEY_F1],
@@ -199,7 +201,9 @@ func test_no_key_is_bound_to_two_actions() -> void:
 
 
 func test_squad_hotkey_actions() -> void:
-	assert_eq(InputSetup.SQUAD_HOTKEY_COUNT, 4, "vier Schnelltasten")
+	var manager := ReinforcementManager.new()
+	assert_eq(InputSetup.SQUAD_HOTKEY_COUNT, manager.max_squads, "eine Schnelltaste je möglichem Trupp (6)")
+	manager.free()
 	for i in InputSetup.SQUAD_HOTKEY_COUNT:
 		assert_true(InputMap.has_action(InputSetup.squad_hotkey_action(i)), "Schnelltaste %d registriert" % (i + 1))
 	assert_eq(String(InputSetup.squad_hotkey_action(0)), "select_squad_1", "Zählung beginnt bei 1")

@@ -147,7 +147,34 @@ func _teleport_squad(squad: Squad, center: Vector3) -> void:
 		s.velocity = Vector3.ZERO
 
 
+## Seit dem Verstärkungssystem (21.12.2026) beginnt jede Seite mit einem
+## Schützentrupp und die KI zieht zu den Flaggen. Geprüft wird weiter das
+## Gefecht am Feindgraben wie zuvor: je Seite ein zweiter Schützentrupp (wie
+## eine eingetroffene Verstärkung), die KI und der Nachschub ruhen, die Gegner
+## sitzen auf ihren Grabenplätzen.
+func _prepare_trench_battle() -> void:
+	var commander := scene.get_node_or_null(^"GameSetup/EnemyCommander")
+	if commander:
+		commander.set_physics_process(false)
+	reinforcements().set_physics_process(false)
+	# Das Spielende (Auslöschung) würde den Baum pausieren und alle folgenden Systemtests stoppen.
+	var rules := scene.get_node_or_null(^"GameSetup/ConquestRules")
+	if rules:
+		rules.set_physics_process(false)
+	await add_player_squad()
+	var trench_marker := scene.get_node(^"SpawnPoints/EnemyPosition1") as Node3D
+	var trench := trench_marker.global_position
+	reinforcements().spawn_now(enemy_squads()[0].get_faction(), &"rifle", trench + Vector3(25, 0, -20), GameSetup.SOUTH)
+	var enemies := enemy_squads()
+	for i in enemies.size():
+		enemies[i].execute_move(trench + Vector3(-12.0 + 24.0 * i, 0, 0), GameSetup.SOUTH, true)
+		for soldier in enemies[i].alive_soldiers():
+			soldier.settle_at_destination()
+	await wait_frames(5)
+
+
 func test_battle_invariants_and_balance() -> void:
+	await _prepare_trench_battle()
 	var pc := player_controller()
 	var inv := pc.get_invoker()
 	var players := player_squads()

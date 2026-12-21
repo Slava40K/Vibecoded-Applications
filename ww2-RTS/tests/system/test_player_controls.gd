@@ -2,6 +2,13 @@ extends "res://tests/framework/map_case.gd"
 ## Systemtests: Steuerung über echte Eingabe-Ereignisse (Tastatur, Maus) auf der Testkarte.
 
 
+## Seit dem Verstärkungssystem beginnt der Spieler mit einem Trupp; die Tests
+## dieser Suite brauchen zwei (Schnelltasten, Shift-Klick, Rahmen, Truppleiste).
+func before_all() -> void:
+	await super.before_all()
+	await add_player_squad()
+
+
 func before_each() -> void:
 	player_controller().get_selection().clear()
 	# Seit dem Sichtsystem (Runde 4): Die Tests dieser Suite stellen Soldaten auf (Taste V)
@@ -73,8 +80,8 @@ func test_hotkeys_select_squads() -> void:
 	assert_eq(player_controller().get_selection().get_squads(), [player_squads()[0]] as Array[Squad], "1 wählt Trupp 1")
 	_key(KEY_2)
 	assert_eq(player_controller().get_selection().get_squads(), [player_squads()[1]] as Array[Squad], "2 wählt Trupp 2")
-	_key(KEY_4)
-	assert_eq(player_controller().get_selection().get_squads(), [player_squads()[1]] as Array[Squad], "4 ohne Trupp ändert nichts")
+	_key(KEY_6)
+	assert_eq(player_controller().get_selection().get_squads(), [player_squads()[1]] as Array[Squad], "6 ohne Trupp ändert nichts")
 
 
 func test_hold_fire_toggle() -> void:

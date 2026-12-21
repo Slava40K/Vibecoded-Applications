@@ -16,7 +16,7 @@ func test_move_before_navigation_ready_does_not_collapse_to_origin() -> void:
 	await wait_frames(3)
 	var nav: NavRegion = scene.get_node("Navigation")
 	var squads := SquadRegistry.get_player_squads()
-	assert_eq(squads.size(), 2, "Spieler-Trupps gebaut")
+	assert_eq(squads.size(), 1, "Starttrupp des Spielers gebaut (seit dem Verstärkungssystem einer)")
 	if squads.is_empty():
 		scene.free()
 		return

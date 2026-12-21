@@ -8,6 +8,13 @@ var s1: Squad
 var s2: Squad
 
 
+## Seit dem Verstärkungssystem beginnt der Spieler mit einem Trupp; die Tests
+## dieser Suite brauchen zwei (Mehrfachauswahl, Icons, Rahmen).
+func before_all() -> void:
+	await super.before_all()
+	await add_player_squad()
+
+
 func before_each() -> void:
 	pc = player_controller()
 	sel = pc.get_selection()
@@ -389,9 +396,11 @@ func test_empty_box_clears_selection() -> void:
 # --- CommandBar ------------------------------------------------------------------
 
 func test_command_bar_has_all_buttons() -> void:
-	for text in ["Bewegen", "Rennen", "Angreifen", "Halt", "Feuer halten", "Stehen", "Hocken", "Liegen", "Auto", "Eingliedern"]:
+	# Seit den Trupptypen dazu "Stellung" und "Räumen" für Pioniere.
+	for text in ["Bewegen", "Rennen", "Angreifen", "Halt", "Feuer halten", "Stehen", "Hocken", "Liegen", "Auto", "Eingliedern",
+			"Stellung", "Räumen"]:
 		assert_not_null(_button(text), "Knopf „%s“ vorhanden" % text)
-	assert_eq(_bar()._all_buttons.size(), 10, "genau zehn Knöpfe")
+	assert_eq(_bar()._all_buttons.size(), 12, "genau zwölf Knöpfe")
 
 
 func test_command_bar_disabled_without_selection() -> void:
@@ -400,7 +409,10 @@ func test_command_bar_disabled_without_selection() -> void:
 		assert_true(button.disabled, "ohne Auswahl gesperrt: %s" % button.text)
 	sel.select_only(s1)
 	for button: Button in _bar()._all_buttons:
-		assert_false(button.disabled, "mit Auswahl frei: %s" % button.text)
+		if button in _bar()._engineering_buttons:
+			assert_true(button.disabled, "ohne Pioniere gesperrt: %s" % button.text)
+		else:
+			assert_false(button.disabled, "mit Auswahl frei: %s" % button.text)
 	assert_true(_bar()._info.text.contains(s1.get_display_name()), "Info nennt die Auswahl")
 
 
@@ -644,3 +656,40 @@ func test_enemy_detached_soldiers_get_no_icon() -> void:
 	await wait_frames(3)
 	assert_null(_soldier_icon(e), "nur eigene Soldaten haben Einzel-Icons")
 	enemy.set_member_detached(e, false)
+
+
+## Seit den Trupptypen (21.12.2026): Pioniere bauen mit B oder dem Knopf
+## "Stellung" eine Feldstellung und räumen mit N oder "Räumen". Steht am Ende
+## der Suite, weil der Pioniertrupp danach aufgelöst wird.
+func test_pioneers_take_build_and_clear_orders() -> void:
+	var pioneers := await add_player_squad(Vector3(-30, 0, 0), &"pioneer")
+	assert_true(pioneers.can_engineer(), "Pioniertrupp kann bauen")
+	sel.select_only(s1)
+	await wait_frames(2)
+	_key(KEY_B)
+	assert_null(s1.get_engineering_work(), "B wirkt nicht auf Schützen")
+	sel.set_squads([s1, pioneers] as Array[Squad])
+	await wait_frames(2)
+	for button: Button in _bar()._engineering_buttons:
+		assert_false(button.disabled, "mit Pionieren in der Auswahl frei: %s" % button.text)
+	var orders := watch(GameEvents.order_issued)
+	_key(KEY_B)
+	var work := pioneers.get_engineering_work()
+	assert_true(work is FortificationSite, "B: Pioniere beginnen eine Feldstellung")
+	assert_null(s1.get_engineering_work(), "Schützen in derselben Auswahl bauen nicht")
+	assert_eq(pioneers.get_fortifications_left(), Squad.MAX_FORTIFICATIONS - 1, "eine Stellung begonnen")
+	assert_eq(orders.count, 1, "ein Befehl gemeldet")
+	if orders.count > 0:
+		assert_eq(orders.args[0][0], Squad.TASK_BUILD, "Befehlsart build")
+	_button("Räumen").pressed.emit()
+	assert_true(pioneers.get_engineering_work() is ObstacleClearing, "Knopf Räumen: neue Arbeit ersetzt die alte")
+	assert_true(not is_instance_valid(work) or work.is_queued_for_deletion(), "begonnene Stellung abgebrochen")
+	_key(KEY_N)
+	assert_true(pioneers.get_engineering_work() is ObstacleClearing, "N räumt")
+	var history := pc.get_invoker().get_history()
+	assert_true(history[-1] is EngineeringCommand, "Befehle laufen über den CommandInvoker")
+	for soldier in pioneers.alive_soldiers():
+		soldier.receive_hit(Vector3.FORWARD)
+		soldier.receive_hit(Vector3.FORWARD)
+	await wait_frames(3)
+	assert_not_has(SquadRegistry.get_all(), pioneers, "gefallener Trupp meldet sich ab")

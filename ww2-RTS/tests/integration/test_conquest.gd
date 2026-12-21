@@ -3,7 +3,8 @@ extends "res://tests/framework/integration_case.gd"
 ## [CapturePoint] (Eroberung, umkämpft, neutralisieren, Zählung echter Soldaten),
 ## [ConquestRules] (Punkte, Sieg nach Punkten oder durch Ausschalten) und die
 ## Anzeige [ObjectiveHud]. Spezifikation: Klassenbeschreibungen in
-## scripts/objectives und HELP_TEXT ("allein im Umkreis von 15 m", 300 Punkte).
+## scripts/objectives und HELP_TEXT ("allein im Umkreis von 15 m", seit 21.12.2026
+## drei Flaggen und 500 Siegpunkte).
 
 var _point: CapturePoint
 var _rules: ConquestRules
@@ -242,9 +243,9 @@ func test_score_ends_match_once_at_score_to_win() -> void:
 	assert_eq(ended.count, 1, "kein zweites Ende")
 
 
-func test_default_score_to_win_is_300() -> void:
+func test_default_score_to_win_is_500() -> void:
 	var rules := ConquestRules.new()
-	assert_eq(rules.score_to_win, 300.0, "300 Punkte (Hilfetext)")
+	assert_eq(rules.score_to_win, 500.0, "500 Siegpunkte (Hilfetext, seit den drei Flaggen)")
 	assert_eq(rules.points_per_second, 1.0, "1 Punkt je Sekunde")
 	rules.free()
 
@@ -318,15 +319,20 @@ func _hud_for(player: Faction.Id) -> ObjectiveHud:
 func test_hud_shows_flag_state() -> void:
 	var hud := _hud_for(Faction.Id.GERMAN)
 	hud._refresh()
-	assert_true(hud._flag_label.text.contains("neutral"), "neutral: %s" % hud._flag_label.text)
+	var label: Label = hud._flag_rows[0]["label"]
+	var bar: ProgressBar = hud._flag_rows[0]["bar"]
+	assert_true(label.text.contains("neutral"), "neutral: %s" % label.text)
 	_hold(2, 1, 0.5)
 	hud._refresh()
-	assert_true(hud._flag_label.text.contains("umkämpft"), "umkämpft: %s" % hud._flag_label.text)
-	assert_true(hud._flag_label.text.contains("(2 : 1 im Umkreis)"), "eigene zuerst: %s" % hud._flag_label.text)
+	assert_true(label.text.contains("umkämpft"), "umkämpft: %s" % label.text)
+	assert_true(label.text.ends_with("2:1"), "eigene zuerst: %s" % label.text)
 	_hold(0, 1, 30.0)
 	hud._refresh()
-	assert_true(hud._flag_label.text.contains("%s hält sie" % Faction.display_name(Faction.Id.SOVIET)), "Halter: %s" % hud._flag_label.text)
-	assert_eq(hud._control_bar.value, -1.0, "Balken zeigt die Kontrolle")
+	assert_true(label.text.contains("Feind"), "Halter aus Spielersicht: %s" % label.text)
+	assert_eq(bar.value, -1.0, "Balken zeigt die Kontrolle")
+	_hold(3, 0, 60.0)
+	hud._refresh()
+	assert_true(label.text.contains("eigene"), "eigene Flagge: %s" % label.text)
 
 
 func test_hud_scores_mark_the_player() -> void:
@@ -335,17 +341,18 @@ func test_hud_scores_mark_the_player() -> void:
 	hud._refresh()
 	var own: Label = hud._score_labels[Faction.Id.SOVIET]
 	var other: Label = hud._score_labels[Faction.Id.GERMAN]
-	assert_eq(own.text, "Sowjetisch (du): 42 / 300", "eigener Stand")
-	assert_eq(other.text, "Deutsch: 0 / 300", "Gegner")
-	assert_eq(hud.get_child(1 + 1), own, "eigene Partei steht oben")
+	assert_eq(own.text, "Sowjetisch (du): 42 / 300 Siegpunkte", "eigener Stand")
+	assert_eq(other.text, "Deutsch: 0 / 300 Siegpunkte", "Gegner")
+	assert_eq(hud.get_child(1), own, "eigene Partei steht oben (unter der Flaggenzeile)")
+	assert_eq((hud._score_bars[Faction.Id.SOVIET] as ProgressBar).value, 42.7, "Balken mit dem genauen Stand")
 
 
 func test_hud_end_panel_texts() -> void:
 	var cases := [
-		[Faction.Id.GERMAN, Faction.Id.GERMAN, &"score", "Sieg!", "Punktestand erreicht"],
-		[Faction.Id.GERMAN, Faction.Id.SOVIET, &"score", "Niederlage", "Punktestand erreicht"],
-		[Faction.Id.GERMAN, Faction.Id.GERMAN, &"elimination", "Sieg!", "alle Gegner ausgeschaltet"],
-		[Faction.Id.GERMAN, Faction.Id.SOVIET, &"elimination", "Niederlage", "alle eigenen Soldaten gefallen"],
+		[Faction.Id.GERMAN, Faction.Id.GERMAN, &"score", "Sieg!", "Siegpunkte erreicht"],
+		[Faction.Id.GERMAN, Faction.Id.SOVIET, &"score", "Niederlage", "Siegpunkte erreicht"],
+		[Faction.Id.GERMAN, Faction.Id.GERMAN, &"elimination", "Sieg!", "Gegner ausgeschaltet"],
+		[Faction.Id.GERMAN, Faction.Id.SOVIET, &"elimination", "Niederlage", "keine Verstärkung mehr bezahlbar"],
 	]
 	for c: Array in cases:
 		var hud := _hud_for(c[0])

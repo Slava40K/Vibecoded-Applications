@@ -4,11 +4,13 @@ extends "res://tests/framework/map_case.gd"
 
 func test_navigation_ready_and_squads_spawned() -> void:
 	assert_true(nav_frames >= 0, "Wegfindung fertig (nach %d Bildern)" % nav_frames)
-	assert_eq(SquadRegistry.get_all().size(), 4, "4 Trupps")
-	assert_eq(player_squads().size(), 2, "2 Spieler-Trupps")
-	for sq in SquadRegistry.get_all():
-		assert_eq(sq.get_total_strength(), 10, "%s hat 10 Mann" % sq.get_display_name())
+	# Seit dem Verstärkungssystem (21.12.2026): je Seite ein Schützentrupp.
 	var setup: GameSetup = scene.get_node("GameSetup")
+	assert_eq(SquadRegistry.get_all().size(), 2, "2 Trupps (je Seite einer)")
+	assert_eq(player_squads().size(), 1, "1 Spieler-Trupp")
+	for sq in SquadRegistry.get_all():
+		assert_eq(sq.get_type_id(), setup.start_squad_type, "%s ist ein %s" % [sq.get_display_name(), setup.start_squad_type])
+		assert_eq(sq.get_total_strength(), 10, "%s hat 10 Mann" % sq.get_display_name())
 	for sq in player_squads():
 		assert_eq(sq.get_faction(), setup.player_faction, "Spielerpartei")
 	for sq in enemy_squads():
@@ -85,6 +87,13 @@ func test_spawn_points_on_navigation() -> void:
 	for k in GameSetup.ENEMY_SQUADS:
 		names.append(GameSetup.ENEMY_SQUADS[k][0])
 		names.append(GameSetup.ENEMY_SQUADS[k][1])
+	# Seit dem Verstärkungssystem: Verstärkungspunkte und Flaggen Flag1–3.
+	for node in root.get_children():
+		var n := String(node.name)
+		if n.begins_with(GameSetup.PLAYER_REINFORCEMENT) or n.begins_with(GameSetup.ENEMY_REINFORCEMENT) \
+				or n.begins_with(GameSetup.FLAG_MARKER_PREFIX):
+			names.append(n)
+	assert_true(names.size() >= 2 + 1 + 4 + 3, "Start-, Graben-, Verstärkungs- und Flaggenmarker (%d)" % names.size())
 	for marker_name in names:
 		var marker := root.get_node_or_null(marker_name) as Node3D
 		assert_not_null(marker, "Marker %s vorhanden" % marker_name)
@@ -108,6 +117,13 @@ func test_spawn_markers_face_the_enemy() -> void:
 		var m := root.get_node_or_null(GameSetup.ENEMY_SQUADS[k][0]) as Node3D
 		if m:
 			assert_true((-m.global_basis.z).dot(GameSetup.SOUTH) > 0.7, "Gegner-Marker %s blickt nach Süden" % m.name)
+	# Verstärkungen schauen beim Eintreffen zum Feind.
+	for node in root.get_children():
+		var n := String(node.name)
+		if n.begins_with(GameSetup.PLAYER_REINFORCEMENT):
+			assert_true((-(node as Node3D).global_basis.z).dot(GameSetup.NORTH) > 0.7, "%s blickt nach Norden" % n)
+		elif n.begins_with(GameSetup.ENEMY_REINFORCEMENT):
+			assert_true((-(node as Node3D).global_basis.z).dot(GameSetup.SOUTH) > 0.7, "%s blickt nach Süden" % n)
 
 
 func test_player_squads_start_where_the_markers_are() -> void:

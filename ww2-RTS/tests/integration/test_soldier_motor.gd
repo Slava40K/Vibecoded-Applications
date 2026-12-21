@@ -232,3 +232,61 @@ func test_wall_in_the_way_ends_march_without_hanging() -> void:
 	await wait_until(func() -> bool: return not _moving(s), 40.0)
 	assert_false(_moving(s), "Marsch endet (Ankunft oder Festhängen), kein Dauerlauf gegen die Mauer")
 	assert_finite(s.global_position, "Position gültig")
+
+
+# --- Stillstand kurz vor dem Ziel (seit 21.12.2026, Fix "hängen vor belegten Plätzen") -------
+
+func test_stall_constants() -> void:
+	assert_almost(SoldierMotor.STALL_TIMEOUT, 6.0, 0.001, "6 s ohne Annäherung")
+	assert_almost(SoldierMotor.PROGRESS_STEP, 0.5, 0.001, "Fortschritt ab 0,5 m")
+	assert_almost(SoldierMotor.STALL_ARRIVE_DISTANCE, 3.0, 0.001, "als Ankunft nur bis 3 m")
+	assert_true(SoldierMotor.STALL_TIMEOUT > SoldierMotor.STUCK_TIMEOUT, "erst greift die Festhäng-Erkennung")
+
+
+func test_stall_counts_only_time_without_progress() -> void:
+	var s := _idle_soldier(Vector3(0, 0, 50))
+	var motor := s.get_motor()
+	motor.set_destination(Vector3(10, 0, 50))
+	assert_false(motor._update_stall(1.0, 10.0), "erste Messung ist Fortschritt")
+	assert_false(motor._update_stall(3.0, 9.8), "0,2 m sind kein Fortschritt (3 s)")
+	assert_false(motor._update_stall(2.9, 9.7), "5,9 s ohne Fortschritt: noch nicht")
+	assert_true(motor._update_stall(0.2, 9.7), "über 6 s: Stillstand")
+	assert_false(motor._update_stall(0.1, 9.0), "0,7 m näher: Uhr beginnt neu")
+	motor.set_destination(Vector3(20, 0, 50))
+	assert_eq(motor._stall_time, 0.0, "neues Ziel setzt die Uhr zurück")
+	assert_eq(motor._best_distance, INF, "und die beste Entfernung")
+	motor.stop()
+
+
+func test_two_soldiers_with_the_same_spot_both_arrive() -> void:
+	# Zwei Soldaten wollen auf denselben Punkt und weichen einander ständig aus: Ohne
+	# Stillstandsregel liefen beide ewig weiter. Nach STALL_TIMEOUT gelten beide als angekommen.
+	var a := _idle_soldier(Vector3(-4, 0, 50))
+	var b := lone_soldier(Faction.Id.GERMAN, Vector3(4, 0, 50))
+	await wait_frames(5)
+	var spot := Vector3(0, 0, 44)
+	var arrived_a := watch(a.get_motor().arrived)
+	var arrived_b := watch(b.get_motor().arrived)
+	var stuck_a := watch(a.get_motor().stuck)
+	var stuck_b := watch(b.get_motor().stuck)
+	a.move_to(spot, Vector3.FORWARD)
+	b.move_to(spot, Vector3.FORWARD)
+	await wait_seconds(SoldierMotor.STALL_TIMEOUT + 4.0)
+	assert_eq(arrived_a.count + arrived_b.count, 2, "beide gelten als angekommen")
+	assert_eq(stuck_a.count + stuck_b.count, 0, "keiner meldet Festhängen")
+	assert_false(a.get_motor().is_active() or b.get_motor().is_active(), "beide stehen")
+	for s: Soldier in [a, b]:
+		assert_true(Vector2(s.global_position.x - spot.x, s.global_position.z - spot.z).length() <= SoldierMotor.STALL_ARRIVE_DISTANCE, "nah am Ziel")
+
+
+func test_far_stall_is_not_an_arrival() -> void:
+	var s := _idle_soldier(Vector3(0, 0, 50))
+	var motor := s.get_motor()
+	motor.set_destination(Vector3(0, 0, 30))
+	motor._best_distance = 20.0
+	motor._stall_time = SoldierMotor.STALL_TIMEOUT + 1.0
+	var arrived := watch(motor.arrived)
+	motor.compute_velocity(1.0 / 60.0, 3.0)
+	assert_eq(arrived.count, 0, "20 m entfernt: Stillstand ist keine Ankunft (Warteschlange an der Tür)")
+	assert_true(motor.is_active(), "läuft weiter")
+	motor.stop()
