@@ -28,7 +28,8 @@ const HELP_TEXT: String = "Ziel\n" \
 	+ "\n" \
 	+ "Trupps\n" \
 	+ "  Linksklick auf Soldat oder Rahmen ziehen: Trupp wählen (Shift = dazu)\n" \
-	+ "  Doppelklick auf Soldat: nur diesen Soldaten wählen (Shift = dazu)\n" \
+	+ "  Doppelklick oder Alt + Klick auf Soldat: nur diesen Soldaten wählen (Shift = dazu)\n" \
+	+ "  Mehrere Einzelne behalten beim Bewegen ihre Aufstellung zueinander\n" \
 	+ "  Eigenständige Soldaten haben ein kleines hellblaues Icon: anklicken zum Auswählen\n" \
 	+ "  R: eigenständige Soldaten wieder eingliedern\n" \
 	+ "  1 bis 6: Trupp wählen (Reihenfolge der Truppleiste unten links)\n" \
@@ -36,6 +37,7 @@ const HELP_TEXT: String = "Ziel\n" \
 	+ "  Doppel-Rechtsklick: hinrennen\n" \
 	+ "  Rechte Maustaste ziehen: Blickrichtung festlegen\n" \
 	+ "  Alt + Rechtsklick: ohne Deckung, nur Formation\n" \
+	+ "  Strg + Rechtsklick oder T: auf der Stelle zum Punkt ausrichten\n" \
 	+ "  V / C / X: stehen / hocken / liegen\n" \
 	+ "  Befehlsleiste unten rechts: alle Befehle per Klick (Esc bricht ab)\n" \
 	+ "\n" \
@@ -51,6 +53,7 @@ const HELP_TEXT: String = "Ziel\n" \
 	+ "  Jeder Soldat hat eine (Sturmtrupp drei, Pioniere und Elite zwei) und wirft sie\n" \
 	+ "  selbst auf bekannte Gegner in 8 bis 35 m\n" \
 	+ "  (nicht bei Feuer halten, nicht im Lauf, nie nahe an Kameraden)\n" \
+	+ "  G, dann Linksklick: Granate auf den Punkt (je Trupp einer, Einzelne selbst; läuft heran)\n" \
 	+ "  Wer eine Granate landen sieht, sucht von selbst Deckung\n" \
 	+ "  Rechtsklick auf Gegner: Feuer auf diesen Trupp konzentrieren\n" \
 	+ "  H: Feuer halten ein/aus (zum Anschleichen)\n" \

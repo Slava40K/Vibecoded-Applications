@@ -219,6 +219,8 @@ func _build_model() -> void:
 func move_to(destination: Vector3, facing: Vector3, cover: CoverPoint = null, run: bool = false) -> void:
 	if not is_alive():
 		return
+	if _grenadier:
+		_grenadier.cancel_order()
 	_cover.reserve(cover)
 	var flat := Vector3(facing.x, 0.0, facing.z)
 	if flat.length_squared() > 0.001:
@@ -230,11 +232,52 @@ func move_to(destination: Vector3, facing: Vector3, cover: CoverPoint = null, ru
 ## Bleibt sofort stehen ("Halt"): bricht den Marsch ab und gibt einen nur
 ## reservierten Deckungsplatz frei. Ein bereits bezogener Platz bleibt besetzt.
 func halt() -> void:
+	if _grenadier:
+		_grenadier.cancel_order()
 	if not is_alive() or not _states.get_current() is SoldierMovingState:
 		return
 	_motor.stop()
 	release_cover()
 	change_state(SoldierIdleState.new(self))
+
+
+## Dreht den Soldaten auf der Stelle zum Punkt [param point] ("Ausrichten"),
+## ohne ihn zu bewegen. Marschiert er gerade, gilt die Richtung vom Marschziel
+## aus und wird bei Ankunft eingenommen. Sieht er einen Gegner, zielt er
+## weiter auf diesen und dreht sich erst danach in die neue Richtung.
+func face_towards(point: Vector3) -> void:
+	if not is_alive():
+		return
+	var origin := _motor.get_destination() if _motor.is_active() else global_position
+	var flat := Vector3(point.x - origin.x, 0.0, point.z - origin.z)
+	if flat.length_squared() > 0.01:
+		_ordered_facing = flat.normalized()
+
+
+## Liefert die befohlene Blickrichtung im Stand (waagerecht, normiert).
+func get_ordered_facing() -> Vector3:
+	return _ordered_facing
+
+
+## Befiehlt einen Handgranatenwurf auf [param point] (Einzelbefehl des
+## Spielers, siehe [method SoldierGrenadier.order_throw]). Ist der Punkt zu
+## weit weg, läuft der Soldat zuerst bis auf Wurfweite heran; ein laufender
+## Marsch endet sonst sofort. Liefert [code]false[/code] (und tut nichts),
+## wenn er keine Granate mehr hat oder der Punkt zu nah ist (eigene Splitter).
+func order_grenade(point: Vector3) -> bool:
+	if not is_alive() or not _grenadier.can_throw_at(point):
+		return false
+	var away := Vector3(global_position.x - point.x, 0.0, global_position.z - point.z)
+	var reach := _grenadier.get_data().max_throw_range - SoldierGrenadier.ORDER_APPROACH_MARGIN
+	if away.length() > _grenadier.get_data().max_throw_range:
+		var approach := point + away.normalized() * reach
+		approach.y = global_position.y
+		move_to(approach, point - approach)
+	else:
+		halt()
+		face_towards(point)
+	_grenadier.order_throw(point)
+	return true
 
 
 ## Setzt den Soldaten eigenständig ([param value] = true) oder gliedert ihn
@@ -539,7 +582,9 @@ func _physics_process(delta: float) -> void:
 	var may_engage := state.can_engage() and not is_holding_fire() \
 		and (not state.is_moving() or _weapon.can_fire_moving(_running))
 	_combat.update(delta, may_engage and not _grenadier.is_throwing())
-	_grenadier.update(delta, may_engage and is_alive() and not state.is_moving() and not _combat.is_pinned() and _dive_left <= 0.0)
+	# Einen befohlenen Wurf führt er auch bei "Feuer halten" aus, aber nur im Stand.
+	var may_throw := state.can_engage() and is_alive() and not state.is_moving() and not _combat.is_pinned() and _dive_left <= 0.0
+	_grenadier.update(delta, may_engage and may_throw, may_throw)
 	_dive_left = maxf(_dive_left - delta, 0.0)
 
 	var horizontal_speed := desired.length()

@@ -27,13 +27,15 @@ Beide Seiten beginnen mit einem Schützentrupp. Nachschubpunkte gibt es laufend 
 - Q / E oder mittlere Maustaste gedrückt halten: drehen und neigen
 - Mausrad: zoomen
 - Linksklick auf Soldat oder Rahmen ziehen: Trupp wählen (Shift = hinzufügen), 1 bis 6 wählt Trupp direkt
-- Doppelklick auf Soldat: nur diesen Soldaten wählen und einzeln befehligen (Shift = dazu/weg). Einzeln befehligte Soldaten werden eigenständig (hellblauer Ring) und folgen Truppbefehlen nicht mehr, bis sie mit R oder „Eingliedern“ zurückkehren. Über jedem eigenständigen Soldaten hängt ein kleines hellblaues Icon mit der Truppnummer; Klick darauf wählt ihn (Shift = dazu/weg)
+- Doppelklick oder Alt + Klick auf Soldat: nur diesen Soldaten wählen und einzeln befehligen (Shift = dazu/weg). Einzeln befehligte Soldaten werden eigenständig (hellblauer Ring) und folgen Truppbefehlen nicht mehr, bis sie mit R oder „Eingliedern“ zurückkehren. Über jedem eigenständigen Soldaten hängt ein kleines hellblaues Icon mit der Truppnummer; Klick darauf wählt ihn (Shift = dazu/weg). Mehrere einzeln gewählte Soldaten behalten beim Bewegen ihre Aufstellung zueinander (weit verstreute werden in einer Reihe aufgefächert)
 - Rechtsklick: hingehen; freie Deckungspunkte in ca. 14 m Umkreis werden automatisch besetzt
 - Doppel-Rechtsklick: hinrennen (aufrecht, schneller)
 - Schießen in Bewegung: MGs schießen nur im Stand, MPs auch im Gehen und Rennen (deutlich ungenauer), Gewehre in Bewegung kaum noch und nur bis rund 100 m
-- Befehlsleiste unten rechts: Bewegen, Rennen, Angreifen, Halt, Feuer halten, Stehen/Hocken/Liegen/Auto, Eingliedern, Stellung und Räumen (Pioniere); Esc bricht einen wartenden Befehl ab
+- Befehlsleiste unten rechts: Bewegen, Rennen, Angreifen, Halt, Feuer halten, Stehen/Hocken/Liegen/Auto, Eingliedern, Ausrichten, Handgranate, Stellung und Räumen (Pioniere); Esc bricht einen wartenden Befehl ab
 - Icons über den Trupps zeigen den Trupptyp: grau, hervorgehoben bei Auswahl; Raute über entdeckten Feinden
 - Rechte Maustaste ziehen: Blickrichtung festlegen; Alt + Rechtsklick: nur Formation, keine Deckung
+- Strg + Rechtsklick oder T: auf der Stelle zum Punkt ausrichten, ohne zu gehen
+- G, dann Linksklick: Handgranate auf den Punkt werfen (je Trupp der nächste Soldat mit Granate, einzeln gewählte Soldaten werfen selbst; ist das Ziel zu weit, läuft der Werfer heran; auch bei „Feuer halten“)
 - V / C / X: stehen / hocken / liegen (gilt bis zum nächsten Deckungsbefehl)
 - Soldaten schießen selbst auf entdeckte Gegner in Reichweite; Sichtsystem mit höchstens 120 m Sichtweite (Entdecken stehend ab 85 m, hockend 40 m, liegend 17 m), Gelände sperrt die Sicht, Bäume dämpfen sie; Nebel des Krieges blendet unentdeckte Gegner aus (Debug: F8)
 - Handgranaten: Jeder Soldat hat eine, im Sturmtrupp drei, bei Pionieren und Elite zwei (Wehrmacht Stielhandgranate 24, Rote Armee F-1) und wirft sie selbst auf bekannte Gegner in 8 bis 35 m; wer eine Granate landen sieht, sucht Deckung; Explosionen töten, verwunden und halten nieder, aus unter 1 m Nähe reißen sie oft Körperteile ab

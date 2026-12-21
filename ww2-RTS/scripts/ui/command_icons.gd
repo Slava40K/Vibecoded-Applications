@@ -48,6 +48,12 @@ const SHAPES: Dictionary = {
 		+ "<rect x='12.5' y='12' width='6' height='4' rx='2'/><rect x='9' y='8' width='6' height='4' rx='2'/>",
 	# Räumen: Axt (schräger Stiel, keilförmiges Blatt nach links oben).
 	&"clear": "<path d='M3 21L18 6'/><path d='M16.5 7.5L12 1Q8 2 6.5 6L13.5 10.5z' fill='#ffffff'/>",
+	# Ausrichten: Figur von oben mit Blickpfeil, darum ein Drehpfeil.
+	&"face": "<circle cx='9' cy='15' r='3'/><path d='M11 13l7-7M13 6h5v5'/>"
+		+ "<path d='M3 10a8 8 0 0 1 4-6'/>",
+	# Handgranate: Stielhandgranate im Wurfbogen.
+	&"grenade": "<path d='M3 20Q8 6 19 5' stroke-dasharray='2 3'/>"
+		+ "<rect x='15' y='13' width='6' height='6' rx='1.5' fill='#ffffff'/><path d='M18 13V8'/>",
 }
 
 ## Bereits erzeugte Texturen ("kennung@größe" -> Texture2D).

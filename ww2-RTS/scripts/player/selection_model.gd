@@ -146,8 +146,9 @@ func describe() -> String:
 
 
 ## Liefert alle ausgewählten Trupps und Soldaten als einen einzigen
-## Befehlsempfänger. Einzelne Soldaten bilden eine eigene, enger gefächerte
-## Untergruppe (verschachteltes Composite).
+## Befehlsempfänger. Einzelne Soldaten bilden eine eigene Untergruppe
+## (verschachteltes Composite), die beim Bewegen ihre Aufstellung behält
+## (nur weit verstreut: enger gefächert, [constant SOLDIER_SPACING]).
 func as_order_receiver() -> OrderReceiver:
 	var group := OrderGroup.new(MULTI_SQUAD_SPACING)
 	for squad in get_squads():
@@ -155,6 +156,7 @@ func as_order_receiver() -> OrderReceiver:
 	var soldiers := get_soldiers()
 	if not soldiers.is_empty():
 		var singles := OrderGroup.new(SOLDIER_SPACING)
+		singles.keep_shape = true
 		for soldier in soldiers:
 			singles.add(SoldierOrderAdapter.new(soldier))
 		group.add(singles)

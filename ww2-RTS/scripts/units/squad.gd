@@ -344,6 +344,31 @@ func execute_member_move(soldier: Soldier, target: Vector3, facing: Vector3, use
 	soldier.move_to(target, facing, null, run)
 
 
+## Dreht alle Soldaten, die Truppbefehlen folgen, auf der Stelle zum Punkt
+## [param point] ("Ausrichten", siehe [method Soldier.face_towards]).
+func execute_face(point: Vector3) -> void:
+	for soldier in attached_soldiers():
+		soldier.face_towards(point)
+
+
+## Handgranate auf Befehl: Der Soldat des Trupps (nicht eigenständig) mit
+## Granate, der [param point] am nächsten ist und dabei weit genug weg steht,
+## wirft dorthin (siehe [method Soldier.order_grenade]). Liefert
+## [code]true[/code], wenn jemand den Befehl annimmt.
+func execute_grenade(point: Vector3) -> bool:
+	var best: Soldier = null
+	var best_distance := INF
+	for soldier in attached_soldiers():
+		var grenadier := soldier.get_grenadier()
+		if grenadier.is_throwing() or not grenadier.can_throw_at(point):
+			continue
+		var distance := soldier.global_position.distance_to(point)
+		if distance < best_distance:
+			best_distance = distance
+			best = soldier
+	return best != null and best.order_grenade(point)
+
+
 ## Lässt alle Soldaten, die Truppbefehlen folgen, sofort stehen bleiben
 ## ("Halt", siehe [method Soldier.halt]).
 func execute_stop() -> void:

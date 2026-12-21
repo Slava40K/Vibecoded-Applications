@@ -62,3 +62,17 @@ extends RefCounted
 ## Nicht abstrakt: Empfänger ohne Pioniere tun nichts.
 func receive_engineering(_task: StringName) -> void:
 	pass
+
+
+## Dreht den Empfänger auf der Stelle zum Punkt [param point] ("Ausrichten"),
+## ohne ihn zu bewegen. Nicht abstrakt: Empfänger, die sich nicht drehen
+## können, tun nichts.
+func receive_face(_point: Vector3) -> void:
+	pass
+
+
+## Wirft eine Handgranate auf [param point] (je Trupp ein Werfer, jeder
+## einzeln befehligte Soldat selbst). Nicht abstrakt: Empfänger ohne
+## Granaten tun nichts.
+func receive_grenade(_point: Vector3) -> void:
+	pass
