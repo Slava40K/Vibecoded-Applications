@@ -6,7 +6,8 @@ extends RefCounted
 ## selbst, wenn ein Gegner in Wurfweite ist, dessen Position der Trupp
 ## ungefähr kennt (gerade gesehen oder kürzlich verloren, [SquadKnowledge]).
 ## Regeln:
-## - Jeder Soldat trägt [constant START_COUNT] Granate.
+## - Jeder Soldat trägt [constant START_COUNT] Granate, je nach Trupptyp mehr
+##   ([member SquadType.grenades_per_soldier], z. B. Sturmtrupp 3).
 ## - Nicht näher als [method min_throw_distance] (eigene Splitter) und nicht,
 ##   wenn ein Kamerad nahe am Ziel ist.
 ## - Die Flugbahn muss frei sein (kein Dach, keine Wand, kein Baum im Weg).
@@ -76,6 +77,7 @@ var _target: Vector3 = Vector3.ZERO
 func _init(soldier: Soldier) -> void:
 	_soldier = soldier
 	_data = Grenades.for_faction(soldier.get_faction())
+	_count = soldier.get_starting_grenades()
 	_rng.randomize()
 	_decide_left = _rng.randf_range(0.0, DECISION_INTERVAL)
 

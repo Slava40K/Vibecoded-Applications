@@ -20,7 +20,8 @@ var display_name: String:
 	get:
 		return _display_name
 
-## Waffengattung: [code]&"rifle"[/code], [code]&"smg"[/code] oder [code]&"mg"[/code].
+## Waffengattung: [code]&"rifle"[/code], [code]&"smg"[/code], [code]&"mg"[/code],
+## [code]&"assault_rifle"[/code] oder [code]&"launcher"[/code].
 var kind: StringName:
 	get:
 		return _kind
@@ -102,6 +103,17 @@ var moving_range: float:
 	get:
 		return _effective_range * _moving_reach
 
+## Sprengkopf (Kennung in [Grenades]) oder leer: Mit Sprengkopf explodiert
+## jedes Geschoss am Einschlag (Panzerfaust).
+var blast_id: StringName:
+	get:
+		return _blast_id
+
+## [code]true[/code], wenn die Waffe Sprenggeschosse verschießt.
+var is_explosive: bool:
+	get:
+		return _blast_id != &""
+
 ## [code]true[/code] bei Waffen mit Feuerstößen (MP, MG).
 var is_automatic: bool:
 	get:
@@ -125,6 +137,7 @@ var _tracer_every: int
 var _walk_fire: float
 var _run_fire: float
 var _moving_reach: float
+var _blast_id: StringName = &""
 
 
 ## Erzeugt einen Waffentyp aus [param p_id] und dem Datensatz [param data]
@@ -148,6 +161,7 @@ func _init(p_id: StringName, data: Dictionary) -> void:
 	_walk_fire = data.get("walk_fire", 0.0)
 	_run_fire = data.get("run_fire", 0.0)
 	_moving_reach = data.get("moving_reach", 0.0)
+	_blast_id = data.get("blast", &"")
 
 
 ## Liefert den Genauigkeitsfaktor in Bewegung ([param running] = rennen).

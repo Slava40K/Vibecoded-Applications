@@ -8,6 +8,7 @@ extends PanelContainer
 ##   Stehen, Hocken, Liegen, Auto: Haltung (Auto = Soldaten wählen selbst)
 ##   Feuer halten: umschalten      Halt: sofort stehen bleiben
 ##   Eingliedern: eigenständige Soldaten folgen wieder ihrem Trupp (R)
+##   Stellung, Räumen: Pionierarbeit (B, N; nur Pioniertrupps)
 ##
 ## Entwurfsmuster: Ansicht im [b]Mediator[/b] [PlayerController]: Die Leiste
 ## erteilt keine Befehle selbst, sondern meldet Wünsche (request_*). Sie hört
@@ -35,6 +36,8 @@ var _pending_buttons: Dictionary = {}
 var _hold_fire_button: Button
 ## Alle Knöpfe (werden ohne Auswahl gesperrt).
 var _all_buttons: Array[Button] = []
+## Knöpfe der Pionierarbeit (nur mit einem Pioniertrupp in der Auswahl frei).
+var _engineering_buttons: Array[Button] = []
 
 
 ## Erzeugt die Leiste für [param controller].
@@ -92,6 +95,13 @@ func _build() -> void:
 		_add_button(stances, spec[1], spec[2], func() -> void: _controller.request_stance(stance))
 	_add_button(stances, "Eingliedern", "Einzeln befehligte Soldaten folgen wieder dem Trupp (R)", _controller.request_rejoin)
 
+	var engineering := HBoxContainer.new()
+	rows.add_child(engineering)
+	_engineering_buttons.append(_add_button(engineering, "Stellung", "Pioniere: Feldstellung vor dem Trupp bauen (B, höchstens 3)",
+		_controller.request_engineering.bind(Squad.TASK_BUILD)))
+	_engineering_buttons.append(_add_button(engineering, "Räumen", "Pioniere: Bäume und Zäune im Umkreis von 12 m räumen (N)",
+		_controller.request_engineering.bind(Squad.TASK_CLEAR)))
+
 
 ## Legt einen Knopf mit [param text] und Hinweis [param tooltip] in
 ## [param row] an, der [param action] auslöst, und liefert ihn.
@@ -115,5 +125,11 @@ func _refresh() -> void:
 	_info.text = PENDING_HINTS.get(pending, "Auswahl: " + selection.describe())
 	for button in _all_buttons:
 		button.disabled = selection.is_empty()
+	var has_pioneers := false
+	for squad in selection.get_squads():
+		if is_instance_valid(squad) and squad.can_engineer():
+			has_pioneers = true
+	for button in _engineering_buttons:
+		button.disabled = not has_pioneers
 	for kind: StringName in _pending_buttons:
 		(_pending_buttons[kind] as Button).set_pressed_no_signal(kind == pending)

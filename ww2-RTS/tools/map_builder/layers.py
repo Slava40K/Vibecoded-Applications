@@ -389,18 +389,22 @@ class AtmosphereLayer(MapLayer):
 class MarkerLayer(MapLayer):
     """Startmarker, Sammelpunkte und Flagge unter ``SpawnPoints`` (``marker``).
 
-    Vertrag mit Gameplay-Logic: ``PlayerSquad1/2``, ``EnemySquad1/2``,
-    ``EnemyPosition1/2``, ``Flag``; Blickrichtung = lokale −Z des Markers.
+    Vertrag mit Gameplay-Logic (Stand 20.12.2026): ``PlayerSquad1``, ``EnemySquad1``
+    (Start je eines Schützentrupps), ``PlayerReinforcement<n>``/``EnemyReinforcement<n>``
+    (Verstärkungen), ``EnemyPosition1/2`` (Sammelpunkte der KI), ``Flag1``, ``Flag2``, …
+    (Eroberungspunkte); Blickrichtung = lokale −Z des Markers.
     Ein Marker ist ``{"x", "z", "blick"}`` oder ``{"graben": "nord", "nahe_x": x}``
     (in der nächstgelegenen Feuerbucht der genannten Stellung)."""
     key = "marker"
-    REQUIRED = ("PlayerSquad1", "PlayerSquad2", "EnemySquad1", "EnemySquad2", "Flag")
+    REQUIRED = ("PlayerSquad1", "EnemySquad1")
 
     def place(self, model):
         cfg = self.spec.section("marker", {})
         for name in self.REQUIRED:
             if name not in cfg:
                 raise SpecError("marker.%s fehlt (Vertrag mit Gameplay-Logic)" % name)
+        if not any(n.startswith("Flag") for n in cfg):
+            raise SpecError("marker: mindestens eine Flagge (Flag1, Flag2, …) nötig")
         for name, m in cfg.items():
             where = "marker.%s" % name
             if "graben" in m:

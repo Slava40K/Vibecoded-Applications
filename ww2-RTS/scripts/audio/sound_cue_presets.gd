@@ -30,7 +30,8 @@ static func configure(builder: SoundLibraryBuilder) -> SoundLibraryBuilder:
 		.add_preset("world", _cue(AudioBuses.AMBIENCE, 0.0, 15.0, 6, 0.0, 7000.0)) \
 		.add_preset("ambience", _flat_cue(AudioBuses.AMBIENCE, AMBIENCE_VOLUME_DB)) \
 		.add_preset("music", _flat_cue(AudioBuses.MUSIC)) \
-		.add_preset("ui", _flat_cue(AudioBuses.UI))
+		.add_preset("ui", _flat_cue(AudioBuses.UI)) \
+		.add_preset("radio", _flat_cue(AudioBuses.VOICES))
 
 
 ## Baut einen 3D-Cue mit den wichtigsten Werten.

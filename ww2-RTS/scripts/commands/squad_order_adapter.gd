@@ -37,6 +37,13 @@ func receive_rejoin() -> void:
 		squad.execute_rejoin()
 
 
+## Leitet an [method Squad.execute_engineering] weiter (nur Pioniere).
+func receive_engineering(task: StringName) -> void:
+	var squad := get_squad()
+	if squad and squad.can_engineer():
+		squad.execute_engineering(task)
+
+
 ## Leitet an [method Squad.execute_stop] weiter.
 func receive_stop() -> void:
 	var squad := get_squad()

@@ -6,23 +6,37 @@ Echtzeitstrategie im 2. Weltkrieg, Low-Poly-3D, Godot 4.8, GDScript.
 Projekt in Godot öffnen und F5 drücken (Hauptszene: `scenes/maps/test_map.tscn`).
 
 ## Spielziel
-Die Flagge an der Dorfkreuzung einnehmen und halten: Wer allein im Umkreis von 15 m steht, erobert sie (umkämpft, solange beide Seiten dort sind). Jede Sekunde Halten bringt 1 Punkt, 300 Punkte gewinnen; wer alle Soldaten verliert, verliert sofort. Anzeige oben in der Mitte. Die Gegner steuert eine KI: Sie rückt von Deckung zu Deckung vor, gibt sich mit zwei Trupps Feuerschutz, nimmt die Flagge ein, hält sie und zieht sich nach hohen Verlusten in ihren Graben zurück. Sie kennt nur, was ihre Soldaten sehen.
+Drei Flaggen (A im Südwesten, B an der Dorfkreuzung, C im Nordosten) einnehmen und halten: Wer allein im Umkreis von 15 m steht, erobert eine Flagge (umkämpft, solange beide Seiten dort sind). Jede gehaltene Flagge bringt 1 Siegpunkt je Sekunde, 500 Siegpunkte gewinnen. Verloren hat auch, wer keine Soldaten mehr hat und keinen Trupp mehr anfordern kann. Anzeige oben in der Mitte. Die Gegner steuert eine KI: Sie verteilt ihre Trupps auf die Flaggen, rückt von Deckung zu Deckung vor, gibt sich Feuerschutz, hält eingenommene Flaggen, zieht sich nach hohen Verlusten in ihren Graben zurück und kauft selbst Verstärkung. Sie kennt nur, was ihre Soldaten sehen.
+
+## Trupps und Verstärkung
+Beide Seiten beginnen mit einem Schützentrupp. Nachschubpunkte gibt es laufend (0,5 je Sekunde) und für jede gehaltene Flagge (1,25 je Sekunde). Im Menü oben rechts fordert man Trupps an; sie treffen nach 15 s am eigenen Kartenrand ein (höchstens 6 Trupps zugleich, Tooltip mit Rolle und Bewaffnung):
+
+| Trupp | Mann | Kosten | Stärke |
+|---|---|---|---|
+| Schützentrupp | 10 | 100 | vielseitig, robust |
+| Sturmtrupp | 6 | 120 | Maschinenpistolen, 3 Granaten je Soldat, Nahkampf |
+| Aufklärungstrupp | 4 | 130 | sieht weiter, bleibt länger unentdeckt |
+| MG-Trupp | 4 | 140 | Niederhalten aus der Stellung |
+| Scharfschützentrupp | 2 | 150 | Zielfernrohr, gut getarnt, sehr verwundbar |
+| Pioniertrupp | 6 | 160 | B: Feldstellung bauen, N: Bäume und Zäune räumen |
+| Panzerabwehrtrupp | 3 | 170 | Panzerfaust bzw. PTRD-41, gegen Infanterie nur bedingt |
+| Fallschirmjäger- / Gardesturmtrupp | 8 | 220 | Elite: trifft besser, schwer niederzuhalten |
 
 ## Steuerung
 - WASD / Pfeiltasten: Kamera verschieben (Shift = schneller), Maus an den Bildschirmrand ebenso
 - Q / E oder mittlere Maustaste gedrückt halten: drehen und neigen
 - Mausrad: zoomen
-- Linksklick auf Soldat oder Rahmen ziehen: Trupp wählen (Shift = hinzufügen), 1/2 wählt Trupp direkt
+- Linksklick auf Soldat oder Rahmen ziehen: Trupp wählen (Shift = hinzufügen), 1 bis 6 wählt Trupp direkt
 - Doppelklick auf Soldat: nur diesen Soldaten wählen und einzeln befehligen (Shift = dazu/weg). Einzeln befehligte Soldaten werden eigenständig (hellblauer Ring) und folgen Truppbefehlen nicht mehr, bis sie mit R oder „Eingliedern“ zurückkehren. Über jedem eigenständigen Soldaten hängt ein kleines hellblaues Icon mit der Truppnummer; Klick darauf wählt ihn (Shift = dazu/weg)
 - Rechtsklick: hingehen; freie Deckungspunkte in ca. 14 m Umkreis werden automatisch besetzt
 - Doppel-Rechtsklick: hinrennen (aufrecht, schneller)
 - Schießen in Bewegung: MGs schießen nur im Stand, MPs auch im Gehen und Rennen (deutlich ungenauer), Gewehre in Bewegung kaum noch und nur bis rund 100 m
-- Befehlsleiste unten rechts: Bewegen, Rennen, Angreifen, Halt, Feuer halten, Stehen/Hocken/Liegen/Auto; Esc bricht einen wartenden Befehl ab
-- Icons über den Trupps: grau, hervorgehoben bei Auswahl; Raute über entdeckten Feinden
+- Befehlsleiste unten rechts: Bewegen, Rennen, Angreifen, Halt, Feuer halten, Stehen/Hocken/Liegen/Auto, Eingliedern, Stellung und Räumen (Pioniere); Esc bricht einen wartenden Befehl ab
+- Icons über den Trupps zeigen den Trupptyp: grau, hervorgehoben bei Auswahl; Raute über entdeckten Feinden
 - Rechte Maustaste ziehen: Blickrichtung festlegen; Alt + Rechtsklick: nur Formation, keine Deckung
 - V / C / X: stehen / hocken / liegen (gilt bis zum nächsten Deckungsbefehl)
 - Soldaten schießen selbst auf entdeckte Gegner in Reichweite; Sichtsystem mit höchstens 120 m Sichtweite (Entdecken stehend ab 85 m, hockend 40 m, liegend 17 m), Gelände sperrt die Sicht, Bäume dämpfen sie; Nebel des Krieges blendet unentdeckte Gegner aus (Debug: F8)
-- Handgranaten: Jeder Soldat hat eine (Wehrmacht Stielhandgranate 24, Rote Armee F-1) und wirft sie selbst auf bekannte Gegner in 8 bis 35 m; wer eine Granate landen sieht, sucht Deckung; Explosionen töten, verwunden und halten nieder, aus unter 1 m Nähe reißen sie oft Körperteile ab
+- Handgranaten: Jeder Soldat hat eine, im Sturmtrupp drei, bei Pionieren und Elite zwei (Wehrmacht Stielhandgranate 24, Rote Armee F-1) und wirft sie selbst auf bekannte Gegner in 8 bis 35 m; wer eine Granate landen sieht, sucht Deckung; Explosionen töten, verwunden und halten nieder, aus unter 1 m Nähe reißen sie oft Körperteile ab
 - Rechtsklick auf einen Gegner: Feuer auf diesen Trupp konzentrieren
 - H: Feuer halten ein/aus (zum Anschleichen)
 - Strg + Linksklick auf Baum oder Zaun: umwerfen (Testfunktion)
@@ -37,13 +51,13 @@ Die Flagge an der Dorfkreuzung einnehmen und halten: Wer allein im Umkreis von 1
 - `scripts/core/` Grundtypen, Autoloads (`InputSetup`, `GameEvents`, `SquadRegistry`), `GameSetup`
 - `scripts/commands/` Befehle (Command-Muster)
 - `scripts/combat/` Kampf: Trefferchance, Zielwahl, Sichtlinie, Schüsse; Handgranaten (`grenades/`); Platzhalter-Effekte
-- `scripts/units/` `Soldier` mit Zuständen, `Squad`, `SquadBuilder`, Strategien, Fabriken der Parteien, `SoldierModel` (Platzhalter-Modell)
+- `scripts/units/` `Soldier` mit Zuständen, `Squad`, `SquadBuilder`, Strategien, Fabriken der Parteien, Pionierarbeit (`engineering/`), `SoldierModel` (Platzhalter-Modell)
 - `scripts/player/` `PlayerController` (Auswahl und Befehle)
-- `scripts/ui/` Auswahlrahmen, Trupp-Leiste, Hilfe, Flaggen- und Punkteanzeige
-- `scripts/objectives/` Flagge (`CapturePoint`) und Spielregeln (`ConquestRules`)
+- `scripts/ui/` Auswahlrahmen, Trupp-Leiste, Hilfe, Flaggen- und Punkteanzeige, Verstärkungsmenü
+- `scripts/objectives/` Flaggen (`CapturePoint`), Spielregeln (`ConquestRules`) und Verstärkung (`ReinforcementManager`)
 - `scripts/ai/` Gegner-KI (`EnemyCommander`, `SquadAI` mit Zuständen)
 - `scripts/world/` `CoverPoint` (Deckungsplätze), `Destructible` (umwerfbare Objekte), `NavRegion` (Wegfindung)
-- `scripts/data/` Waffendaten
+- `scripts/data/` Waffen-, Granaten- und Trupptypdaten
 - `scripts/debug/` Testwerkzeuge
 - `docs/ARCHITEKTUR.md` Aufbau der Spiellogik und verwendete Entwurfsmuster
 - `_backup_vor_refactoring/` Stand vor dem Refactoring (wird von Godot ignoriert, kann gelöscht werden, sobald alles läuft)

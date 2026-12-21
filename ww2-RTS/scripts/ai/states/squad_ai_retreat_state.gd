@@ -7,6 +7,9 @@ extends SquadAIState
 ## Sammelzeit am Sammelpunkt (s).
 const REGROUP_TIME: float = 40.0
 
+## Nach so vielen Sekunden gilt der Trupp als angekommen, wenn fast alle da sind.
+const RUN_TIMEOUT: float = 20.0
+
 ## Restzeit des Sammelns (s); läuft erst nach der Ankunft.
 var _regroup_left: float = REGROUP_TIME
 ## Ist der Trupp am Sammelpunkt angekommen?
@@ -24,7 +27,7 @@ func enter(ai: SquadAI) -> void:
 ## Siehe Klassenbeschreibung.
 func decide(ai: SquadAI) -> SquadAIState:
 	if not _arrived:
-		_arrived = not ai.is_moving()
+		_arrived = not ai.is_moving() or (get_time() >= RUN_TIMEOUT and ai.is_mostly_settled())
 		if _arrived:
 			ai.update_stance()
 		return null

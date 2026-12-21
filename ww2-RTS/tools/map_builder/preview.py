@@ -119,10 +119,10 @@ class PreviewExporter(MapExporter):
         f = font(15, True)
         for name, m in model.markers.items():
             x, z = P(m.x, m.z)
-            if name == "Flag":
+            if name.startswith("Flag"):
                 c = COLORS["flagge"]
-                d.ellipse([x - 11, z - 11, x + 11, z + 11], outline=c, width=3)
-                d.text((x, z), "F", fill=c, font=f, anchor="mm")
+                d.ellipse([x - 13, z - 13, x + 13, z + 13], outline=c, width=3)
+                d.text((x, z), "F" + name[4:], fill=c, font=font(13, True), anchor="mm")
                 continue
             if name.startswith("EnemyPosition"):
                 c = COLORS["rueckzug"]

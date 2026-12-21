@@ -22,6 +22,9 @@ const SCAN_INTERVAL: float = 0.5
 const AIM_TIME_BASE: float = 0.7
 ## Zufälliger Zuschlag zur Zielzeit (s).
 const AIM_TIME_RANDOM: float = 0.6
+## Zusätzlicher Sicherheitsabstand (m) über den Splitterradius eines
+## Sprenggeschosses hinaus, den eigene Soldaten zum Ziel haben müssen.
+const EXPLOSIVE_SAFETY_MARGIN: float = 2.0
 
 ## Der Soldat, der kämpft.
 var _soldier: Soldier
@@ -72,7 +75,7 @@ func update(delta: float, may_engage: bool) -> void:
 	if _target == null or _suppression.is_pinned():
 		return
 	_aim_left -= delta
-	if _aim_left <= 0.0 and _weapon.can_fire():
+	if _aim_left <= 0.0 and _weapon.can_fire() and _explosive_is_safe(_target as Soldier):
 		var shot_index := _weapon.consume_round()
 		_since_fired = 0.0
 		_resolver.fire(_soldier, _target as Soldier, shot_index)
@@ -123,6 +126,21 @@ func get_weapon_handler() -> WeaponHandler:
 func stop() -> void:
 	_set_target(null)
 	_suppression.reset()
+
+
+## Sprenggeschosse (Panzerfaust) nur, wenn weder der Schütze noch Kameraden
+## im Splitterradius um das Ziel stehen; andere Waffen immer.
+func _explosive_is_safe(target: Soldier) -> bool:
+	var weapon := _soldier.get_weapon()
+	if not weapon.is_explosive:
+		return true
+	var radius := Grenades.get_data(weapon.blast_id).wound_radius + EXPLOSIVE_SAFETY_MARGIN
+	var spot := target.global_position
+	for squad in SquadRegistry.get_squads_of(_soldier.get_faction()):
+		for friend in squad.alive_soldiers():
+			if friend.global_position.distance_to(spot) < radius:
+				return false
+	return true
 
 
 ## Liefert [code]true[/code], wenn [param target] noch beschossen werden kann.

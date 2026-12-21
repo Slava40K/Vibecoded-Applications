@@ -20,6 +20,11 @@ const RUN_BOUND_LENGTH: float = 35.0
 ## Unter Feuer wird Deckung gesucht, wenn weniger als dieser Anteil des
 ## Trupps in Deckung ist.
 const MIN_COVER_SHARE: float = 0.5
+## Ein Sprung gilt nach so vielen Sekunden als beendet, wenn fast alle
+## angekommen sind ([method SquadAI.is_mostly_settled]), spätestens nach
+## [constant BOUND_TIMEOUT].
+const STRAGGLER_WAIT: float = 10.0
+const BOUND_TIMEOUT: float = 45.0
 ## Ab diesem Abstand zur Flagge (m über den Radius hinaus) wird eingenommen.
 const CAPTURE_APPROACH: float = 25.0
 
@@ -29,6 +34,8 @@ var _wait_left: float = 0.0
 var _bounding: bool = false
 ## Wurde seit dem letzten Sprung schon Deckung in der Nähe gesucht?
 var _sought_cover: bool = false
+## Dauer des laufenden Sprungs (s).
+var _bound_time: float = 0.0
 
 
 ## Beim Betreten sofort losspringen (keine Wartezeit).
@@ -48,7 +55,9 @@ func decide(ai: SquadAI) -> SquadAIState:
 	if Vector2(here.x - objective.global_position.x, here.z - objective.global_position.z).length() <= objective.radius + CAPTURE_APPROACH:
 		return SquadAICaptureState.new()
 	ai.update_stance()
-	if ai.is_moving():
+	if _bounding:
+		_bound_time += SquadAI.DECISION_INTERVAL
+	if ai.is_moving() and not _stragglers_only(ai):
 		if _bounding and ai.is_under_fire():
 			# Unter Feuer im Sprung: sofort Deckung in der Nähe, Feuer erwidern.
 			_take_cover(ai)
@@ -70,8 +79,17 @@ func decide(ai: SquadAI) -> SquadAIState:
 	var run := ai.in_combat() and here.distance_to(bound) <= RUN_BOUND_LENGTH
 	ai.order_move(bound, ai.facing_towards_threat(goal), run, selector.wants_cover(ai.get_squad(), goal, threats))
 	_bounding = true
+	_bound_time = 0.0
 	_sought_cover = false
 	return null
+
+
+## Liefert [code]true[/code], wenn nur noch Nachzügler unterwegs sind und der
+## Sprung lange genug läuft (siehe [constant STRAGGLER_WAIT]).
+func _stragglers_only(ai: SquadAI) -> bool:
+	if not _bounding:
+		return false
+	return _bound_time >= BOUND_TIMEOUT or (_bound_time >= STRAGGLER_WAIT and ai.is_mostly_settled())
 
 
 ## Bezieht Deckung in der Nähe und pausiert danach [constant PINNED_PAUSE].

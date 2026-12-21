@@ -13,6 +13,8 @@ config_version=5
 config/name="WW2-RTS"
 run/main_scene="res://scenes/maps/test_map.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
+boot_splash/stretch_mode=0
+boot_splash/use_filter=false
 config/icon="res://icon.svg"
 
 [autoload]

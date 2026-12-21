@@ -29,10 +29,15 @@ const KEY_ACTIONS: Dictionary = {
 	"select_squad_2": [KEY_2],
 	"select_squad_3": [KEY_3],
 	"select_squad_4": [KEY_4],
+	"select_squad_5": [KEY_5],
+	"select_squad_6": [KEY_6],
+	"build_fortification": [KEY_B],
+	"clear_obstacles": [KEY_N],
 }
 
-## Anzahl der Schnelltasten für die Truppauswahl ("select_squad_1" bis "_4").
-const SQUAD_HOTKEY_COUNT: int = 4
+## Anzahl der Schnelltasten für die Truppauswahl ("select_squad_1" bis "_6",
+## passend zur Höchstzahl der Trupps je Seite).
+const SQUAD_HOTKEY_COUNT: int = 6
 
 
 ## Registriert die Belegungen, bevor irgendein anderer Knoten Eingaben liest.

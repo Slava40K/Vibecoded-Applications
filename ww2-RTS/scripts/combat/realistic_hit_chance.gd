@@ -57,7 +57,8 @@ static func distance_factor(distance: float, weapon: WeaponData) -> float:
 	return FACTOR_AT_EFFECTIVE * pow(FACTOR_AT_MAX / FACTOR_AT_EFFECTIVE, t)
 
 
-## Faktor aus Haltung, Bewegung, Verwundung und Niederhaltung des Schützen.
+## Faktor aus Haltung, Bewegung, Verwundung und Niederhaltung des Schützen
+## sowie seiner Ausbildung ([member SquadType.accuracy_factor]).
 func _shooter_factor(shooter: Soldier) -> float:
 	var factor: float = SHOOTER_STANCE[shooter.get_stance()]
 	if shooter.is_moving():
@@ -65,6 +66,9 @@ func _shooter_factor(shooter: Soldier) -> float:
 	if shooter.is_wounded():
 		factor *= SHOOTER_WOUNDED
 	factor *= 1.0 - SUPPRESSION_PENALTY * shooter.get_suppression()
+	var type := shooter.get_squad_type()
+	if type:
+		factor *= type.accuracy_factor  # Ausbildung (z. B. Elite)
 	return factor
 
 

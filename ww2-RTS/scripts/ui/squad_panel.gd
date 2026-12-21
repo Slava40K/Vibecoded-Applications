@@ -29,7 +29,7 @@ func _ready() -> void:
 func _on_squad_registered(squad: Squad) -> void:
 	if not squad.is_player_controlled() or _buttons.has(squad):
 		return
-	var button := SquadButton.new(squad, _buttons.size() + 1)
+	var button := SquadButton.new(squad, SquadRegistry.get_player_squads().find(squad) + 1)
 	button.squad_chosen.connect(_controller.get_selection().select_only)
 	add_child(button)
 	_buttons[squad] = button
@@ -41,3 +41,14 @@ func _on_squad_unregistered(squad: Squad) -> void:
 		var button: SquadButton = _buttons[squad]
 		button.queue_free()
 		_buttons.erase(squad)
+		_renumber()
+
+
+## Nummeriert die Knöpfe neu, passend zu den Zifferntasten (Reihenfolge der
+## Spieler-Trupps im [code]SquadRegistry[/code]).
+func _renumber() -> void:
+	var index := 1
+	for squad in SquadRegistry.get_player_squads():
+		if _buttons.has(squad):
+			(_buttons[squad] as SquadButton).set_hotkey(index)
+		index += 1

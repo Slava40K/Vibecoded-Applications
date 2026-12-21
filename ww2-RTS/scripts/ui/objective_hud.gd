@@ -1,25 +1,26 @@
 class_name ObjectiveHud
 extends VBoxContainer
-## Anzeige oben in der Mitte: Zustand der Flagge, Punktestand beider Seiten
-## und am Ende der Runde Sieg oder Niederlage mit "Neu starten".
+## Anzeige oben in der Mitte: je Flagge ein Kästchen mit Halter, Kontrolle
+## und Soldaten im Umkreis, darunter der Siegpunktestand beider Seiten und am
+## Ende der Runde Sieg oder Niederlage mit "Neu starten".
 ##
-## Entwurfsmuster: [b]Observer[/b]. Liest [CapturePoint] und [ConquestRules]
+## Entwurfsmuster: [b]Observer[/b]. Liest [CapturePoint]s und [ConquestRules]
 ## nur über deren Signale bzw. Abfragen; ändert nichts am Spiel außer dem
 ## Anhalten nach Rundenende.
 
 ## Breite der Anzeige in Pixeln.
-const WIDTH: float = 420.0
+const WIDTH: float = 460.0
+## Farbe einer neutralen Flagge.
+const NEUTRAL_COLOR: Color = Color(0.85, 0.85, 0.85)
 
 ## Partei des Spielers (für "Sieg"/"Niederlage" und die Reihenfolge).
 var _player_faction: Faction.Id
-## Die Flagge.
-var _point: CapturePoint
+## Die Flaggen.
+var _points: Array[CapturePoint] = []
 ## Die Spielregeln.
 var _rules: ConquestRules
-## Zeile mit dem Zustand der Flagge.
-var _flag_label: Label
-## Balken der Kontrolle über die Flagge.
-var _control_bar: ProgressBar
+## Je Flagge: {label: Label, bar: ProgressBar}.
+var _flag_rows: Array[Dictionary] = []
 ## Punktebalken je Partei.
 var _score_bars: Dictionary = {}
 ## Punktetext je Partei.
@@ -30,9 +31,14 @@ var _end_panel: PanelContainer
 var _end_label: Label
 
 
-## Erzeugt die Anzeige für [param point] und [param rules] aus Sicht von [param player_faction].
-func _init(point: CapturePoint, rules: ConquestRules, player_faction: Faction.Id) -> void:
-	_point = point
+## Erzeugt die Anzeige für [param points] (eine [CapturePoint] oder ein Array
+## davon) und [param rules] aus Sicht von [param player_faction].
+func _init(points: Variant, rules: ConquestRules, player_faction: Faction.Id) -> void:
+	if points is CapturePoint:
+		_points.append(points)
+	else:
+		for point: CapturePoint in points:
+			_points.append(point)
 	_rules = rules
 	_player_faction = player_faction
 	name = "ObjectiveHud"
@@ -45,8 +51,22 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_CENTER_TOP)
 	custom_minimum_size.x = WIDTH
 	position = Vector2(-WIDTH / 2.0, 8.0)
-	_flag_label = _add_label(18)
-	_control_bar = _add_bar(-1.0, 1.0)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override(&"separation", 10)
+	add_child(row)
+	var box_width := (WIDTH - 10.0 * maxf(0.0, _points.size() - 1.0)) / maxf(1.0, _points.size())
+	for point in _points:
+		var cell := VBoxContainer.new()
+		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.custom_minimum_size.x = box_width
+		row.add_child(cell)
+		var label := _new_label(15)
+		cell.add_child(label)
+		var bar := _new_bar(-1.0, 1.0, box_width)
+		cell.add_child(bar)
+		_flag_rows.append({"label": label, "bar": bar})
 	for faction: Faction.Id in [_player_faction, Faction.opponent_of(_player_faction)]:
 		_score_labels[faction] = _add_label(14)
 		_score_bars[faction] = _add_bar(0.0, _rules.score_to_win)
@@ -62,23 +82,25 @@ func _process(_delta: float) -> void:
 
 ## Schreibt den aktuellen Stand in die Bedienelemente.
 func _refresh() -> void:
-	if not is_instance_valid(_point) or not is_instance_valid(_rules):
+	if not is_instance_valid(_rules):
 		return
-	var holder := _point.get_owner_faction()
-	var text := "%s: " % _point.display_name
-	if _point.is_contested():
-		text += "umkämpft!"
-	elif holder == CapturePoint.NEUTRAL:
-		text += "neutral"
-	else:
-		text += "%s hält sie" % Faction.display_name(holder)
-	text += "   (%d : %d im Umkreis)" % [_point.get_present(_player_faction), _point.get_present(Faction.opponent_of(_player_faction))]
-	_flag_label.text = text
-	_control_bar.value = _point.get_control()
-	_control_bar.modulate = _color_of(Faction.Id.GERMAN if _point.get_control() >= 0.0 else Faction.Id.SOVIET)
+	for i in _points.size():
+		var point := _points[i]
+		if not is_instance_valid(point):
+			continue
+		var label: Label = _flag_rows[i]["label"]
+		var bar: ProgressBar = _flag_rows[i]["bar"]
+		var holder := point.get_owner_faction()
+		var state := "umkämpft!" if point.is_contested() else "neutral" if holder == CapturePoint.NEUTRAL \
+			else ("eigene" if holder == _player_faction else "Feind")
+		label.text = "%s: %s  %d:%d" % [point.display_name, state,
+			point.get_present(_player_faction), point.get_present(Faction.opponent_of(_player_faction))]
+		label.modulate = NEUTRAL_COLOR if holder == CapturePoint.NEUTRAL else _color_of(holder)
+		bar.value = point.get_control()
+		bar.modulate = _color_of(Faction.Id.GERMAN if point.get_control() >= 0.0 else Faction.Id.SOVIET)
 	for faction: Faction.Id in _score_bars:
 		var score := _rules.get_score(faction)
-		(_score_labels[faction] as Label).text = "%s%s: %d / %d" % [Faction.display_name(faction), " (du)" if faction == _player_faction else "", int(score), int(_rules.score_to_win)]
+		(_score_labels[faction] as Label).text = "%s%s: %d / %d Siegpunkte" % [Faction.display_name(faction), " (du)" if faction == _player_faction else "", int(score), int(_rules.score_to_win)]
 		(_score_bars[faction] as ProgressBar).value = score
 		(_score_bars[faction] as ProgressBar).modulate = _color_of(faction)
 
@@ -89,7 +111,7 @@ func _on_match_ended(winner: int, reason: StringName) -> void:
 		_end_label.text = "Unentschieden\nBeide Seiten haben alle Soldaten verloren"
 	else:
 		var won := winner == _player_faction
-		var why := "Punktestand erreicht" if reason == &"score" else "alle Gegner ausgeschaltet" if won else "alle eigenen Soldaten gefallen"
+		var why := "Siegpunkte erreicht" if reason == &"score" else "Gegner ausgeschaltet" if won else "alle Soldaten gefallen, keine Verstärkung mehr bezahlbar"
 		_end_label.text = "%s\n%s gewinnt (%s)" % ["Sieg!" if won else "Niederlage", Faction.display_name(winner), why]
 	_end_panel.visible = true
 	get_tree().paused = true
@@ -101,28 +123,40 @@ func _on_restart() -> void:
 	get_tree().reload_current_scene()
 
 
-## Legt eine Textzeile an.
+## Legt eine Textzeile an und hängt sie an.
 func _add_label(font_size: int) -> Label:
+	var label := _new_label(font_size)
+	add_child(label)
+	return label
+
+
+## Erzeugt eine Textzeile (nicht eingefügt).
+func _new_label(font_size: int) -> Label:
 	var label := Label.new()
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.add_theme_font_size_override(&"font_size", font_size)
 	label.add_theme_color_override(&"font_outline_color", Color.BLACK)
 	label.add_theme_constant_override(&"outline_size", 4)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(label)
 	return label
 
 
-## Legt einen Balken von [param low] bis [param high] an.
+## Legt einen Balken von [param low] bis [param high] an und hängt ihn an.
 func _add_bar(low: float, high: float) -> ProgressBar:
+	var bar := _new_bar(low, high, WIDTH)
+	add_child(bar)
+	return bar
+
+
+## Erzeugt einen Balken der Breite [param width] (nicht eingefügt).
+func _new_bar(low: float, high: float, width: float) -> ProgressBar:
 	var bar := ProgressBar.new()
 	bar.min_value = low
 	bar.max_value = high
 	bar.step = 0.0
 	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(WIDTH, 10.0)
+	bar.custom_minimum_size = Vector2(width, 10.0)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bar)
 	return bar
 
 

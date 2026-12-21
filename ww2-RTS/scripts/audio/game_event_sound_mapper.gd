@@ -26,6 +26,9 @@ extends RefCounted
 ## flag_captured(faction: int, position: Vector3)          # -1 neutralisiert, sonst Faction.Id
 ## flag_contested(contested: bool, position: Vector3)
 ## match_ended(winner: int, reason: StringName)            # -1 + &"draw" = Unentschieden; danach Pause
+## reinforcement_requested(squad_type: StringName, faction: int)
+## reinforcement_arrived(squad: Squad, position: Vector3)
+## reinforcement_denied(squad_type: StringName, faction: int)
 ## [/codeblock]
 ## Signale, die es (noch) nicht gibt, werden übersprungen; so läuft der
 ## Dienst schon vor Schritt 3 der Spiellogik ohne Fehler.
@@ -40,6 +43,15 @@ const FLYBY_MIN_FROM_MUZZLE: float = 10.0
 const FLYBY_ID: StringName = &"flyby"
 ## Lautstärke-Aufschlag in dB für abgetrennte Körperteile (gegenüber einem Treffer).
 const DISMEMBER_GAIN_DB: float = 4.0
+## Ersatz-Waffe je Waffen-ID, falls es für eine ID (noch) keine eigenen Klänge gibt.
+## Unbekannte IDs ohne Eintrag klingen wie [constant DEFAULT_WEAPON].
+const WEAPON_FALLBACK: Dictionary[StringName, StringName] = {
+	&"stg44": &"mp40", &"fg42": &"mp40", &"g43": &"kar98k", &"mg42": &"mg34",
+	&"kar98k_scope": &"kar98k", &"pps43": &"ppsh41", &"mosin_scope": &"mosin",
+	&"ptrd41": &"mosin", &"panzerfaust": &"kar98k",
+}
+## Waffe, deren Klang für völlig unbekannte IDs verwendet wird.
+const DEFAULT_WEAPON: StringName = &"kar98k"
 ## Ersatz-Oberfläche, wenn es für eine gemeldete keinen Klang gibt.
 const FALLBACK_SURFACE: StringName = &"ground"
 
@@ -61,6 +73,9 @@ const _BINDINGS: Dictionary[StringName, StringName] = {
 	&"flag_captured": &"_on_flag_captured",
 	&"flag_contested": &"_on_flag_contested",
 	&"match_ended": &"_on_match_ended",
+	&"reinforcement_requested": &"_on_reinforcement_requested",
+	&"reinforcement_arrived": &"_on_reinforcement_arrived",
+	&"reinforcement_denied": &"_on_reinforcement_denied",
 }
 
 ## Fassade, die die Klänge abspielt.
@@ -83,6 +98,16 @@ func bind(events: Object) -> PackedStringArray:
 	return connected
 
 
+## Trennt alle Verbindungen, die [method bind] zu [param events] hergestellt hat.
+## Signale, die es nicht gibt oder die nicht verbunden sind, werden übersprungen
+## (sicher für Tests und für ältere Stände von [code]GameEvents[/code]).
+func unbind(events: Object) -> void:
+	for signal_name: StringName in _BINDINGS:
+		var callable := Callable(self, _BINDINGS[signal_name])
+		if events.has_signal(signal_name) and events.is_connected(signal_name, callable):
+			events.disconnect(signal_name, callable)
+
+
 ## Liefert das Sprachkürzel der Ordner unter [code]voices/[/code] für [param faction].
 static func language_of(faction: Faction.Id) -> String:
 	return "de" if faction == Faction.Id.GERMAN else "ru"
@@ -90,7 +115,28 @@ static func language_of(faction: Faction.Id) -> String:
 
 ## Schuss: nahe und ferne Schicht, verzögert nach Entfernung.
 func _on_shot_fired(weapon_id: StringName, muzzle_position: Vector3, _direction: Vector3, _faction: Faction.Id) -> void:
-	_service.play_layered(StringName("weapons/%s/near" % weapon_id), StringName("weapons/%s/far" % weapon_id), muzzle_position)
+	var sound_weapon := resolve_weapon(weapon_id)
+	_service.play_layered(StringName("weapons/%s/near" % sound_weapon), StringName("weapons/%s/far" % sound_weapon), muzzle_position)
+
+
+## Liefert die Waffen-ID, deren Klänge für [param weapon_id] gespielt werden:
+## [br]1. die ID selbst, wenn es für sie Klänge gibt,
+## [br]2. sonst den Eintrag aus [constant WEAPON_FALLBACK],
+## [br]3. sonst [constant DEFAULT_WEAPON], falls dessen Klänge geladen sind,
+## [br]4. sonst unverändert die ID (dann bleibt der Schuss stumm, wie vor der Ersatztabelle).
+func resolve_weapon(weapon_id: StringName) -> StringName:
+	if _service.has_sound(_near_id(weapon_id)):
+		return weapon_id
+	if WEAPON_FALLBACK.has(weapon_id):
+		return WEAPON_FALLBACK[weapon_id]
+	if _service.has_sound(_near_id(DEFAULT_WEAPON)):
+		return DEFAULT_WEAPON
+	return weapon_id
+
+
+## Kennung der nahen Klangschicht von [param weapon_id].
+static func _near_id(weapon_id: StringName) -> StringName:
+	return StringName("weapons/%s/near" % weapon_id)
 
 
 ## Flugbahn: Zischen am Punkt der Bahn, der dem Ohr am nächsten liegt,
@@ -200,3 +246,20 @@ func _on_match_ended(winner: int, reason: StringName) -> void:
 	if winner < 0 or reason == DRAW_REASON:
 		return
 	_service.play_ui(&"music/victory" if winner == player_faction() else &"music/defeat")
+
+
+## Verstärkung angefordert: Funkspruch, nur für die Partei des Spielers.
+func _on_reinforcement_requested(_squad_type: StringName, faction: int) -> void:
+	if faction == player_faction():
+		_service.play_ui(StringName("radio/%s/request" % language_of(faction)))
+
+
+## Verstärkung trifft ein: Ruf des Truppführers an der Ankunftsstelle.
+func _on_reinforcement_arrived(squad: Squad, position: Vector3) -> void:
+	_service.play_at(StringName("voices/%s/reinforce_arrived" % language_of(squad.get_faction())), position)
+
+
+## Anforderung abgelehnt (zu wenig Punkte): dezenter Hinweiston, nur für den Spieler.
+func _on_reinforcement_denied(_squad_type: StringName, faction: int) -> void:
+	if faction == player_faction():
+		_service.play_ui(&"ui/denied")

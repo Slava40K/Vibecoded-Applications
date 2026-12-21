@@ -113,3 +113,21 @@ signal flag_contested(contested: bool, position: Vector3)
 ## (Gegner hat keine Soldaten mehr) oder draw (beide Seiten zugleich ausgelöscht).
 @warning_ignore("unused_signal")
 signal match_ended(winner: int, reason: StringName)
+
+
+# ================================================================ Verstärkung
+
+## Eine Partei hat einen Trupp angefordert und bezahlt ([param squad_type] =
+## Kennung aus [SquadTypes], z. B. &"assault"). Audio: Funkspruch.
+@warning_ignore("unused_signal")
+signal reinforcement_requested(squad_type: StringName, faction: int)
+
+## Ein angeforderter Trupp ist am Verstärkungspunkt [param position]
+## eingetroffen. Audio: Ruf des Truppführers.
+@warning_ignore("unused_signal")
+signal reinforcement_arrived(squad: Squad, position: Vector3)
+
+## Eine Anforderung wurde abgelehnt (zu wenig Punkte oder Höchstzahl der
+## Trupps erreicht). Audio: dezenter Fehlerton.
+@warning_ignore("unused_signal")
+signal reinforcement_denied(squad_type: StringName, faction: int)

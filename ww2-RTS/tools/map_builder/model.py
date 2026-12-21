@@ -118,6 +118,8 @@ class PlacementRules:
                 return False
         if self._near_house(x, z, 9 + r):
             return False
+        if any((b.x - x) ** 2 + (b.z - z) ** 2 < (r + 2.5) ** 2 for b in m.sandbags):
+            return False                     # Sandsäcke nicht in Krater kippen
         for (cx, cz, cr, _) in m.terrain.craters:
             if (x - cx) ** 2 + (z - cz) ** 2 < (r + cr + 1.0) ** 2:
                 return False

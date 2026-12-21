@@ -5,6 +5,9 @@ extends RefCounted
 ## über [code]GameEvents[/code].
 ##
 ## Kugeln fliegen sofort (Hitscan); die Leuchtspur ist reine Darstellung.
+## Waffen mit Sprengkopf ([member WeaponData.is_explosive], Panzerfaust)
+## explodieren am Einschlag: am ersten Hindernis, am Ziel oder bei einem
+## Fehlschuss einige Meter daneben; die Wirkung rechnet [GrenadeBlast].
 ## Zerstörbare Objekte zwischen Schütze und Ziel können die Kugel abfangen.
 ##
 ## Zusammenarbeit: [HitChanceModel] (Strategy) liefert die Trefferchance,
@@ -19,6 +22,9 @@ const NEAR_MISS_RADIUS: float = 3.0
 ## Kleinste und größte seitliche Abweichung eines Fehlschusses am Ziel (m).
 const MISS_SPREAD_MIN: float = 0.4
 const MISS_SPREAD_MAX: float = 2.5
+## Kleinster und größter Abstand (m) eines verfehlten Sprenggeschosses vom Ziel.
+const EXPLOSIVE_MISS_MIN: float = 2.0
+const EXPLOSIVE_MISS_MAX: float = 7.0
 ## Wie weit ein Fehlschuss hinter das Ziel weiterfliegt (m).
 const OVERSHOOT: float = 60.0
 
@@ -48,6 +54,9 @@ func fire(shooter: Soldier, target: Soldier, shot_index: int) -> void:
 	var aim := LineOfSight.aim_point_of(target)
 	var direction := (aim - muzzle).normalized()
 	GameEvents.shot_fired.emit(weapon.id, muzzle, direction, shooter.get_faction())
+	if weapon.is_explosive:
+		_fire_explosive(shooter, target, muzzle)
+		return
 
 	var hits := _rng.randf() < _hit_chance.chance(shooter, target)
 	# Hindernisse ab der Augenhöhe prüfen, nicht ab der Mündung: Die Mündung
@@ -68,6 +77,24 @@ func fire(shooter: Soldier, target: Soldier, shot_index: int) -> void:
 		target.receive_hit(direction)
 	GameEvents.bullet_path.emit(muzzle, end_point, weapon.id, tracer)
 	_suppress_near(target, passing_point, weapon.suppression_power, shooter.get_faction())
+
+
+## Sprenggeschoss von [param shooter] auf [param target]: Einschlag am Ziel
+## oder daneben, am ersten Hindernis davor; dort Explosion und Splitter.
+func _fire_explosive(shooter: Soldier, target: Soldier, muzzle: Vector3) -> void:
+	var weapon := shooter.get_weapon()
+	var origin := LineOfSight.eye_of(shooter)
+	var end_point := LineOfSight.aim_point_of(target)
+	if _rng.randf() >= _hit_chance.chance(shooter, target):
+		var angle := _rng.randf_range(0.0, TAU)
+		var miss := _rng.randf_range(EXPLOSIVE_MISS_MIN, EXPLOSIVE_MISS_MAX)
+		end_point = target.global_position + Vector3(cos(angle) * miss, 0.2, sin(angle) * miss)
+	var impact := _los.trace_between(origin, end_point, LineOfSight.peek_radius_of(shooter), 0.0)
+	var point := impact.position if impact.is_hit else end_point
+	var data := Grenades.get_data(weapon.blast_id)
+	GameEvents.bullet_path.emit(muzzle, point, weapon.id, true)
+	GameEvents.explosion.emit(point, data.power)
+	GrenadeBlast.new(shooter.get_world_3d().direct_space_state, _rng).apply(point, data, shooter.get_tree())
 
 
 ## Liefert einen Punkt, an dem eine verfehlte Kugel vorbeifliegt: seitlich

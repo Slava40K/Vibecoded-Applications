@@ -32,8 +32,12 @@ extends NavigationRegion3D
 ## Wird einmal gesendet, wenn alle Kacheln zum ersten Mal fertig sind.
 signal nav_ready
 
+## Gruppe, über die andere die Wegfindung finden (z. B. Feldstellungen der Pioniere).
+const GROUP: StringName = &"nav_region"
 ## Höchstens so viele Physikbilder auf den Abgleich der Karte warten.
-const MAX_SYNC_FRAMES: int = 120
+const MAX_SYNC_FRAMES: int = 240
+## Nach so vielen Bildern ohne Abgleich werden fehlende Kacheln erneut übergeben.
+const RESEND_FRAMES: int = 20
 ## Abstand (m), bis zu dem ein Prüfpunkt als von der Karte übernommen gilt.
 const SYNC_TOLERANCE: float = 0.5
 ## Kantenlänge einer Kachel in Metern (gleich den Gelände-Kacheln der Grafik).
@@ -83,6 +87,7 @@ var _max_parallel_bakes: int = maxi(2, OS.get_processor_count() - 1)
 
 ## Richtet den Zeitgeber ein, abonniert Kartenänderungen und startet die erste Berechnung.
 func _ready() -> void:
+	add_to_group(GROUP)
 	_rebake_timer = Timer.new()
 	_rebake_timer.one_shot = true
 	_rebake_timer.wait_time = REBAKE_DELAY
@@ -220,20 +225,28 @@ func _apply_tile(coord: Vector2i, mesh: NavigationMesh) -> void:
 func _announce_ready() -> void:
 	_announcing = true
 	var map := get_world_3d().navigation_map
-	var pending: Array[Vector3] = []
+	var pending: Dictionary = {}  # Kachel-Region -> Prüfpunkt
 	for coord: Vector2i in _tiles:
-		var mesh: NavigationMesh = _tiles[coord].navigation_mesh
+		var region := _tiles[coord] as NavigationRegion3D
+		var mesh: NavigationMesh = region.navigation_mesh
 		if mesh and mesh.get_polygon_count() > 0:
-			var region := _tiles[coord] as NavigationRegion3D
-			pending.append(region.global_transform * _probe_point(mesh, coord))
+			pending[region] = region.global_transform * _probe_point(mesh, coord)
 	var frames := 0
 	while not pending.is_empty() and frames < MAX_SYNC_FRAMES:
 		await get_tree().physics_frame
 		frames += 1
 		if not is_inside_tree():
 			return
-		pending = pending.filter(func(point: Vector3) -> bool:
-			return NavigationServer3D.map_get_closest_point(map, point).distance_to(point) > SYNC_TOLERANCE)
+		for region: NavigationRegion3D in pending.keys():
+			var point: Vector3 = pending[region]
+			if NavigationServer3D.map_get_closest_point(map, point).distance_to(point) <= SYNC_TOLERANCE:
+				pending.erase(region)
+		if frames % RESEND_FRAMES == 0:
+			# Selten übernimmt der Server eine Kachel nicht (die Karte gleicht
+			# dann nicht mehr ab): Netz der fehlenden Kacheln erneut übergeben.
+			for region: NavigationRegion3D in pending:
+				if is_instance_valid(region):
+					NavigationServer3D.region_set_navigation_mesh(region.get_rid(), region.navigation_mesh)
 	_announcing = false
 	_is_nav_ready = true
 	nav_ready.emit()

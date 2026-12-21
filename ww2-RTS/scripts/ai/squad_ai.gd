@@ -8,8 +8,9 @@ extends RefCounted
 ## [EnemyCommander] stimmt mehrere Trupps ab (Feuer und Bewegung).
 ##
 ## Die KI schummelt nicht: Sie kennt nur, was ihr Trupp sieht oder kürzlich
-## gesehen hat ([SquadKnowledge]), dazu Ort und Halter der Flagge (beides
-## zeigt das HUD auch dem Spieler). Schießen und Granaten werfen die Soldaten
+## gesehen hat ([SquadKnowledge]), dazu Ort und Halter der Flaggen (beides
+## zeigt das HUD auch dem Spieler). Welche Flagge der Trupp nimmt, bestimmt
+## der [EnemyCommander] ([method set_objective]). Schießen und Granaten werfen die Soldaten
 ## ohnehin selbst; die KI gibt nur Marsch- und Haltungsbefehle wie ein Spieler.
 
 ## Sekunden zwischen zwei Entscheidungen.
@@ -18,8 +19,12 @@ const DECISION_INTERVAL: float = 1.0
 const UNDER_FIRE_SUPPRESSION: float = 0.3
 ## Rückzug, wenn seit dem letzten Sammeln dieser Anteil gefallen ist.
 const RETREAT_LOSS_RATIO: float = 0.5
-## Mit so wenigen Soldaten greift ein Trupp nicht mehr an.
+## Mit so wenigen Soldaten greift ein Trupp nicht mehr an (kleine Trupps:
+## siehe [method min_attack_strength]).
 const MIN_ATTACK_STRENGTH: int = 4
+## Anteil der Soldaten, die noch unterwegs sein dürfen, damit ein Sprung
+## als beendet gilt (siehe [method is_mostly_settled]).
+const STRAGGLER_SHARE: float = 0.25
 ## Bekannte Gegner näher als dies (m) gelten als Bedrohung für die Haltung.
 const COMBAT_RANGE: float = 150.0
 
@@ -41,6 +46,9 @@ var _reference_strength: int
 var _last_strength: int
 ## Seitlicher Versatz der eigenen Angriffsbahn (m, rechts positiv).
 var _lane_offset: float = 0.0
+## Eigene Flagge (vom [EnemyCommander]) oder [code]null[/code] = die erste
+## Flagge des Kommandeurs.
+var _objective: CapturePoint = null
 ## Zufallsgenerator.
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -94,9 +102,22 @@ func get_state() -> SquadAIState:
 	return _state
 
 
-## Liefert die Flagge oder [code]null[/code].
+## Liefert die eigene Flagge oder [code]null[/code].
 func get_objective() -> CapturePoint:
+	if is_instance_valid(_objective):
+		return _objective
 	return _commander.get_objective()
+
+
+## Setzt die eigene Flagge (vom [EnemyCommander]). Bei einem Wechsel rückt
+## der Trupp zur neuen Flagge vor (außer er zieht sich gerade zurück).
+func set_objective(objective: CapturePoint) -> void:
+	if objective == _objective:
+		return
+	var had_one := _objective != null
+	_objective = objective
+	if had_one and not (_state is SquadAIRetreatState):
+		change_state(SquadAIAdvanceState.new())
 
 
 ## Setzt den seitlichen Versatz der Angriffsbahn (vom [EnemyCommander]).
@@ -191,6 +212,20 @@ func is_moving() -> bool:
 	return false
 
 
+## Liefert [code]true[/code], wenn fast der ganze Trupp angekommen ist
+## (höchstens [constant STRAGGLER_SHARE] noch unterwegs). Einzelne Soldaten,
+## die an einem engen Platz hängen, halten den Trupp so nicht ewig auf.
+func is_mostly_settled() -> bool:
+	var members := _squad.attached_soldiers()
+	if members.is_empty():
+		return true
+	var moving := 0
+	for soldier in members:
+		if soldier.is_moving():
+			moving += 1
+	return float(moving) / members.size() <= STRAGGLER_SHARE
+
+
 ## Liefert [code]true[/code], wenn der Trupp unter Feuer liegt: hohe mittlere
 ## Niederhaltung oder Verluste seit der letzten Entscheidung.
 func is_under_fire() -> bool:
@@ -206,12 +241,18 @@ func is_under_fire() -> bool:
 ## Liefert [code]true[/code], wenn der Trupp sich zurückziehen sollte.
 func should_retreat() -> bool:
 	var alive := _squad.get_alive_strength()
-	return alive < _reference_strength * (1.0 - RETREAT_LOSS_RATIO) or alive < MIN_ATTACK_STRENGTH
+	return alive < _reference_strength * (1.0 - RETREAT_LOSS_RATIO) or alive < min_attack_strength()
 
 
 ## Liefert [code]true[/code], wenn der Trupp noch angreifen kann.
 func can_attack() -> bool:
-	return _squad.get_alive_strength() >= MIN_ATTACK_STRENGTH
+	return _squad.get_alive_strength() >= min_attack_strength()
+
+
+## Liefert die Mindeststärke zum Angreifen: [constant MIN_ATTACK_STRENGTH],
+## bei kleinen Trupps (Scharfschützen, Panzerabwehr) die halbe Sollstärke.
+func min_attack_strength() -> int:
+	return mini(MIN_ATTACK_STRENGTH, ceili(_squad.get_total_strength() * 0.5))
 
 
 ## Merkt sich die jetzige Stärke als Bezug für künftige Verluste (nach dem Sammeln).

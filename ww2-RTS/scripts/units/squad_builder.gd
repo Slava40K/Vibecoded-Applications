@@ -8,12 +8,16 @@ extends RefCounted
 ## und Soldaten in der richtigen Reihenfolge. Die Soldaten selbst liefert
 ## die [FactionFactory] der Partei (Muster [b]Abstract Factory[/b]).
 ##
+## Mit [method of_type] entsteht ein Trupp eines Trupptyps ([SquadTypes]):
+## Stärke, Bewaffnung je Soldat und Granaten kommen dann aus dem Typ und der
+## Fabrik der Partei; [method with_size] wird dabei nicht beachtet.
+##
 ## Beispiel:
 ## [codeblock]
 ## var squad := SquadBuilder.new() \
 ##     .named("1. Trupp").of_faction(Faction.Id.GERMAN).player_controlled(true) \
-##     .facing(Vector3.FORWARD).with_size(10).at(Vector3(0, 0, 100)) \
-##     .build(units_root)
+##     .facing(Vector3.FORWARD).of_type(SquadTypes.get_type(&"rifle")) \
+##     .at(Vector3(0, 0, 100)).build(units_root)
 ## [/codeblock]
 
 ## Kleinste erlaubte Truppstärke.
@@ -29,6 +33,7 @@ var _size: int = 10
 var _position: Vector3 = Vector3.ZERO
 var _formation: FormationStrategy = null
 var _cover_selection: CoverSelectionStrategy = null
+var _type: SquadType = null
 
 
 ## Setzt den Anzeigenamen.
@@ -61,6 +66,12 @@ func with_size(size: int) -> SquadBuilder:
 	return self
 
 
+## Setzt den Trupptyp; Stärke und Bewaffnung kommen dann aus dem Typ.
+func of_type(type: SquadType) -> SquadBuilder:
+	_type = type
+	return self
+
+
 ## Setzt den Mittelpunkt der Startaufstellung.
 func at(position: Vector3) -> SquadBuilder:
 	_position = position
@@ -84,6 +95,7 @@ func with_cover_selection(strategy: CoverSelectionStrategy) -> SquadBuilder:
 func build(parent: Node) -> Squad:
 	var squad := Squad.new()
 	squad.configure(_name, _faction, _player_controlled, _enemy_direction)
+	squad.set_squad_type(_type)
 	if _formation:
 		squad.set_formation(_formation)
 	if _cover_selection:
@@ -97,17 +109,24 @@ func build(parent: Node) -> Squad:
 func _spawn_soldiers(squad: Squad) -> void:
 	var factory := FactionFactory.for_faction(_faction)
 	var facing_dir := squad.get_enemy_direction()
-	var slots := squad.compute_formation(_position, facing_dir, _size, false)
-	for i in _size:
-		var soldier := factory.create_soldier(role_for_index(i), squad)
+	var loadout: Array = factory.loadout_for(_type.id) if _type else []
+	var count := loadout.size() if _type else _size
+	var slots := squad.compute_formation(_position, facing_dir, count, false)
+	for i in count:
+		var soldier: Soldier
+		if _type:
+			soldier = factory.create_armed_soldier(loadout[i][0], loadout[i][1], squad)
+			soldier.set_starting_grenades(_type.grenades_per_soldier)
+		else:
+			soldier = factory.create_soldier(role_for_index(i), squad)
 		soldier.name = "Soldat%d" % (i + 1)
 		soldier.position = slots[i]
 		soldier.rotation.y = atan2(-facing_dir.x, -facing_dir.z)
 		squad.add_soldier(soldier)
 
 
-## Liefert die Rolle des [param index]-ten Soldaten:
-## 1. Truppführer, 2. MG-Schütze, alle weiteren Schützen.
+## Liefert die Rolle des [param index]-ten Soldaten im klassischen Trupp
+## ohne Typ: 1. Truppführer, 2. MG-Schütze, alle weiteren Schützen.
 static func role_for_index(index: int) -> SoldierRole.Id:
 	match index:
 		0:

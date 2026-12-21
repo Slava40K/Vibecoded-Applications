@@ -1,21 +1,32 @@
 class_name SquadIcon
 extends Control
 ## Icon über einem Trupp: eigener Trupp als Rechteck, Feind als Raute, jeweils
-## mit dem Kreuz der Infanterie (angelehnt an militärische Kartenzeichen).
+## mit dem Zeichen seines Trupptyps (angelehnt an militärische Kartenzeichen;
+## der Schützentrupp trägt das Kreuz der Infanterie).
 ##
 ## Im Ruhezustand halb durchsichtig und grau; ein ausgewählter eigener Trupp
 ## wird hervorgehoben, sind nur einzelne seiner Soldaten ausgewählt, halb.
 ## Ein Linksklick auf ein eigenes Icon wählt den Trupp (Shift: dazu/weg), ein
 ## Rechtsklick auf ein Feind-Icon konzentriert das Feuer der Auswahl darauf.
 ##
-## Liegt unter [constant TEXTURE_FRIENDLY] bzw. [constant TEXTURE_HOSTILE] eine
-## Grafik (Sache von "Graphics-Modelling"), wird sie statt der gezeichneten
-## Form verwendet und nur eingefärbt.
+## Jeder Trupptyp hat ein eigenes Zeichen (Sache von "Graphics-Modelling"):
+## res://assets/ui/icons/squad_<typ>_friendly.png bzw. _hostile.png
+## ([constant TEXTURE_PATTERN]). Fehlt es, gilt das allgemeine Zeichen
+## ([constant TEXTURE_FRIENDLY] / [constant TEXTURE_HOSTILE]), sonst wird die
+## Form gezeichnet und mit dem Kürzel des Typs beschriftet
+## ([constant TYPE_MARKS]). Grafiken werden nur eingefärbt.
 
-## Optionale Grafik für eigene Trupps.
+## Grafik je Trupptyp: Platzhalter sind Typkennung und "friendly"/"hostile".
+const TEXTURE_PATTERN: String = "res://assets/ui/icons/squad_%s_%s.png"
+## Allgemeine Grafik für eigene Trupps.
 const TEXTURE_FRIENDLY: String = "res://assets/ui/icons/squad_friendly.png"
-## Optionale Grafik für feindliche Trupps.
+## Allgemeine Grafik für feindliche Trupps.
 const TEXTURE_HOSTILE: String = "res://assets/ui/icons/squad_hostile.png"
+## Kürzel je Trupptyp für die gezeichnete Form (Schützentrupp ohne Kürzel).
+const TYPE_MARKS: Dictionary = {
+	&"assault": "St", &"mg": "MG", &"at": "PzA", &"sniper": "Sf",
+	&"pioneer": "Pi", &"elite": "E", &"recon": "A",
+}
 ## Größe des Icons in Pixeln.
 const ICON_SIZE: Vector2 = Vector2(40, 28)
 ## Farbe im Ruhezustand (grau, halb durchsichtig).
@@ -49,9 +60,17 @@ func _init(squad: Squad, controller: PlayerController, hostile: bool) -> void:
 	size = ICON_SIZE
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	tooltip_text = squad.get_display_name()
-	var path := TEXTURE_HOSTILE if hostile else TEXTURE_FRIENDLY
-	if ResourceLoader.exists(path):
-		_texture = load(path)
+	_texture = texture_for(squad.get_type_id(), hostile)
+
+
+## Liefert die Grafik für den Trupptyp [param type_id] (eigen oder feindlich)
+## oder [code]null[/code], wenn es keine gibt.
+static func texture_for(type_id: StringName, hostile: bool) -> Texture2D:
+	var side := "hostile" if hostile else "friendly"
+	for path: String in [TEXTURE_PATTERN % [type_id, side], TEXTURE_HOSTILE if hostile else TEXTURE_FRIENDLY]:
+		if ResourceLoader.exists(path):
+			return load(path)
+	return null
 
 
 ## Liefert den dargestellten Trupp.
@@ -94,6 +113,13 @@ func _draw() -> void:
 	var cross := inner if not _hostile else inner.grow_individual(-inner.size.x * 0.25, -inner.size.y * 0.25, -inner.size.x * 0.25, -inner.size.y * 0.25)
 	draw_line(cross.position, cross.end, color, width, true)
 	draw_line(Vector2(cross.end.x, cross.position.y), Vector2(cross.position.x, cross.end.y), color, width, true)
+	var mark: String = TYPE_MARKS.get(_squad.get_type_id() if is_instance_valid(_squad) else &"rifle", "")
+	if mark != "":
+		var font := ThemeDB.fallback_font
+		var text_size := font.get_string_size(mark, HORIZONTAL_ALIGNMENT_CENTER, -1, 11)
+		var spot := rect.get_center() + Vector2(-text_size.x / 2.0, text_size.y / 3.0)
+		draw_string_outline(font, spot, mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 3, Color(0, 0, 0, color.a))
+		draw_string(font, spot, mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, color)
 
 
 ## Liefert die Farbe zum Auswahlzustand.

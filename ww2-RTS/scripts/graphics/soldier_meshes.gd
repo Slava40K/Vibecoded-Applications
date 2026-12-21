@@ -11,6 +11,11 @@ extends RefCounted
 ##   upper_arm, forearm (mit Hand am Ende, y -0.28)
 ## Modelle schauen nach -Z.
 
+## Modelllängen (m) für Waffen, die in den Spieldaten noch fehlen könnten.
+const WEAPON_LENGTHS := {
+	&"mg42": 1.22, &"stg44": 0.94, &"g43": 1.13, &"fg42": 0.975, &"pps43": 0.82,
+	&"panzerfaust": 1.04, &"ptrd41": 2.0, &"kar98k_scope": 1.11, &"mosin_scope": 1.23,
+}
 const SKIN := Color(0.74, 0.57, 0.46)
 const WOOD := Color(0.40, 0.25, 0.13)
 const WOOD_DARK := Color(0.28, 0.17, 0.09)
@@ -507,9 +512,149 @@ static func _weapon(k: MeshKit, id: StringName, length: float) -> void:
 			k.lathe(METAL, [[0.0, 0.03, 0.9], [0.012, 0.13, 0.8], [0.03, 0.13], [0.04, 0.05, 0.7]], Vector3(0.0, 0.035, rear - 0.5), Vector3(0.0, 0.08, rear - 0.5), Transform3D.IDENTITY, 22)
 			for side: float in [-1.0, 1.0]:
 				k.cylinder(METAL, Vector3(0.0, -0.02, front + 0.35), Vector3(0.12 * side, -0.32, front + 0.3), 0.007, Transform3D.IDENTITY, 6)
+		&"kar98k_scope", &"mosin_scope":
+			_weapon(k, &"kar98k" if id == &"kar98k_scope" else &"mosin", length)
+			_scope(k, rear, id == &"mosin_scope")
+		&"g43":
+			_z(k, WOOD, [
+				[rear, 0.022, 0.058, -0.045, 0.8], [rear - 0.02, 0.024, 0.062, -0.045],
+				[rear - 0.2, 0.02, 0.042, -0.03], [rear - 0.27, 0.017, 0.028, -0.01, 0.85],
+				[rear - 0.33, 0.021, 0.032, -0.008], [rear - 0.6, 0.02, 0.026, -0.004],
+				[front + 0.2, 0.017, 0.022, 0.0, 0.85], [front + 0.18, 0.013, 0.015, 0.004, 0.7],
+			], 10, 2.6)
+			k.rbox(METAL, Vector3(0.0, -0.065, rear - 0.005), Vector3(0.046, 0.12, 0.012), Transform3D.IDENTITY, 0.3, 0.7, 8)
+			k.rbox(METAL, Vector3(0.0, 0.024, rear - 0.4), Vector3(0.034, 0.03, 0.2), Transform3D.IDENTITY, 0.3, 0.9, 8)
+			_barrel(k, rear - 0.5, front, 0.011, 0.018)
+			# Gaszylinder über dem Lauf, Kastenmagazin, Abzugsbügel
+			k.cylinder(METAL, Vector3(0.0, 0.045, rear - 0.5), Vector3(0.0, 0.045, front + 0.12), 0.008, Transform3D.IDENTITY, 8)
+			k.rbox(METAL, Vector3(0.0, -0.06, rear - 0.42), Vector3(0.03, 0.08, 0.07), Transform3D.IDENTITY, 0.25, 0.75, 8)
+			k.sweep(METAL, PackedVector3Array([Vector3(0.0, -0.02, rear - 0.34), Vector3(0.0, -0.055, rear - 0.31), Vector3(0.0, -0.05, rear - 0.26), Vector3(0.0, -0.028, rear - 0.24)]),
+				0.004, 0.004, Vector3.RIGHT, Transform3D.IDENTITY, 6)
+			k.rbox(METAL, Vector3(0.0, 0.034, front + 0.02), Vector3(0.008, 0.016, 0.012), Transform3D.IDENTITY, 0.3, 1.0, 6)
+			k.sweep(LEATHER, PackedVector3Array([Vector3(0.0, -0.09, rear - 0.12), Vector3(0.0, -0.12, rear - 0.45), Vector3(0.0, -0.06, front + 0.3), Vector3(0.0, -0.025, front + 0.25)]),
+				0.012, 0.002, Vector3.RIGHT, Transform3D.IDENTITY, 4, 4.0)
+		&"stg44":
+			_z(k, WOOD, [
+				[rear, 0.022, 0.052, -0.04, 0.8], [rear - 0.02, 0.024, 0.056, -0.04], [rear - 0.2, 0.018, 0.03, -0.012, 0.85],
+			], 10, 2.6)
+			# Gehäuse (Blechprägung), Verschlussdeckel, Pistolengriff
+			_z(k, METAL, [
+				[rear - 0.2, 0.02, 0.026, -0.005, 0.8], [rear - 0.22, 0.022, 0.03, -0.004],
+				[rear - 0.52, 0.022, 0.03, -0.004], [rear - 0.54, 0.02, 0.026, -0.002, 0.8],
+			], 10, 4.0)
+			k.rbox(Color(0.1, 0.08, 0.07), Vector3(0.0, -0.075, rear - 0.25), Vector3(0.03, 0.09, 0.04), Transform3D(Basis(Vector3.RIGHT, 0.3), Vector3.ZERO), 0.4, 1.0, 8)
+			# Gebogenes 30-Schuss-Magazin
+			k.sweep(METAL, PackedVector3Array([Vector3(0.0, -0.03, rear - 0.37), Vector3(0.0, -0.12, rear - 0.39), Vector3(0.0, -0.2, rear - 0.44), Vector3(0.0, -0.26, rear - 0.51)]),
+				0.014, 0.034, Vector3.FORWARD, Transform3D.IDENTITY, 6, 5.0, false, 0.85)
+			# Handschutz, Gasrohr, Lauf, Korn
+			k.rbox(WOOD, Vector3(0.0, 0.0, rear - 0.62), Vector3(0.04, 0.045, 0.14), Transform3D.IDENTITY, 0.35, 0.9, 8)
+			k.cylinder(METAL, Vector3(0.0, 0.03, rear - 0.54), Vector3(0.0, 0.03, front + 0.1), 0.009, Transform3D.IDENTITY, 8)
+			_barrel(k, rear - 0.54, front, 0.01, 0.0)
+			k.rbox(METAL, Vector3(0.0, 0.03, front + 0.05), Vector3(0.012, 0.03, 0.02), Transform3D.IDENTITY, 0.3, 1.0, 6)
+			k.sweep(METAL, PackedVector3Array([Vector3(0.0, -0.02, rear - 0.34), Vector3(0.0, -0.055, rear - 0.31), Vector3(0.0, -0.05, rear - 0.27), Vector3(0.0, -0.03, rear - 0.25)]),
+				0.004, 0.004, Vector3.RIGHT, Transform3D.IDENTITY, 6)
+			k.sweep(LEATHER, PackedVector3Array([Vector3(0.0, -0.08, rear - 0.05), Vector3(0.0, -0.11, rear - 0.35), Vector3(0.0, -0.05, front + 0.2), Vector3(0.0, 0.0, front + 0.15)]),
+				0.012, 0.002, Vector3.RIGHT, Transform3D.IDENTITY, 4, 4.0)
+		&"fg42":
+			# Schmaler Blechschaft, schräger Pistolengriff, seitliches Magazin links
+			_z(k, METAL, [
+				[rear, 0.02, 0.05, -0.03, 0.8], [rear - 0.015, 0.022, 0.054, -0.03], [rear - 0.18, 0.012, 0.022, -0.005, 0.85], [rear - 0.22, 0.02, 0.028, 0.0],
+			], 8, 3.0)
+			_z(k, METAL, [[rear - 0.22, 0.022, 0.03, 0.0], [rear - 0.55, 0.022, 0.03, 0.0], [rear - 0.57, 0.018, 0.024, 0.0, 0.8]], 10, 4.0)
+			k.rbox(Color(0.1, 0.08, 0.07), Vector3(0.0, -0.08, rear - 0.33), Vector3(0.03, 0.1, 0.04), Transform3D(Basis(Vector3.RIGHT, 0.55), Vector3.ZERO), 0.4, 1.0, 8)
+			k.rbox(METAL, Vector3(-0.1, 0.0, rear - 0.38), Vector3(0.16, 0.05, 0.026), Transform3D.IDENTITY, 0.25, 0.8, 8)
+			k.rbox(WOOD, Vector3(0.0, -0.01, rear - 0.65), Vector3(0.042, 0.05, 0.16), Transform3D.IDENTITY, 0.35, 0.9, 8)
+			_barrel(k, rear - 0.57, front + 0.06, 0.011, 0.005)
+			k.lathe(METAL, [[0.0, 0.016, 0.8], [0.06, 0.016], [0.065, 0.012, 0.7]], Vector3(0.0, 0.005, front + 0.065), Vector3(0.0, 0.005, front), Transform3D.IDENTITY, 10)
+			# Zweibein (angeklappt unter dem Lauf)
+			for side: float in [-1.0, 1.0]:
+				k.cylinder(METAL, Vector3(0.012 * side, -0.02, front + 0.12), Vector3(0.016 * side, -0.035, rear - 0.6), 0.005, Transform3D.IDENTITY, 6)
+			k.rbox(METAL, Vector3(0.0, 0.05, rear - 0.3), Vector3(0.01, 0.03, 0.02), Transform3D.IDENTITY, 0.3, 1.0, 6)
+			k.rbox(METAL, Vector3(0.0, 0.04, front + 0.12), Vector3(0.01, 0.03, 0.02), Transform3D.IDENTITY, 0.3, 1.0, 6)
+		&"pps43":
+			# Klappschaft aus Draht, gestanztes Gehäuse, Laufmantel, gebogenes Magazin
+			for side: float in [-1.0, 1.0]:
+				k.cylinder(METAL, Vector3(0.012 * side, 0.0, rear - 0.22), Vector3(0.012 * side, -0.03, rear - 0.02), 0.005, Transform3D.IDENTITY, 6)
+			k.sweep(METAL, PackedVector3Array([Vector3(0.0, -0.01, rear - 0.01), Vector3(0.0, -0.06, rear), Vector3(0.0, -0.08, rear - 0.01)]),
+				0.02, 0.005, Vector3.FORWARD, Transform3D.IDENTITY, 6)
+			_z(k, METAL, [[rear - 0.22, 0.02, 0.028, -0.005, 0.8], [rear - 0.24, 0.022, 0.032, -0.005], [rear - 0.5, 0.022, 0.032, -0.005], [rear - 0.52, 0.02, 0.028, -0.005, 0.8]], 8, 4.0)
+			var shroud := []
+			for i in 8:
+				shroud.append([lerpf(rear - 0.52, front + 0.03, float(i) / 7.0), 0.019, 0.02, 0.005, 1.0 if i % 2 == 0 else 0.55])
+			_z(k, METAL, shroud, 10, 3.0)
+			_barrel(k, front + 0.04, front, 0.01, 0.005)
+			k.rbox(WOOD_DARK, Vector3(0.0, -0.075, rear - 0.27), Vector3(0.03, 0.09, 0.04), Transform3D(Basis(Vector3.RIGHT, 0.25), Vector3.ZERO), 0.4, 1.0, 8)
+			k.sweep(METAL, PackedVector3Array([Vector3(0.0, -0.035, rear - 0.4), Vector3(0.0, -0.12, rear - 0.42), Vector3(0.0, -0.2, rear - 0.47)]),
+				0.012, 0.03, Vector3.FORWARD, Transform3D.IDENTITY, 6, 5.0, false, 0.85)
+			k.sweep(METAL, PackedVector3Array([Vector3(0.0, -0.025, rear - 0.33), Vector3(0.0, -0.055, rear - 0.31), Vector3(0.0, -0.05, rear - 0.27), Vector3(0.0, -0.035, rear - 0.25)]),
+				0.004, 0.004, Vector3.RIGHT, Transform3D.IDENTITY, 6)
+		&"panzerfaust":
+			# Abschussrohr (dunkelgelb), Kopf mit Leitwerkschaft (oliv), Klappvisier und Abzugshebel
+			var tube_c := Color(0.36, 0.33, 0.21)
+			var head_c := Color(0.25, 0.27, 0.19)
+			k.cylinder(tube_c, Vector3(0.0, 0.0, rear), Vector3(0.0, 0.0, front + 0.24), 0.025, Transform3D.IDENTITY, 12)
+			k.lathe(head_c, [[0.0, 0.026, 0.8], [0.03, 0.05], [0.07, 0.072], [0.12, 0.074], [0.17, 0.06], [0.22, 0.03, 0.8], [0.24, 0.01, 0.7]],
+				Vector3(0.0, 0.0, front + 0.24), Vector3(0.0, 0.0, front), Transform3D.IDENTITY, 16)
+			k.rbox(tube_c, Vector3(0.0, 0.045, rear - 0.55), Vector3(0.012, 0.045, 0.012), Transform3D.IDENTITY, 0.3, 0.9, 6)
+			k.rbox(tube_c, Vector3(0.0, 0.03, rear - 0.65), Vector3(0.012, 0.05, 0.05), Transform3D.IDENTITY, 0.3, 0.8, 6)
+			k.rbox(Color(0.55, 0.12, 0.08), Vector3(0.0, -0.028, front + 0.4), Vector3(0.04, 0.008, 0.05), Transform3D.IDENTITY, 0.3, 1.0, 6)
+		&"ptrd41":
+			# Sehr langer Lauf mit Mündungsbremse, Rohrkörper, gepolsterte Schulterstütze,
+			# Holzgriff, Zweibein (angeklappt) und Tragegriff
+			_barrel(k, rear - 0.6, front + 0.1, 0.014, 0.0)
+			k.rbox(METAL, Vector3(0.0, 0.0, front + 0.05), Vector3(0.06, 0.035, 0.1), Transform3D.IDENTITY, 0.25, 0.85, 8)
+			k.cylinder(METAL, Vector3(0.0, 0.0, rear - 0.1), Vector3(0.0, 0.0, rear - 0.6), 0.028, Transform3D.IDENTITY, 12)
+			k.rbox(METAL, Vector3(0.0, -0.035, rear - 0.02), Vector3(0.05, 0.12, 0.03), Transform3D.IDENTITY, 0.3, 0.8, 8)
+			k.rbox(Color(0.3, 0.27, 0.2), Vector3(0.0, -0.035, rear + 0.01), Vector3(0.06, 0.14, 0.03), Transform3D.IDENTITY, 0.5, 0.9, 8)
+			k.rbox(WOOD, Vector3(0.0, -0.06, rear - 0.2), Vector3(0.035, 0.06, 0.18), Transform3D.IDENTITY, 0.4, 1.0, 8)
+			k.rbox(WOOD_DARK, Vector3(0.0, -0.08, rear - 0.32), Vector3(0.03, 0.09, 0.04), Transform3D(Basis(Vector3.RIGHT, 0.25), Vector3.ZERO), 0.4, 1.0, 8)
+			k.cylinder(METAL, Vector3(0.0, 0.04, rear - 0.45), Vector3(0.05, 0.03, rear - 0.45), 0.01, Transform3D.IDENTITY, 6)
+			var mid := lerpf(rear, front, 0.55)
+			k.lathe(METAL, [[0.0, 0.022], [0.04, 0.022]], Vector3(0.0, 0.0, mid + 0.02), Vector3(0.0, 0.0, mid - 0.02), Transform3D.IDENTITY, 10)
+			for side: float in [-1.0, 1.0]:
+				k.cylinder(METAL, Vector3(0.015 * side, -0.02, mid), Vector3(0.02 * side, -0.03, mid + 0.55), 0.007, Transform3D.IDENTITY, 6)
+			k.sweep(METAL, PackedVector3Array([Vector3(0.0, 0.015, mid + 0.35), Vector3(0.0, 0.07, mid + 0.3), Vector3(0.0, 0.07, mid + 0.18), Vector3(0.0, 0.015, mid + 0.13)]),
+				0.006, 0.006, Vector3.RIGHT, Transform3D.IDENTITY, 6)
+			k.rbox(METAL, Vector3(-0.035, 0.03, rear - 0.5), Vector3(0.02, 0.03, 0.04), Transform3D.IDENTITY, 0.3, 1.0, 6)
+		&"mg42":
+			_z(k, Color(0.1, 0.08, 0.07), [
+				[rear, 0.022, 0.058, -0.04, 0.8], [rear - 0.02, 0.024, 0.062, -0.04], [rear - 0.18, 0.017, 0.032, -0.012], [rear - 0.2, 0.02, 0.03, -0.005],
+			], 10, 2.6)
+			# Kastenförmiges Gehäuse mit Zuführerdeckel
+			k.rbox(METAL, Vector3(0.0, 0.005, rear - 0.33), Vector3(0.052, 0.065, 0.27), Transform3D.IDENTITY, 0.2, 0.9, 8)
+			k.rbox(METAL, Vector3(0.0, 0.045, rear - 0.32), Vector3(0.056, 0.02, 0.2), Transform3D.IDENTITY, 0.25, 0.75, 8)
+			k.rbox(Color(0.1, 0.08, 0.07), Vector3(0.0, -0.08, rear - 0.25), Vector3(0.03, 0.1, 0.04), Transform3D(Basis(Vector3.RIGHT, 0.3), Vector3.ZERO), 0.4, 1.0, 8)
+			# Eckiger Laufmantel mit ovalen Kühlöffnungen (dunkle Ringe), großer Rückstoßverstärker
+			var jacket42 := []
+			for i in 16:
+				jacket42.append([lerpf(rear - 0.46, front + 0.12, float(i) / 15.0), 0.027, 0.03, 0.0, 1.0 if i % 2 == 0 else 0.5])
+			_z(k, METAL, jacket42, 10, 4.0)
+			k.lathe(METAL, [[0.0, 0.03, 0.9], [0.06, 0.034], [0.1, 0.03], [0.12, 0.02, 0.7]], Vector3(0.0, 0.0, front + 0.12), Vector3(0.0, 0.0, front), Transform3D.IDENTITY, 12)
+			# Tragegriff seitlich, Zweibein angeklappt, Gurtstück links
+			k.sweep(METAL, PackedVector3Array([Vector3(0.03, 0.0, rear - 0.5), Vector3(0.08, 0.02, rear - 0.52), Vector3(0.08, 0.02, rear - 0.6), Vector3(0.03, 0.0, rear - 0.62)]),
+				0.007, 0.007, Vector3.UP, Transform3D.IDENTITY, 6)
+			for side: float in [-1.0, 1.0]:
+				k.cylinder(METAL, Vector3(0.015 * side, -0.02, front + 0.16), Vector3(0.025 * side, -0.035, front + 0.5), 0.006, Transform3D.IDENTITY, 6)
+			k.sweep(Color(0.55, 0.45, 0.2), PackedVector3Array([Vector3(-0.03, 0.0, rear - 0.3), Vector3(-0.09, -0.04, rear - 0.3), Vector3(-0.12, -0.12, rear - 0.31)]),
+				0.025, 0.006, Vector3.FORWARD, Transform3D.IDENTITY, 4, 4.0)
 		_:
 			_z(k, WOOD, [[rear, 0.022, 0.05, -0.03], [front + 0.1, 0.018, 0.02]], 10, 2.6)
 			_barrel(k, rear - 0.3, front, 0.011, 0.018)
+
+
+## Zielfernrohr über der Hülse: ZF39 (deutsch, mittig auf Montage) bzw.
+## PU (sowjetisch, kürzer, leicht nach links versetzt).
+static func _scope(k: MeshKit, rear: float, pu: bool) -> void:
+	var x := -0.012 if pu else 0.0
+	var y := 0.075 if pu else 0.08
+	var z0 := rear - (0.22 if pu else 0.18)
+	var z1 := rear - (0.4 if pu else 0.5)
+	var r := 0.012 if pu else 0.014
+	k.lathe(METAL, [[0.0, r * 1.5, 0.7], [0.04, r * 1.5], [0.06, r], [(z0 - z1) - 0.06, r], [(z0 - z1) - 0.03, r * 1.35], [(z0 - z1), r * 1.35, 0.7]],
+		Vector3(x, y, z0), Vector3(x, y, z1), Transform3D.IDENTITY, 12)
+	k.cylinder(METAL, Vector3(x, y + r, (z0 + z1) * 0.5 + 0.01), Vector3(x, y + r + 0.012, (z0 + z1) * 0.5 + 0.01), 0.007, Transform3D.IDENTITY, 8)
+	for z: float in [z0 - 0.06, z1 + 0.06]:
+		k.rbox(METAL, Vector3(x * 0.5, (y + 0.03) * 0.5, z), Vector3(0.016, y - 0.03, 0.016), Transform3D.IDENTITY, 0.3, 0.8, 6)
 
 
 # ---------------------------------------------------------------- Granaten
