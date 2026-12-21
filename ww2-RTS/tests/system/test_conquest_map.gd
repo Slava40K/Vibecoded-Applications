@@ -84,7 +84,7 @@ func test_rules_and_hud_are_wired_to_the_flag() -> void:
 	assert_not_null(rules, "ConquestRules angelegt")
 	if rules:
 		assert_eq(rules.score_to_win, _setup().score_to_win, "Punkte zum Sieg aus GameSetup")
-		assert_eq(rules.score_to_win, 300.0, "300 Punkte (Hilfetext)")
+		assert_eq(rules.score_to_win, 1000.0, "1000 Punkte (Hilfetext, 21.12.2026 verdoppelt)")
 		assert_false(rules.is_over(), "Runde läuft")
 	var hud := scene.get_node_or_null(^"HUD/ObjectiveHud") as ObjectiveHud
 	assert_not_null(hud, "Anzeige oben in der Mitte")
