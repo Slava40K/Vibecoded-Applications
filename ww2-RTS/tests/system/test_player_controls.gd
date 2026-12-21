@@ -253,15 +253,15 @@ func test_controller_survives_reentering_tree() -> void:
 
 func test_squad_panel_buttons() -> void:
 	var panel: SquadPanel = scene.get_node("HUD/SquadPanel")
-	assert_eq(panel.get_child_count(), 2, "2 Knöpfe")
+	assert_eq(panel.get_child_count(), player_squads().size(), "ein Knopf je Spieler-Trupp")
 	var btn := panel.get_child(0) as SquadButton
 	btn.pressed.emit()
 	assert_eq(player_controller().get_selection().get_squads(), [btn.get_squad()] as Array[Squad], "Knopf wählt Trupp")
 	assert_true(btn.button_pressed, "Knopf zeigt Auswahl")
 	btn.get_squad().execute_fire_mode(true)
-	assert_true(btn.text.contains("Feuer halten"), "Text zeigt Feuer halten")
+	assert_has(btn.get_status_icons(), &"hold_fire", "Piktogramm zeigt Feuer halten")
 	btn.get_squad().execute_fire_mode(false)
-	assert_false(btn.text.contains("Feuer halten"), "Text aktualisiert")
+	assert_not_has(btn.get_status_icons(), &"hold_fire", "Piktogramm aktualisiert")
 	assert_true(btn.text.contains("(10/10)") or btn.text.contains("/10)"), "Stärke angezeigt: %s" % btn.text)
 
 

@@ -6425,13 +6425,13 @@ script = ExtResource("257")
 [node name="Label" type="Label" parent="HUD/Help"]
 text = "Ziel\n  Flagge an der Dorfkreuzung einnehmen und halten (allein im Umkreis von 15 m)\n  Je Sekunde Halten 1 Punkt, 300 Punkte gewinnen; Anzeige oben in der Mitte\n  Die Gegner steuert eine KI, die nur weiß, was ihre Soldaten sehen\n\nKamera\n  WASD / Pfeiltasten / Bildschirmrand: verschieben (Shift = schneller)\n  Q / E oder mittlere Maustaste: drehen und neigen,  Mausrad: zoomen\n\nTrupps\n  Linksklick auf Soldat oder Rahmen ziehen: Trupp wählen (Shift = dazu)\n  Doppelklick auf Soldat: nur diesen Soldaten wählen (Shift = dazu)\n  1 / 2: Trupp wählen\n  Rechtsklick: hingehen, Deckung in der Nähe wird automatisch besetzt\n  Doppel-Rechtsklick: hinrennen\n  Rechte Maustaste ziehen: Blickrichtung festlegen\n  Alt + Rechtsklick: ohne Deckung, nur Formation\n  V / C / X: stehen / hocken / liegen\n  Befehlsleiste unten rechts: alle Befehle per Klick (Esc bricht ab)\n\nKampf\n  Soldaten schießen selbst auf entdeckte Gegner in Reichweite\n  Sicht höchstens 120 m: Stehende werden ab ca. 85 m entdeckt, Hockende 40 m, Liegende 17 m\n  Hügel und Gebäude verdecken, Bäume dämpfen; Schießen verrät die Stellung\n  Unentdeckte Gegner sind ausgeblendet (Nebel des Krieges)\n\nHandgranaten\n  Jeder Soldat hat eine und wirft sie selbst auf bekannte Gegner in 8 bis 35 m\n  (nicht bei Feuer halten, nicht im Lauf, nie nahe an Kameraden)\n  Wer eine Granate landen sieht, sucht von selbst Deckung\n  Rechtsklick auf Gegner: Feuer auf diesen Trupp konzentrieren\n  H: Feuer halten ein/aus (zum Anschleichen)\n\nTest\n  Strg + Linksklick auf Baum/Zaun: umwerfen\n  F8: Nebel des Krieges aus/an (nur Debug)\n  F1: diese Hilfe ein-/ausblenden"
 
-[node name="SquadPanel" type="HBoxContainer" parent="HUD"]
+[node name="SquadPanel" type="VBoxContainer" parent="HUD"]
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 12.0
-offset_top = -56.0
-offset_right = 600.0
+offset_top = -12.0
+offset_right = 190.0
 offset_bottom = -12.0
 grow_vertical = 0
 mouse_filter = 2
