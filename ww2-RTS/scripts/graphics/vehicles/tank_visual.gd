@@ -18,15 +18,20 @@ extends Node3D
 ##     Mantlet, Barrel           Blende; das Rohr läuft beim Schuss zurück
 ##     Muzzle (Marker3D)         Mündung der Kanone
 ##     CoaxMuzzle (Marker3D)     Mündung des achsparallelen MGs
+## Fire (TankFire)               Brand, nur nach [method ignite]
 ## [/codeblock]
 ## Der Panzer schaut nach −Z, der Ursprung liegt am Boden unter der Wannenmitte.
 ##
 ## Schnittstelle für die Spiellogik (Vorschlag, siehe PANZER_MODELLE.md):
 ## [method build], [method set_turret_yaw], [method set_gun_elevation],
 ## [method aim_at], [method aim_angles_to], [method set_track_travel],
-## [method play_fire], [method get_muzzle_position], [method get_muzzle_direction],
+## [method play_fire], [method play_mg_fire], [method ignite],
+## [method extinguish], [method get_muzzle_position], [method get_muzzle_direction],
 ## [method get_trunnion_position], [method get_coax_muzzle_position],
 ## [method get_bow_mg_position], [method get_blueprint].
+##
+## Das Mündungsfeuer ([TankMuzzleBlast]) und der Brand ([TankFire]) sind
+## eigene Klassen; dieser Knoten setzt sie nur an die richtige Stelle.
 
 ## Wird nach jedem (Neu-)Aufbau gesendet.
 signal rebuilt
@@ -36,17 +41,12 @@ const WRECK_TURRET_TILT: float = 4.0
 ## Dauer von Rücklauf und Vorlauf des Rohrs in Sekunden.
 const RECOIL_BACK_TIME: float = 0.05
 const RECOIL_RETURN_TIME: float = 0.45
-## Mündungsfeuer der Kanone: Dauer in Sekunden, Länge je Meter Kaliber, Farbe
-## und Stärke des Lichtblitzes.
-const FLASH_TIME: float = 0.09
-const FLASH_LENGTH_PER_CALIBER: float = 20.0
-const FLASH_COLOR: Color = Color(1.0, 0.5, 0.1, 0.8)
-## Farbe des weißglühenden Kerns.
-const FLASH_CORE_COLOR: Color = Color(1.0, 0.92, 0.5)
-## Breite der Flamme als Anteil ihrer Länge.
-const FLASH_WIDTH: float = 0.24
-const FLASH_LIGHT_ENERGY: float = 6.0
-const FLASH_LIGHT_RANGE: float = 14.0
+## Brandherde eines Wracks: Breite und Höhe der Flammen über dem Motor, der
+## zwei kleineren Flammen daneben (mit ihrem Versatz) und in der Turmluke (Meter).
+const FIRE_ENGINE_SIZE: Vector2 = Vector2(1.7, 2.9)
+const FIRE_SIDE_SIZE: Vector2 = Vector2(1.1, 1.8)
+const FIRE_SIDE_OFFSET: Vector3 = Vector3(0.5, -0.05, 0.4)
+const FIRE_HATCH_SIZE: Vector2 = Vector2(0.95, 2.2)
 
 ## Panzertyp.
 @export var kind: TankBlueprint.Kind = TankBlueprint.Kind.T34:
@@ -64,6 +64,12 @@ const FLASH_LIGHT_RANGE: float = 14.0
 	set(value):
 		wrecked = value
 		_rebuild_if_ready()
+## Das Modell brennt von Anfang an (für Wracks als Kulisse); im Spiel zündet
+## [method ignite] das Feuer. Im Editor ist der Brand nicht zu sehen.
+@export var burning: bool = false:
+	set(value):
+		burning = value
+		_apply_burning()
 ## Drehung des Turms gegenüber der Wanne in Grad (0 = nach vorn, positiv = nach links).
 @export_range(-180.0, 180.0, 0.5) var turret_yaw_degrees: float = 0.0:
 	set(value):
@@ -95,11 +101,14 @@ var _bow_mg: Marker3D
 var _track_travel: Vector2 = Vector2.ZERO
 ## Laufender Rücklauf des Rohrs.
 var _recoil: Tween
+## Brand des Panzers oder [code]null[/code], solange er nie gebrannt hat.
+var _fire: TankFire
 
 
 ## Baut das Modell beim Betreten der Szene.
 func _ready() -> void:
 	rebuild()
+	_apply_burning()
 
 
 ## Stellt Typ, Ausführung und Zustand auf einmal ein und baut das Modell neu.
@@ -133,6 +142,7 @@ func rebuild() -> void:
 	_track_right.position = Vector3(bp.track_center, 0.0, 0.0)
 	_apply_pose()
 	_apply_tracks()
+	_place_fire_seats()
 	rebuilt.emit()
 
 
@@ -217,12 +227,55 @@ func get_track_travel() -> Vector2:
 func play_fire() -> void:
 	if wrecked or _barrel == null:
 		return
-	_spawn_muzzle_flash()
+	if is_inside_tree():
+		var bp := get_blueprint()
+		_muzzle.add_child(TankMuzzleBlast.for_cannon(bp.caliber, bp.muzzle_brake))
 	if _recoil and _recoil.is_valid():
 		_recoil.kill()
 	_recoil = create_tween()
 	_recoil.tween_property(_barrel, ^"position:z", get_blueprint().recoil, RECOIL_BACK_TIME)
 	_recoil.tween_property(_barrel, ^"position:z", 0.0, RECOIL_RETURN_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+## Zeigt das kleine Mündungsfeuer eines MGs: [param coaxial] wahr = das
+## achsparallele MG neben der Kanone, sonst das Bug-MG.
+func play_mg_fire(coaxial: bool) -> void:
+	var marker := _coax_muzzle if coaxial else _bow_mg
+	if wrecked or marker == null or not is_inside_tree():
+		return
+	marker.add_child(TankMuzzleBlast.for_machine_gun())
+
+
+## Setzt den Panzer in Brand: Flammen über dem Motor und aus der Turmluke,
+## Rauchsäule, Funken und Licht ([TankFire]). [param burn_time] und
+## [param smolder_time] in Sekunden ersetzen die Vorgaben, wenn sie nicht
+## negativ sind. Liefert den Brand oder [code]null[/code] (im Editor und
+## außerhalb der Szene).
+func ignite(burn_time: float = -1.0, smolder_time: float = -1.0) -> TankFire:
+	if Engine.is_editor_hint() or not is_inside_tree() or _parts == null:
+		return null
+	if _fire == null:
+		_fire = TankFire.new()
+		add_child(_fire)
+		_place_fire_seats()
+	_fire.ignite(burn_time, smolder_time)
+	return _fire
+
+
+## Löscht den Brand sofort.
+func extinguish() -> void:
+	if _fire:
+		_fire.extinguish()
+
+
+## Liefert [code]true[/code], solange Flammen aus dem Panzer schlagen.
+func is_burning() -> bool:
+	return _fire != null and _fire.is_burning()
+
+
+## Liefert den Brand oder [code]null[/code], wenn der Panzer nie gebrannt hat.
+func get_fire() -> TankFire:
+	return _fire
 
 
 ## Liefert die Mündung in Weltkoordinaten (für Mündungsfeuer und Geschossbahn).
@@ -306,59 +359,26 @@ func _add_marker(parent: Node, node_name: String) -> Marker3D:
 	return marker
 
 
-## Zeigt für einen Augenblick das Mündungsfeuer der Kanone: eine leuchtende,
-## nach vorn gestreckte Flamme und einen Lichtblitz, die sich selbst entfernen.
-func _spawn_muzzle_flash() -> void:
-	if _muzzle == null or not is_inside_tree():
+## Zündet oder löscht den Brand nach [member burning] (nicht im Editor).
+func _apply_burning() -> void:
+	if not is_node_ready() or Engine.is_editor_hint():
 		return
-	var flash := Node3D.new()
-	flash.name = "MuzzleFlash"
-	_muzzle.add_child(flash)
-	var length := get_blueprint().caliber * FLASH_LENGTH_PER_CALIBER
-	var size := Vector3(length * FLASH_WIDTH, length * FLASH_WIDTH, length)
-	# Äußere Flamme und ein kürzerer, weißglühender Kern.
-	var outer := _flash_material(FLASH_COLOR)
-	var core := _flash_material(FLASH_CORE_COLOR)
-	var flame := _flash_flame(outer, size, length * 0.45)
-	flash.add_child(flame)
-	flash.add_child(_flash_flame(core, size * 0.55, length * 0.22))
-	var light := OmniLight3D.new()
-	light.light_color = FLASH_COLOR
-	light.light_energy = FLASH_LIGHT_ENERGY
-	light.omni_range = FLASH_LIGHT_RANGE
-	flash.add_child(light)
-	var tween := flash.create_tween()
-	tween.tween_property(flame, ^"scale", flame.scale * 1.6, FLASH_TIME)
-	tween.parallel().tween_property(outer, ^"albedo_color:a", 0.0, FLASH_TIME)
-	tween.parallel().tween_property(core, ^"albedo_color:a", 0.0, FLASH_TIME)
-	tween.parallel().tween_property(light, ^"light_energy", 0.0, FLASH_TIME)
-	tween.tween_callback(flash.queue_free)
+	if burning:
+		ignite()
+	else:
+		extinguish()
 
 
-## Liefert ein selbstleuchtendes, durchscheinendes Material in [param color].
-func _flash_material(color: Color) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.albedo_color = color
-	return material
-
-
-## Baut eine Flamme des Mündungsfeuers: ein gestrecktes Ellipsoid der Größe
-## [param size], dessen Mitte [param ahead] Meter vor der Mündung liegt.
-func _flash_flame(material: Material, size: Vector3, ahead: float) -> MeshInstance3D:
-	var shape := SphereMesh.new()
-	shape.radius = 0.5
-	shape.height = 1.0
-	shape.radial_segments = 8
-	shape.rings = 4
-	shape.material = material
-	var flame := MeshInstance3D.new()
-	flame.mesh = shape
-	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	flame.scale = size
-	flame.position.z = -ahead
-	return flame
+## Setzt die Brandherde an Motorabdeckung und Turmluke des gezeigten Modells.
+func _place_fire_seats() -> void:
+	if _fire == null or _parts == null:
+		return
+	var bp := _parts.blueprint
+	_fire.clear_seats()
+	_fire.add_seat(bp.engine_deck, FIRE_ENGINE_SIZE.x, FIRE_ENGINE_SIZE.y)
+	_fire.add_seat(bp.engine_deck + FIRE_SIDE_OFFSET, FIRE_SIDE_SIZE.x, FIRE_SIDE_SIZE.y)
+	_fire.add_seat(bp.engine_deck + FIRE_SIDE_OFFSET * Vector3(-1.2, 1.0, -0.6), FIRE_SIDE_SIZE.x * 0.85, FIRE_SIDE_SIZE.y * 0.8)
+	_fire.add_seat(_turret.transform * bp.turret_hatch, FIRE_HATCH_SIZE.x, FIRE_HATCH_SIZE.y)
 
 
 ## Überträgt Turmdrehung und Rohrstellung auf die Knoten. Ein Wrack bleibt in
