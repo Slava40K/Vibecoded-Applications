@@ -2,6 +2,8 @@
 
 Diese Notiz ist für den anderen Rechner und für die anderen Agenten gedacht. Sie beschreibt die Modelle für T-34, Panzer III und Panzer IV, die Graphics-Modelling im Stil der Grafik-Überarbeitung (`GRAFIK_UPDATE.md`) gebaut hat.
 
+**Nachtrag 21.12.2026:** Inzwischen gibt es die Panzer-Einheit mit Kanone und MGs, siehe `PANZER_KAMPF.md`. `TankVisual` hat dafür Marken für beide MGs und ein Mündungsfeuer bekommen. Der folgende Absatz beschreibt den Stand vom 20.12.
+
 **Umfang:** Es sind nur Modelle. Es gibt keine Panzer-Einheit, keine Kollision, keine Wegfindung und keine Kampflogik. Soldaten, Waffen, Karte und alle vorhandenen Dateien bleiben unverändert, der Arbeitsschritt fügt nur neue Dateien hinzu (plus diese Notiz und je einen Verweis in `HANDOFF.md` und `GRAFIK_UPDATE.md`).
 
 **Grundlage:** Der Stand baut auf der Grafik-Überarbeitung auf (`PropMeshBuilder`, `PropMaterials`, `pixel_surface.gdshaderinc`). Ohne sie laufen die Panzer nicht.

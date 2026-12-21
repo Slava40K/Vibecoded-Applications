@@ -69,10 +69,12 @@ Gameplay-Logic besitzt:
 - `scripts/world/cover_point.gd`, `scripts/world/destructible.gd`, `scripts/world/nav_region.gd`.
 - Logik-Knoten in `test_map.tscn`: Navigation (Einstellungen des NavigationMesh), Units, HUD (inkl. Skript `HelpPanel` am Knoten `HUD/Help`), PlayerController, GameSetup, DebugTools.
 - Autoloads in `project.godot`: `InputSetup`, `GameEvents`, `SquadRegistry`.
+- `scripts/vehicles/*`, `scenes/vehicles/tank_unit_*.tscn`, `scenes/vehicles/tank_firing_range.tscn` (seit 21.12.2026: Panzer als Einheit, die steht und von selbst schießt. Kanone mit 300 m Reichweite, Spreng- und Panzergranaten, achsparalleles MG und Bug-MG mit den MG-Daten der Infanterie, Panzerung, Wrack. Noch kein Fahren, keine Befehle, nicht auf der Karte. Regeln, Werte, Schnittstelle `Tank` und Schießstand stehen in `PANZER_KAMPF.md`).
 
 Audio-Design besitzt:
 - `assets/audio/*` (Sounds, .ogg), `default_bus_layout.tres` (Busse: Master, Waffen, Stimmen, Umgebung, Musik, Oberfläche), Sound-Ressourcen (z. B. `AudioStreamRandomizer`), `scripts/audio/*`, `assets/audio/LIZENZEN.md` (Quelle und Lizenz jeder Datei).
 - Audio-Skripte reagieren als Observer auf Signale der Spiellogik; sie ändern keinen Spiellogik-Code.
+- Platzhalter für die Panzerkanonen (`assets/audio/weapons/f34|kwk39|kwk40/`, erzeugt am 21.12.2026 mit `tools/audio_gen/make_tank_placeholders.py` im Zuge von `PANZER_KAMPF.md`) gehören ebenfalls Audio-Design und dürfen ersetzt werden.
 
 Testing-QA besitzt:
 - `tests/*` (Unit-, Integrations- und Systemtests, eigener Test-Runner, Testberichte `tests/BERICHT_*.md`). Ändert keinen Spiel-, Grafik- oder Audio-Code.
