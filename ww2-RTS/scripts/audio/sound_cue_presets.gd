@@ -14,10 +14,20 @@ extends Object
 ## (Wunsch des Nutzers vom 19.12.2026: Wind um 80 % leiser).
 const AMBIENCE_VOLUME_DB: float = -14.0
 ## Grundlautstärke der Panzermotoren in dB (Wunsch des Nutzers vom 21.12.2026:
-## Panzer sollen nicht mehr fast stumm über die Karte schleichen).
+## Panzer sollen nicht mehr fast stumm über die Karte schleichen). Zusammen mit
+## [member SoundCue.unit_size] 22 m bestimmt sie, wie laut ein Motor in der
+## Ferne ist: bei 100 m etwa −11 dB, bei 300 m etwa −21 dB (Leerlauf).
 const ENGINE_VOLUME_DB: float = 2.0
 ## Grundlautstärke des Kettenrasselns in dB.
 const TRACKS_VOLUME_DB: float = 0.0
+## Obergrenze eines Motors in dB, auch direkt unter der Kamera (Wunsch des
+## Nutzers vom 21.12.2026: aus der Nähe war der Motor schrill und tat in den
+## Ohren weh). Die Ferne bleibt unverändert; näher als etwa 55 m (Leerlauf)
+## bis 90 m (Volllast) wird der Motor nicht mehr lauter. Vorher lag die
+## Grenze bei +3 dB je Schicht und der Master-Limiter griff ständig.
+const ENGINE_MAX_DB: float = -6.0
+## Obergrenze des Kettenrasselns in dB, auch direkt unter der Kamera.
+const TRACKS_MAX_DB: float = -8.0
 
 
 ## Trägt alle Voreinstellungen in [param builder] ein und liefert ihn zurück.
@@ -37,8 +47,8 @@ static func configure(builder: SoundLibraryBuilder) -> SoundLibraryBuilder:
 		.add_preset("music", _flat_cue(AudioBuses.MUSIC)) \
 		.add_preset("ui", _flat_cue(AudioBuses.UI)) \
 		.add_preset("radio", _flat_cue(AudioBuses.VOICES)) \
-		.add_preset("vehicles", _loop_cue(ENGINE_VOLUME_DB, 22.0, 5000.0)) \
-		.add_preset("vehicles/tracks", _loop_cue(TRACKS_VOLUME_DB, 14.0, 7000.0))
+		.add_preset("vehicles", _loop_cue(ENGINE_VOLUME_DB, ENGINE_MAX_DB, 22.0, 5000.0)) \
+		.add_preset("vehicles/tracks", _loop_cue(TRACKS_VOLUME_DB, TRACKS_MAX_DB, 14.0, 6000.0))
 
 
 ## Baut einen 3D-Cue mit den wichtigsten Werten.
@@ -62,10 +72,13 @@ static func _voice_cue() -> SoundCue:
 
 ## Dauerschleife eines Fahrzeugs auf dem Bus [constant AudioBuses.VEHICLES]:
 ## ohne Zufall in Tonhöhe und Lautstärke, weil [TankEngineVoice] beides
-## selbst führt. [param unit_size] bestimmt die Reichweite, [param cutoff_hz]
-## die Höhen in der Ferne; hörbar bis 350 m.
-static func _loop_cue(volume_db: float, unit_size: float, cutoff_hz: float) -> SoundCue:
+## selbst führt. [param max_db] begrenzt die Lautstärke aus der Nähe,
+## [param unit_size] bestimmt die Reichweite, [param cutoff_hz] die Höhen in
+## der Ferne; hörbar bis 350 m. Die Höhen aus der Nähe nimmt der Tiefpass des
+## Busses [constant AudioBuses.VEHICLES] heraus (siehe [code]default_bus_layout.tres[/code]).
+static func _loop_cue(volume_db: float, max_db: float, unit_size: float, cutoff_hz: float) -> SoundCue:
 	var cue := _cue(AudioBuses.VEHICLES, volume_db, unit_size, 0, 0.0, cutoff_hz)
+	cue.max_db = max_db
 	cue.max_distance = 350.0
 	cue.random_pitch = 1.0
 	cue.random_volume_db = 0.0

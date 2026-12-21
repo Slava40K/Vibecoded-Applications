@@ -313,7 +313,8 @@ func test_contract_every_audio_file_is_licensed() -> void:
 func test_contract_every_sound_folder_is_used_or_known() -> void:
 	# Umgekehrte Richtung: geladene Kennungen folgen dem bekannten Schema.
 	# Runde 5: "explosions/" (Handgranaten, 20.12.) ergänzt.
-	var prefixes := ["weapons/", "impacts/", "explosions/", "voices/de/", "voices/ru/", "foley/", "world/", "ui/", "flyby", "ambience", "music"]
+	# 21.12.: "vehicles/" (Panzermotoren und Ketten) ergänzt.
+	var prefixes := ["weapons/", "impacts/", "explosions/", "voices/de/", "voices/ru/", "foley/", "world/", "ui/", "flyby", "ambience", "music", "vehicles/"]
 	for id in AudioService.get_sound_ids():
 		var ok := false
 		for prefix: String in prefixes:
