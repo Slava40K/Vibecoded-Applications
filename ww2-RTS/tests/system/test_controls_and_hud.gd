@@ -42,10 +42,12 @@ func _icon_of(squad: Squad) -> SquadIcon:
 	return _icons()._icons[squad] as SquadIcon
 
 
+## Liefert den Knopf mit dem Namen [param text] (die Knöpfe zeigen nur
+## Piktogramme; der Name steht in [constant CommandBar.BUTTON_NAMES]).
 func _button(text: String) -> Button:
-	for button: Button in _bar()._all_buttons:
-		if button.text == text:
-			return button
+	for id: StringName in CommandBar.BUTTON_NAMES:
+		if CommandBar.BUTTON_NAMES[id] == text:
+			return _bar().get_button(id)
 	return null
 
 
@@ -389,18 +391,18 @@ func test_empty_box_clears_selection() -> void:
 # --- CommandBar ------------------------------------------------------------------
 
 func test_command_bar_has_all_buttons() -> void:
-	for text in ["Bewegen", "Rennen", "Angreifen", "Halt", "Feuer halten", "Stehen", "Hocken", "Liegen", "Auto", "Eingliedern"]:
+	for text in ["Bewegen", "Rennen", "Angreifen", "Halt", "Feuer halten", "Stehen", "Hocken", "Liegen", "Auto", "Eingliedern", "Stellung", "Räumen"]:
 		assert_not_null(_button(text), "Knopf „%s“ vorhanden" % text)
-	assert_eq(_bar()._all_buttons.size(), 10, "genau zehn Knöpfe")
+	assert_eq(_bar()._all_buttons.size(), 12, "genau zwölf Knöpfe")
 
 
 func test_command_bar_disabled_without_selection() -> void:
 	await wait_frames(2)
 	for button: Button in _bar()._all_buttons:
-		assert_true(button.disabled, "ohne Auswahl gesperrt: %s" % button.text)
+		assert_true(button.disabled, "ohne Auswahl gesperrt: %s" % button.name)
 	sel.select_only(s1)
 	for button: Button in _bar()._all_buttons:
-		assert_false(button.disabled, "mit Auswahl frei: %s" % button.text)
+		assert_false(button.disabled, "mit Auswahl frei: %s" % button.name)
 	assert_true(_bar()._info.text.contains(s1.get_display_name()), "Info nennt die Auswahl")
 
 
