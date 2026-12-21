@@ -54,19 +54,26 @@ func _init(squad: Squad, hotkey: int) -> void:
 
 ## Verbindet die Signale und zeigt den Anfangszustand.
 func _ready() -> void:
-	for style_name in _STYLES:
-		var style := get_theme_stylebox(style_name).duplicate() as StyleBox
-		style.content_margin_left = LEFT_PADDING
-		if style is StyleBoxFlat:
-			var flat := style as StyleBoxFlat
-			flat.bg_color.a = maxf(flat.bg_color.a, MIN_BACKGROUND_ALPHA)
-		add_theme_stylebox_override(style_name, style)
+	apply_hud_style(self)
 	_squad.roster_changed.connect(_refresh_text)
 	_squad.fire_mode_changed.connect(_refresh_text.unbind(1))
 	_squad.focus_target_changed.connect(_refresh_text.unbind(1))
 	_squad.selection_changed.connect(set_pressed_no_signal)
 	pressed.connect(func() -> void: squad_chosen.emit(_squad))
 	_refresh_text()
+
+
+## Gibt [param button] die Hintergründe der Trupp-Leiste: Platz links für die
+## Zifferntaste und mindestens [constant MIN_BACKGROUND_ALPHA] Deckkraft (auch
+## für [TankButton], damit alle Knöpfe der Leiste gleich aussehen).
+static func apply_hud_style(button: Button) -> void:
+	for style_name in _STYLES:
+		var style := button.get_theme_stylebox(style_name).duplicate() as StyleBox
+		style.content_margin_left = LEFT_PADDING
+		if style is StyleBoxFlat:
+			var flat := style as StyleBoxFlat
+			flat.bg_color.a = maxf(flat.bg_color.a, MIN_BACKGROUND_ALPHA)
+		button.add_theme_stylebox_override(style_name, style)
 
 
 ## Liefert den dargestellten Trupp.
