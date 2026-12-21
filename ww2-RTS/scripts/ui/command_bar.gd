@@ -5,7 +5,8 @@ extends PanelContainer
 ## Oben steht, was ausgewählt ist (oder welcher Befehl auf ein Ziel wartet),
 ## darunter die Knöpfe. Sie zeigen nur Piktogramme ([CommandIcons]); der Name
 ## steht im Tooltip:
-##   Bewegen, Rennen, Angreifen: warten auf einen Linksklick in die Welt
+##   Bewegen, Rennen, Angreifen, Ausrichten, Handgranate: warten auf einen
+##     Linksklick in die Welt
 ##   Stehen, Hocken, Liegen, Auto: Haltung (Auto = Soldaten wählen selbst)
 ##   Feuer halten: umschalten      Halt: sofort stehen bleiben
 ##   Eingliedern: eigenständige Soldaten folgen wieder ihrem Trupp (R)
@@ -29,12 +30,15 @@ const PENDING_HINTS: Dictionary = {
 	&"move": "Bewegen: Ziel mit Linksklick wählen (Rechtsklick oder Esc bricht ab)",
 	&"run": "Rennen: Ziel mit Linksklick wählen (Rechtsklick oder Esc bricht ab)",
 	&"attack": "Angreifen: entdeckten Feind anklicken (Rechtsklick oder Esc bricht ab)",
+	&"face": "Ausrichten: Blickpunkt mit Linksklick wählen (Rechtsklick oder Esc bricht ab)",
+	&"grenade": "Handgranate: Zielpunkt mit Linksklick wählen (Rechtsklick oder Esc bricht ab)",
 }
 ## Name jedes Knopfes (Kennung des Piktogramms -> Name im Tooltip).
 const BUTTON_NAMES: Dictionary = {
 	&"move": "Bewegen", &"run": "Rennen", &"attack": "Angreifen", &"stop": "Halt",
 	&"hold_fire": "Feuer halten", &"stand": "Stehen", &"crouch": "Hocken", &"prone": "Liegen",
 	&"auto": "Auto", &"rejoin": "Eingliedern", &"build": "Stellung", &"clear": "Räumen",
+	&"face": "Ausrichten", &"grenade": "Handgranate",
 }
 
 ## Spielersteuerung.
@@ -112,6 +116,12 @@ func _build() -> void:
 	_add_button(stances, &"rejoin", "Einzeln befehligte Soldaten folgen wieder dem Trupp (R)", _controller.request_rejoin)
 
 	var engineering := _add_row(rows)
+	for spec: Array in [[&"face", "Auf der Stelle zum Punkt drehen, ohne zu gehen (T; sonst: Strg + Rechtsklick)"],
+			[&"grenade", "Auf den Punkt werfen (G): je Trupp der nächste Soldat mit Granate,\nEinzelne werfen selbst; wer zu weit weg ist, läuft heran"]]:
+		var kind: StringName = spec[0]
+		var button := _add_button(engineering, kind, spec[1], func() -> void: _controller.request_pending_order(kind))
+		button.toggle_mode = true
+		_pending_buttons[kind] = button
 	_engineering_buttons.append(_add_button(engineering, &"build", "Pioniere: Feldstellung vor dem Trupp bauen (B, höchstens 3)",
 		_controller.request_engineering.bind(Squad.TASK_BUILD)))
 	_engineering_buttons.append(_add_button(engineering, &"clear", "Pioniere: Bäume und Zäune im Umkreis von 12 m räumen (N)",

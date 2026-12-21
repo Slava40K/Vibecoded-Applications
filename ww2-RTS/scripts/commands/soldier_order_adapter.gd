@@ -42,6 +42,23 @@ func receive_stop() -> void:
 		soldier.halt()
 
 
+## Dreht den Soldaten auf der Stelle zum Punkt [param point].
+func receive_face(point: Vector3) -> void:
+	var soldier := _detached_soldier()
+	if soldier:
+		soldier.face_towards(point)
+
+
+## Lässt den Soldaten eine Handgranate auf [param point] werfen (läuft
+## dafür, wenn nötig, auf Wurfweite heran). Ohne Granate oder bei zu nahem
+## Ziel bleibt der Soldat, wie er ist (auch im Trupp).
+func receive_grenade(point: Vector3) -> void:
+	var soldier := get_soldier()
+	if soldier == null or not soldier.is_alive() or not soldier.get_grenadier().can_throw_at(point):
+		return
+	_detached_soldier().order_grenade(point)
+
+
 ## Gliedert den Soldaten wieder in seinen Trupp ein.
 func receive_rejoin() -> void:
 	var soldier := get_soldier()

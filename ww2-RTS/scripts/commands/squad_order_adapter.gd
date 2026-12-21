@@ -44,6 +44,20 @@ func receive_engineering(task: StringName) -> void:
 		squad.execute_engineering(task)
 
 
+## Leitet an [method Squad.execute_face] weiter.
+func receive_face(point: Vector3) -> void:
+	var squad := get_squad()
+	if squad:
+		squad.execute_face(point)
+
+
+## Leitet an [method Squad.execute_grenade] weiter.
+func receive_grenade(point: Vector3) -> void:
+	var squad := get_squad()
+	if squad:
+		squad.execute_grenade(point)
+
+
 ## Leitet an [method Squad.execute_stop] weiter.
 func receive_stop() -> void:
 	var squad := get_squad()

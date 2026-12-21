@@ -44,6 +44,12 @@ const SCATTER_BASE: float = 1.0
 const SCATTER_PER_METER: float = 0.06
 const SCATTER_SUPPRESSED: float = 2.0
 const SCATTER_LOST_CONTACT: float = 2.0
+## Befohlener Wurf: so weit (m) bleibt der Soldat beim Heranlaufen innerhalb
+## der Wurfweite, damit er sicher ankommt.
+const ORDER_APPROACH_MARGIN: float = 2.0
+## Befohlener Wurf: so viel (m) darf das Ziel nach dem Heranlaufen noch
+## außerhalb der Wurfweite liegen (Weg versperrt: sonst entfällt der Befehl).
+const ORDER_RANGE_TOLERANCE: float = 1.5
 ## Höchstzahl geprüfter Zielstellen je Entscheidung.
 const MAX_CANDIDATES: int = 3
 ## Abschnitte bei der Prüfung der Flugbahn.
@@ -71,6 +77,10 @@ var _release_left: float = -1.0
 var _throw_left: float = 0.0
 ## Zielpunkt des laufenden Wurfs (schon gestreut).
 var _target: Vector3 = Vector3.ZERO
+## Liegt ein befohlener Wurf an ([method order_throw])?
+var _ordered: bool = false
+## Zielpunkt des befohlenen Wurfs (noch ungestreut).
+var _ordered_target: Vector3 = Vector3.ZERO
 
 
 ## Erzeugt die Granatenverwaltung für [param soldier].
@@ -84,9 +94,15 @@ func _init(soldier: Soldier) -> void:
 
 ## Ein Schritt. [param may_throw] = der Soldat darf gerade von selbst kämpfen
 ## (Zustand, Feuerbefehl, nicht unterwegs, nicht festgenagelt).
-func update(delta: float, may_throw: bool) -> void:
+## [param may_obey] = er kann einen befohlenen Wurf ausführen (wie
+## [param may_throw], aber auch bei "Feuer halten").
+func update(delta: float, may_throw: bool, may_obey: bool = false) -> void:
 	if _throw_left > 0.0:
 		_update_throw(delta)
+		return
+	if _ordered:
+		if may_obey:
+			_try_ordered_throw()
 		return
 	if _count <= 0 or not may_throw:
 		return
@@ -117,10 +133,43 @@ func get_data() -> GrenadeData:
 	return _data
 
 
+## Befiehlt einen Wurf auf [param point] (Einzelbefehl des Spielers). Er
+## geht vor die eigene Wurfentscheidung, braucht keinen bekannten Gegner und
+## wartet nicht auf den Wurftakt des Trupps. Ausgeführt wird er, sobald der
+## Soldat steht und nicht festgenagelt ist; liegt [param point] dann außer
+## Wurfweite, entfällt er. Vorher [method can_throw_at] prüfen.
+func order_throw(point: Vector3) -> void:
+	_ordered = true
+	_ordered_target = point
+
+
+## Verwirft einen noch nicht begonnenen befohlenen Wurf (z. B. neuer Marschbefehl).
+func cancel_order() -> void:
+	_ordered = false
+
+
+## Liefert [code]true[/code], solange ein befohlener Wurf ansteht.
+func has_order() -> bool:
+	return _ordered
+
+
+## Liefert den Zielpunkt des befohlenen Wurfs.
+func get_ordered_target() -> Vector3:
+	return _ordered_target
+
+
+## Liefert [code]true[/code], wenn ein Wurf auf [param point] grundsätzlich
+## möglich ist: noch eine Granate und nicht näher als [method min_throw_distance].
+## Die Wurfweite zählt nicht (der Soldat kann heranlaufen).
+func can_throw_at(point: Vector3) -> bool:
+	return _count > 0 and _flat_distance(point) >= min_throw_distance()
+
+
 ## Bricht einen laufenden Wurf ab (Tod vor dem Loslassen: die Granate bleibt unbenutzt).
 func cancel() -> void:
 	_throw_left = 0.0
 	_release_left = -1.0
+	_ordered = false
 
 
 ## Kleinste Wurfweite: Todesradius plus Sicherheitsabstand.
@@ -162,6 +211,25 @@ func _try_start_throw() -> void:
 			return
 		_start_throw(_scattered(point, candidate["lost"]))
 		return
+
+
+## Führt den befohlenen Wurf aus, wenn das Ziel in Wurfweite liegt; sonst
+## (oder ohne Granate) entfällt der Befehl. Die Flugbahn wird nicht geprüft:
+## Der Spieler entscheidet, wohin geworfen wird.
+func _try_ordered_throw() -> void:
+	_ordered = false
+	if _count <= 0:
+		return
+	var distance := _flat_distance(_ordered_target)
+	if distance < min_throw_distance() or distance > _data.max_throw_range + ORDER_RANGE_TOLERANCE:
+		return
+	_start_throw(_scattered(_ordered_target, false))
+
+
+## Liefert den waagerechten Abstand des Soldaten zu [param point].
+func _flat_distance(point: Vector3) -> float:
+	var origin := _soldier.global_position
+	return Vector2(point.x - origin.x, point.z - origin.z).length()
 
 
 ## Liefert die bekannten Gegnerstellen in Wurfweite: [code]{position, lost}[/code].

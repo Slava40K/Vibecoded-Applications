@@ -16,20 +16,23 @@ extends Node
 ## Steuerung:
 ##   Linksklick auf Soldat: dessen Trupp wählen (Shift: hinzufügen/entfernen);
 ##     ein eigenständiger Soldat wird dabei einzeln gewählt
-##   Doppelklick auf Soldat: nur diesen Soldaten wählen (Shift: dazu/weg).
-##     Ein einzeln befehligter Soldat wird eigenständig: Truppbefehle lassen
-##     ihn aus, bis er wieder eingegliedert wird (R oder Befehlsleiste).
+##   Doppelklick oder Alt + Klick auf Soldat: nur diesen Soldaten wählen
+##     (Shift: dazu/weg). Ein einzeln befehligter Soldat wird eigenständig:
+##     Truppbefehle lassen ihn aus, bis er wieder eingegliedert wird (R oder
+##     Befehlsleiste). Mehrere Einzelne behalten beim Bewegen ihre Aufstellung.
 ##   Linke Maustaste ziehen: Auswahlrahmen
 ##   Rechtsklick: hingehen, Deckung in der Nähe wird automatisch besetzt
 ##   Doppel-Rechtsklick: hinrennen
 ##   Rechte Maustaste ziehen: Blickrichtung festlegen
 ##   Alt + Rechtsklick: ohne Deckungssuche, nur Formation
+##   Strg + Rechtsklick: auf der Stelle zum Punkt ausrichten (auch Taste T)
+##   G, dann Linksklick: Handgranate auf den Punkt werfen
 ##   Rechtsklick auf Gegner: Feuer auf diesen Trupp konzentrieren
 ##   H: Feuer halten ein/aus      Esc: Befehl aus der Leiste abbrechen
 ##   R: ausgewählte eigenständige Soldaten wieder eingliedern
 ##   V / C / X: stehen / hocken / liegen     1-4: Trupp wählen
 ## Befehle aus der Befehlsleiste, die ein Ziel brauchen (Bewegen, Rennen,
-## Angreifen), warten auf den nächsten Linksklick in die Welt.
+## Angreifen, Ausrichten, Handgranate), warten auf den nächsten Linksklick in die Welt.
 
 ## Die Auswahl hat sich geändert (weitergereicht von [SelectionModel]).
 signal selection_changed
@@ -39,7 +42,7 @@ signal pending_order_changed(kind: StringName)
 ## Mindestlänge in Metern, ab der ein Rechtsziehen als Blickrichtung zählt.
 const FACING_DRAG_MIN_M: float = 2.0
 ## Befehle, die auf einen Zielklick warten können.
-const PENDING_ORDERS: Array[StringName] = [&"move", &"run", &"attack"]
+const PENDING_ORDERS: Array[StringName] = [&"move", &"run", &"attack", &"face", &"grenade"]
 
 ## Pfad zum Auswahlrahmen im HUD.
 @export var selection_box_path: NodePath = ^"../HUD/SelectionBox"
@@ -149,7 +152,7 @@ func request_attack(target: Squad) -> void:
 		_issue(AttackCommand.new(target))
 
 
-## Wartet mit dem Befehl [param kind] (move, run, attack) auf den nächsten
+## Wartet mit dem Befehl [param kind] (move, run, attack, face, grenade) auf den nächsten
 ## Linksklick in die Welt. Erneutes Anfordern desselben Befehls bricht ab.
 func request_pending_order(kind: StringName) -> void:
 	if not PENDING_ORDERS.has(kind) or kind == _pending_order:
@@ -210,6 +213,12 @@ func _on_action(event: InputEvent) -> void:
 	if event.is_action_pressed("rejoin_squad"):
 		request_rejoin()
 		return
+	if event.is_action_pressed("face_order"):
+		request_pending_order(&"face")
+		return
+	if event.is_action_pressed("grenade_order"):
+		request_pending_order(&"grenade")
+		return
 	if event.is_action_pressed("build_fortification"):
 		request_engineering(Squad.TASK_BUILD)
 		return
@@ -228,8 +237,8 @@ func _on_action(event: InputEvent) -> void:
 
 # ================================================================ Auswahl
 
-## Linke Taste: Klick wählt einen Trupp, Doppelklick einen einzelnen
-## Soldaten, Ziehen wählt per Rahmen. Wartet ein Befehl aus der
+## Linke Taste: Klick wählt einen Trupp, Doppelklick oder Alt + Klick einen
+## einzelnen Soldaten, Ziehen wählt per Rahmen. Wartet ein Befehl aus der
 ## Befehlsleiste, ist der Klick dessen Ziel.
 func _on_left_button(event: InputEventMouseButton) -> void:
 	if event.pressed:
@@ -244,7 +253,7 @@ func _on_left_button(event: InputEventMouseButton) -> void:
 		_select_in_rect(_left_gesture.rect_to(event.position), event.shift_pressed)
 	elif _pending_order != &"":
 		_execute_pending_order(event.position)
-	elif _left_double:
+	elif _left_double or event.alt_pressed:
 		_select_soldier_at(event.position, event.shift_pressed)
 	else:
 		_select_at(event.position, event.shift_pressed)
@@ -319,6 +328,7 @@ func _select_by_hotkey(index: int) -> void:
 ## Rechte Taste: Drücken merkt den Zielpunkt, Loslassen erteilt den Befehl:
 ## auf einen Gegner geklickt = Feuer konzentrieren, sonst Bewegen; der zweite
 ## Klick eines Doppelklicks macht aus dem letzten Marsch ein Rennen.
+## Mit Strg wird nur ausgerichtet ([FaceCommand]), nicht gegangen.
 ## Wartet ein Befehl aus der Befehlsleiste, bricht der Rechtsklick ihn ab.
 func _on_right_button(event: InputEventMouseButton) -> void:
 	if event.pressed:
@@ -335,6 +345,10 @@ func _on_right_button(event: InputEventMouseButton) -> void:
 			_right_gesture.cancel()
 		return
 	if not _right_gesture.end() or _selection.is_empty():
+		return
+	if event.ctrl_pressed:
+		# Strg + Rechtsklick: nur ausrichten, nicht gehen.
+		_issue(FaceCommand.new(_right_start_world))
 		return
 	if not _right_gesture.is_drag(event.position):
 		var enemy := _picker.enemy_squad_at(event.position)
@@ -364,7 +378,13 @@ func _execute_pending_order(screen_pos: Vector2) -> void:
 		var hit := _raycaster.cast(screen_pos, PhysicsLayers.GROUND_PICK)
 		if not hit.is_hit:
 			return
-		_issue_move(MoveCommand.new(hit.position, Vector3.ZERO, true, _pending_order == &"run"))
+		match _pending_order:
+			&"face":
+				_issue(FaceCommand.new(hit.position))
+			&"grenade":
+				_issue(GrenadeCommand.new(hit.position))
+			_:
+				_issue_move(MoveCommand.new(hit.position, Vector3.ZERO, true, _pending_order == &"run"))
 	cancel_pending_order()
 
 

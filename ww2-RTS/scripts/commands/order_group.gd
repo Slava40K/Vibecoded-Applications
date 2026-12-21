@@ -6,8 +6,17 @@ extends OrderReceiver
 ## werden quer zur Blickrichtung aufgefächert, damit mehrere Trupps nicht
 ## auf denselben Punkt laufen. Gruppen können verschachtelt werden.
 
+## Größter Abstand (m) eines Mitglieds von der Gruppenmitte, bis zu dem
+## [member keep_shape] die Aufstellung erhält; weiter verstreute Gruppen
+## werden aufgefächert.
+const MAX_SHAPE_RADIUS: float = 15.0
+
 ## Seitlicher Abstand zwischen den Mitgliedern in Metern.
 var lateral_spacing: float = 18.0
+## [code]true[/code] = bei Bewegungen behält jedes Mitglied seinen Versatz zur
+## Gruppenmitte (die Aufstellung wandert als Ganzes zum Ziel), solange die
+## Gruppe nicht weiter als [constant MAX_SHAPE_RADIUS] verstreut ist.
+var keep_shape: bool = false
 
 ## Mitglieder der Gruppe (Blätter oder weitere Gruppen).
 var _members: Array[OrderReceiver] = []
@@ -38,6 +47,8 @@ func size() -> int:
 ## Blickrichtung gilt die Standardrichtung der Gruppe.
 func receive_move(target: Vector3, facing: Vector3, use_cover: bool, run: bool) -> void:
 	var active := _active_members()
+	if keep_shape and _move_keeping_shape(active, target, facing, use_cover, run):
+		return
 	var flat := Vector3(facing.x, 0.0, facing.z)
 	if flat.length_squared() < 0.001:
 		flat = get_default_facing()
@@ -47,6 +58,40 @@ func receive_move(target: Vector3, facing: Vector3, use_cover: bool, run: bool) 
 	for i in count:
 		var offset := right * (i - (count - 1) / 2.0) * lateral_spacing
 		active[i].receive_move(target + offset, facing, use_cover, run)
+
+
+## Bewegt [param active] mit erhaltener Aufstellung: Ziel plus Versatz
+## jedes Mitglieds zur Gruppenmitte. Liefert [code]false[/code] (und bewegt
+## niemanden), wenn die Gruppe zu verstreut ist oder nur ein Mitglied hat.
+func _move_keeping_shape(active: Array[OrderReceiver], target: Vector3, facing: Vector3, use_cover: bool, run: bool) -> bool:
+	if active.size() < 2:
+		return false
+	var center := Vector3.ZERO
+	for member in active:
+		center += member.get_center()
+	center /= active.size()
+	var offsets: Array[Vector3] = []
+	for member in active:
+		var offset := member.get_center() - center
+		offset.y = 0.0
+		if offset.length() > MAX_SHAPE_RADIUS:
+			return false
+		offsets.append(offset)
+	for i in active.size():
+		active[i].receive_move(target + offsets[i], facing, use_cover, run)
+	return true
+
+
+## Alle Mitglieder drehen sich zum Punkt [param point].
+func receive_face(point: Vector3) -> void:
+	for member in _members:
+		member.receive_face(point)
+
+
+## Alle Mitglieder werfen eine Handgranate auf [param point] (wer kann).
+func receive_grenade(point: Vector3) -> void:
+	for member in _members:
+		member.receive_grenade(point)
 
 
 ## Alle Mitglieder gliedern eigenständige Soldaten wieder ein.
