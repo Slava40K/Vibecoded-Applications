@@ -19,5 +19,10 @@ var _hit_chance: MountedHitChance = MountedHitChance.new()
 func _fire_at(target: Node3D, shot_index: int) -> void:
 	var soldier := target as Soldier
 	var muzzle := get_muzzle_position()
+	_play_muzzle_flash()
 	_tank.get_shot_resolver().fire_mounted(_weapon, muzzle, _tank.get_bounding_radius(), soldier,
 			_hit_chance.chance(_weapon, muzzle, soldier) * _tank.get_fire_stability(), shot_index, _tank.get_faction())
+
+
+## Hook: zeigt das Mündungsfeuer dieses MGs am Modell.
+@abstract func _play_muzzle_flash() -> void

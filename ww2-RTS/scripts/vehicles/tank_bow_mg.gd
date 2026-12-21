@@ -18,6 +18,11 @@ func _init(tank: Tank, selector: TankTargetSelector) -> void:
 	super(tank, tank.get_spec().bow_weapon)
 
 
+## Zeigt das Mündungsfeuer an der Wanne.
+func _play_muzzle_flash() -> void:
+	_tank.get_visual().play_mg_fire(false)
+
+
 ## Liefert die Mündung des MGs in Weltkoordinaten.
 func get_muzzle_position() -> Vector3:
 	return _tank.get_visual().get_bow_mg_position()
