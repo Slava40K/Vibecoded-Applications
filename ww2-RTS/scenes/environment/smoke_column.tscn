@@ -53,7 +53,7 @@ billboard_keep_scale = true
 [sub_resource type="QuadMesh" id="QuadMesh_1"]
 material = SubResource("StandardMaterial3D_1")
 
-[node name="SmokeColumn" type="GPUParticles3D"]
+[node name="SmokeColumn" type="GPUParticles3D" groups=["smoke_columns"]]
 cast_shadow = 0
 amount = 40
 lifetime = 12.0

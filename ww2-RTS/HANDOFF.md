@@ -37,6 +37,10 @@ Spielbare Karte, 1–2 Infanterie-Trupps (8–12 Mann) pro Seite, Spieler gegen 
 - Schritt 4 (Gameplay-Logic): Gegner-KI (vorrücken, Deckung, Feuer erwidern, Rückzug) und Siegbedingung.
 - Grafik (Graphics-Modelling): Platzhalter durch echte Low-Poly-Modelle ersetzen (Soldaten, Waffen, Häuser, Bäume, Zäune), Animationen (gehen, rennen, hocken, liegen, schießen, sterben), Gelände mit eingegrabenen Gräben, Licht und Shader.
 
+## Konzept Strategiekarte und Kampagnen (Entwurf, 21.12.2026)
+- `KONZEPT_STRATEGIEKARTE.md` beschreibt die geplante 2D-Strategiekarte im Total-War-Stil (Armeen zusammenstellen, rekrutieren, Wirtschaft und Unterhalt, Bewegung, Kampf bei Kontakt), datengetriebene Kampagnen (zuerst Stalingrad, später Kursk und Pazifik) und die Schnittstelle zum 3D-Gefecht (`BattleRequest`, `BattleResult`, `BattleGateway`). Es ist ein Entwurf zur Abstimmung: Nichts davon ist umgesetzt, die Verträge gelten noch nicht. Offene Fragen an den Nutzer stehen in Abschnitt 11, die Umsetzungsreihenfolge in Abschnitt 10.
+- Das ponytail-Plugin war auf diesem Konto nicht verfügbar und wurde nicht benutzt.
+
 ## Code-Richtlinien (Vorgabe des Nutzers)
 - Strikt objektorientiert (SOLID, Kapselung, Programmieren gegen Schnittstellen).
 - GoF-Entwurfsmuster („Design Patterns: Elements of Reusable Object-Oriented Software“) wo immer sinnvoll einsetzen.
@@ -60,6 +64,8 @@ Graphics-Modelling besitzt:
 - `scenes/environment/*` (Bausteine), Aussehen und Layout von `scenes/maps/*`, `WorldEnvironment`/Licht, Materialien, Shader, ein künftiger Ordner `assets/`.
 - `scripts/units/soldier_model.gd` (Modell und Animation des Soldaten).
 - `tools/scene_gen/prefabs.py` und `scene.py` (Generator der Bausteine; überschreibt Szenen beim Ausführen). Karten baut seit 20.12.2026 der Terrain-Builder.
+- `scripts/graphics/props/*`, `scripts/graphics/scatter/*`, `scripts/graphics/effects/*` (seit der Grafik-Überarbeitung vom 20.12.2026: Aussehen der Bausteine, Bodenbewuchs und Einschläge entstehen zur Laufzeit; Aufbau, Dateiliste und Hinweise zum Zusammenführen stehen in `GRAFIK_UPDATE.md`).
+- `scripts/graphics/vehicles/*`, `scenes/vehicles/*` (seit 20.12.2026: Modelle für T-34, Panzer III und Panzer IV mit drehbarem Turm, Rohr, laufenden Ketten und Wrack-Fassung. Nur Optik, keine Kollision und keine Spiellogik. Aufbau, vorgeschlagene Schnittstelle `TankVisual` für eine künftige Panzer-Einheit und Vorschauszene stehen in `PANZER_MODELLE.md`. Seit 21.12.2026 dazu: Mündungsfeuer der Kanone und der MGs im Pixel-Look (`tank_muzzle_blast.gd`, `assets/shaders/pixel_muzzle_flash.gdshader`) und animierter Brand für zerstörte Panzer (`tank_fire.gd`, `assets/shaders/pixel_flame.gdshader`), beschrieben im Abschnitt „Effekte“ derselben Notiz. Gameplay-Logic ruft dafür nur `play_fire`, `play_mg_fire` und `ignite` auf).
 
 Gameplay-Logic besitzt:
 - `scripts/core/*` (Grundtypen, Autoloads, GameSetup), `scripts/commands/*`, `scripts/player/*`, `scripts/ui/*`, `scripts/data/*`, `scripts/debug/*`, `scripts/camera/*`, `docs/ARCHITEKTUR.md`.
@@ -67,10 +73,12 @@ Gameplay-Logic besitzt:
 - `scripts/world/cover_point.gd`, `scripts/world/destructible.gd`, `scripts/world/nav_region.gd`.
 - Logik-Knoten in `test_map.tscn`: Navigation (Einstellungen des NavigationMesh), Units, HUD (inkl. Skript `HelpPanel` am Knoten `HUD/Help`), PlayerController, GameSetup, DebugTools.
 - Autoloads in `project.godot`: `InputSetup`, `GameEvents`, `SquadRegistry`.
+- `scripts/vehicles/*`, `scenes/vehicles/tank_unit_*.tscn`, `scenes/vehicles/tank_firing_range.tscn`, `scenes/vehicles/tank_training_ground.tscn` (seit 21.12.2026: Panzer als Einheit, die steht und von selbst schießt. Kanone mit 300 m Reichweite, Spreng- und Panzergranaten, achsparalleles MG und Bug-MG mit den MG-Daten der Infanterie, Panzerung, Wrack. Regeln, Werte, Schnittstelle `Tank` und Schießstand stehen in `PANZER_KAMPF.md`. Ebenfalls seit 21.12.2026: Fahrwerk, Fahr- und Angriffsbefehl, Auswahl und Rechtsklick-Befehle über einen eigenen `TankController` neben dem `PlayerController`, Übungsplatz `scenes/vehicles/tank_training_ground.tscn`; Steuerung, Werte und offene Punkte stehen in `PANZER_FAHREN.md`. Der Auswahlring `scripts/graphics/vehicles/tank_selection_ring.gd` ist nur Optik und darf von Graphics-Modelling ersetzt werden. Noch nicht auf der Karte und nicht in `GameSetup`).
 
 Audio-Design besitzt:
 - `assets/audio/*` (Sounds, .ogg), `default_bus_layout.tres` (Busse: Master, Waffen, Stimmen, Umgebung, Musik, Oberfläche), Sound-Ressourcen (z. B. `AudioStreamRandomizer`), `scripts/audio/*`, `assets/audio/LIZENZEN.md` (Quelle und Lizenz jeder Datei).
 - Audio-Skripte reagieren als Observer auf Signale der Spiellogik; sie ändern keinen Spiellogik-Code.
+- Platzhalter für die Panzerkanonen (`assets/audio/weapons/f34|kwk39|kwk40/`, erzeugt am 21.12.2026 mit `tools/audio_gen/make_tank_placeholders.py` im Zuge von `PANZER_KAMPF.md`) gehören ebenfalls Audio-Design und dürfen ersetzt werden.
 
 Testing-QA besitzt:
 - `tests/*` (Unit-, Integrations- und Systemtests, eigener Test-Runner, Testberichte `tests/BERICHT_*.md`). Ändert keinen Spiel-, Grafik- oder Audio-Code.

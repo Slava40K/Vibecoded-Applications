@@ -8,10 +8,15 @@ extends Node
 ## dieselben Signale abonniert und dieser Autoload entfernt wird.
 ##
 ## Effekte: Leuchtspur ([signal GameEvents.bullet_path]), Mündungsblitz
-## ([signal GameEvents.shot_fired]), Einschlagwolke ([signal GameEvents.bullet_impact]),
+## ([signal GameEvents.shot_fired]), Einschlag ([signal GameEvents.bullet_impact]),
 ## Explosion ([signal GameEvents.explosion]): Gibt es die Explosionsszene von
 ## "Graphics-Modelling" ([constant EXPLOSION_SCENE]), wird sie gezeigt, sonst
 ## ein Platzhalter-Feuerball.
+##
+## Der Einschlag ist kein Platzhalter mehr: [ImpactEffects] von
+## "Graphics-Modelling" lässt je nach Oberfläche Erd-, Stein-, Holz- oder
+## Blutteilchen fliegen und eine pixelige Staub- oder Blutwolke entstehen.
+## Diese Klasse reicht nur Ort, Oberfläche und Schussrichtung weiter.
 
 ## Explosionsszene von "Graphics-Modelling" (entfernt sich selbst).
 const EXPLOSION_SCENE: String = "res://scenes/effects/grenade_explosion.tscn"
@@ -25,22 +30,20 @@ const TRACER_SPEED: float = 700.0
 const TRACER_LENGTH: float = 6.0
 ## Dauer des Mündungsblitzes in Sekunden.
 const FLASH_DURATION: float = 0.05
-## Dauer der Einschlagwolke in Sekunden.
-const PUFF_DURATION: float = 0.45
-## Farbe der Einschlagwolke je Oberfläche.
-const PUFF_COLORS: Dictionary = {
-	&"ground": Color(0.45, 0.38, 0.28), &"earth": Color(0.4, 0.32, 0.22),
-	&"wood": Color(0.55, 0.42, 0.25), &"stone": Color(0.7, 0.7, 0.68),
-	&"metal": Color(1.0, 0.85, 0.5), &"water": Color(0.75, 0.85, 0.95),
-	&"flesh": Color(0.55, 0.05, 0.05),
-}
+## Kürzeste Flugstrecke in Metern, aus der eine Schussrichtung abgeleitet wird.
+const MIN_INCOMING_DISTANCE: float = 0.5
 
 ## Vorlage der Leuchtspur.
 var _tracer_prototype: MeshInstance3D
 ## Vorlage des Mündungsblitzes.
 var _flash_prototype: Node3D
-## Vorlagen der Einschlagwolken je Oberfläche.
-var _puff_prototypes: Dictionary = {}
+## Einschlagseffekte von "Graphics-Modelling" (Teilchen und Pixelwolke je Oberfläche).
+var _impacts := ImpactEffects.new()
+## Mündung des letzten Schusses und das Bild, in dem er fiel. Daraus ergibt
+## sich die Flugrichtung für den Einschlag desselben Schusses
+## ([signal GameEvents.shot_fired] kommt vor [signal GameEvents.bullet_impact]).
+var _last_muzzle: Vector3 = Vector3.ZERO
+var _last_shot_frame: int = -1
 ## Explosionsszene von "Graphics-Modelling" oder [code]null[/code].
 var _explosion_scene: PackedScene = null
 
@@ -49,8 +52,6 @@ var _explosion_scene: PackedScene = null
 func _ready() -> void:
 	_tracer_prototype = _build_tracer()
 	_flash_prototype = _build_flash()
-	for surface: StringName in PUFF_COLORS:
-		_puff_prototypes[surface] = _build_puff(PUFF_COLORS[surface])
 	GameEvents.bullet_path.connect(_on_bullet_path)
 	GameEvents.shot_fired.connect(_on_shot_fired)
 	GameEvents.bullet_impact.connect(_on_bullet_impact)
@@ -61,8 +62,9 @@ func _ready() -> void:
 
 ## Gibt die nie angezeigten Vorlagen frei.
 func _exit_tree() -> void:
-	for prototype: Node in [_tracer_prototype, _flash_prototype] + _puff_prototypes.values():
+	for prototype: Node in [_tracer_prototype, _flash_prototype]:
 		prototype.free()
+	_impacts.free_prototypes()
 
 
 ## Leuchtspur: ein heller Strich fliegt von [param from] nach [param to].
@@ -81,6 +83,8 @@ func _on_bullet_path(from: Vector3, to: Vector3, _weapon_id: StringName, tracer:
 
 ## Mündungsblitz am Ort des Schusses.
 func _on_shot_fired(_weapon_id: StringName, muzzle_position: Vector3, _direction: Vector3, _faction: Faction.Id) -> void:
+	_last_muzzle = muzzle_position
+	_last_shot_frame = Engine.get_process_frames()
 	var world := _world_root()
 	if world == null:
 		return
@@ -90,18 +94,23 @@ func _on_shot_fired(_weapon_id: StringName, muzzle_position: Vector3, _direction
 	get_tree().create_timer(FLASH_DURATION).timeout.connect(flash.queue_free)
 
 
-## Einschlagwolke in der Farbe der Oberfläche.
+## Einschlag: Teilchen und Pixelwolke passend zur Oberfläche ([ImpactEffects]).
 func _on_bullet_impact(position: Vector3, surface: StringName) -> void:
 	var world := _world_root()
 	if world == null:
 		return
-	var prototype: Node3D = _puff_prototypes.get(surface, _puff_prototypes[&"ground"])
-	var puff := prototype.duplicate() as Node3D
-	world.add_child(puff)
-	puff.global_position = position
-	var tween := puff.create_tween()
-	tween.tween_property(puff, "scale", Vector3.ONE * 3.0, PUFF_DURATION)
-	tween.tween_callback(puff.queue_free)
+	_impacts.spawn(world, position, surface, _incoming_direction(position))
+
+
+## Flugrichtung der Kugel, die bei [param position] einschlägt: von der Mündung
+## des Schusses aus demselben Bild zum Einschlag. Nullvektor, wenn unbekannt.
+func _incoming_direction(position: Vector3) -> Vector3:
+	if _last_shot_frame != Engine.get_process_frames():
+		return Vector3.ZERO
+	var path := position - _last_muzzle
+	if path.length() < MIN_INCOMING_DISTANCE:
+		return Vector3.ZERO
+	return path.normalized()
 
 
 ## Explosion: Szene von "Graphics-Modelling" oder Platzhalter-Feuerball mit Licht.
@@ -185,22 +194,6 @@ static func _build_flash() -> Node3D:
 	mesh.mesh = sphere
 	root.add_child(mesh)
 	return root
-
-
-## Baut die Vorlage einer Einschlagwolke in der Farbe [param color].
-static func _build_puff(color: Color) -> Node3D:
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.12
-	sphere.height = 0.24
-	sphere.radial_segments = 8
-	sphere.rings = 4
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	sphere.material = material
-	var mesh := MeshInstance3D.new()
-	mesh.mesh = sphere
-	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return mesh
 
 
 ## Erzeugt ein unbeleuchtetes Material in [param color].

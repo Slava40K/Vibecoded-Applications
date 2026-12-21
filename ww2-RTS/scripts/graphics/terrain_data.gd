@@ -44,3 +44,21 @@ func height_at(x: float, z: float) -> float:
 	var a := lerpf(heights[k], heights[k + 1], fx)
 	var b := lerpf(heights[k + resolution], heights[k + resolution + 1], fx)
 	return lerpf(a, b, fz)
+
+
+## Flächenmasken am nächsten Rasterpunkt zu (x, z): r = Weg/Schlamm, g = Feld,
+## b = Krater, a = Grabenwand (je 0..1). Ohne Masken: alles 0.
+func mask_at(x: float, z: float) -> Color:
+	var n := resolution
+	var channels := 0
+	if masks.size() == n * n * 4:
+		channels = 4
+	elif masks.size() == n * n * 3:
+		channels = 3
+	if channels == 0:
+		return Color(0.0, 0.0, 0.0, 0.0)
+	var step := get_step()
+	var i := clampi(int(round((x - origin.x + size * 0.5) / step)), 0, n - 1)
+	var j := clampi(int(round((z - origin.y + size * 0.5) / step)), 0, n - 1)
+	var k := (j * n + i) * channels
+	return Color(masks[k] / 255.0, masks[k + 1] / 255.0, masks[k + 2] / 255.0, masks[k + 3] / 255.0 if channels == 4 else 0.0)
