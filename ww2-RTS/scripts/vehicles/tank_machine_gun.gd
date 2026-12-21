@@ -20,4 +20,4 @@ func _fire_at(target: Node3D, shot_index: int) -> void:
 	var soldier := target as Soldier
 	var muzzle := get_muzzle_position()
 	_tank.get_shot_resolver().fire_mounted(_weapon, muzzle, _tank.get_bounding_radius(), soldier,
-			_hit_chance.chance(_weapon, muzzle, soldier), shot_index, _tank.get_faction())
+			_hit_chance.chance(_weapon, muzzle, soldier) * _tank.get_fire_stability(), shot_index, _tank.get_faction())

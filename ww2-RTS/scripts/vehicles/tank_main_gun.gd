@@ -119,7 +119,7 @@ func _fire_high_explosive(target: Soldier, muzzle: Vector3) -> void:
 	along.y = 0.0
 	along = along.normalized() if along.length_squared() > 0.0001 else Vector3.FORWARD
 	var across := along.cross(Vector3.UP)
-	var radius := _gun.spread_at(muzzle.distance_to(aim)) * sqrt(_rng.randf())
+	var radius := _gun.spread_at(muzzle.distance_to(aim)) / _tank.get_fire_stability() * sqrt(_rng.randf())
 	var angle := _rng.randf_range(0.0, TAU)
 	var burst := aim + along * cos(angle) * radius * RANGE_STRETCH + across * sin(angle) * radius
 	var direction := (burst - muzzle).normalized()
@@ -133,7 +133,7 @@ func _fire_high_explosive(target: Soldier, muzzle: Vector3) -> void:
 func _fire_armor_piercing(target: Tank, muzzle: Vector3) -> void:
 	var resolver := _tank.get_shot_resolver()
 	var aim := target.get_aim_point()
-	var hits := _rng.randf() < _gun.vehicle_hit_chance(muzzle.distance_to(aim))
+	var hits := _rng.randf() < _gun.vehicle_hit_chance(muzzle.distance_to(aim)) * _tank.get_fire_stability()
 	var end_point := aim if hits else resolver.miss_point(muzzle, aim)
 	var impact := resolver.first_impact(_line_origin(), end_point, _tank.get_bounding_radius(),
 			target.get_bounding_radius() if hits else 0.0)

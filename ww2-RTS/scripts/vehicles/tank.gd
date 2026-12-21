@@ -1,17 +1,19 @@
 class_name Tank
 extends Node3D
-## Ein Panzer als Kampfeinheit: Modell, Körper, Panzerung und drei
-## Waffenstationen, die selbstständig Gegner bekämpfen.
+## Ein Panzer als Kampfeinheit: Modell, Körper, Panzerung, drei
+## Waffenstationen, die selbstständig Gegner bekämpfen, und ein Fahrwerk.
 ##
-## Stand 21.12.2026: Der Panzer steht und schießt. Fahren, Auswahl und Befehle
-## des Spielers gibt es noch nicht; die Schnittstelle dafür ist vorbereitet
-## ([method set_hold_fire], [method get_main_gun]).
+## Befehle: [method order_move] (fahre zu), [method order_attack] (greife
+## einen Trupp oder Panzer an), [method order_stop] und [method set_hold_fire].
+## Der Spieler erteilt sie über den [TankController]; dieselben Befehle laufen
+## als [UnitCommand] über den [TankOrderAdapter] ([method as_order_receiver]).
 ##
 ## Aufbau (Kinder entstehen beim Start, bis auf das Modell):
 ## [codeblock]
 ## Tank (Node3D, Gruppe "tanks")
 ## ├─ Visual (TankVisual)     Modell von "Graphics-Modelling"
-## └─ Body (StaticBody3D)     Körper: sperrt Sicht, Kugeln und Wege, Oberfläche Metall
+## ├─ Body (StaticBody3D)     Körper: sperrt Sicht, Kugeln und Wege, Oberfläche Metall
+## └─ SelectionRing           Auswahlring am Boden (entsteht bei der ersten Auswahl)
 ## [/codeblock]
 ## Steht in der Szene schon ein Kind [code]Visual[/code] (so in
 ## [code]scenes/vehicles/tank_unit_*.tscn[/code], damit der Panzer im Editor zu
@@ -21,8 +23,9 @@ extends Node3D
 ## Zusammenarbeit: [TankSpec] (Kampfwerte, Flyweight), [TankObserver]
 ## (Aufklärung), [TankTurret] (Richtantrieb), [TankWeaponStation] mit
 ## [TankMainGun], [TankCoaxialMg] und [TankBowMg] (Template Method),
-## [TankTargetSelector] (Strategy), [MountedShotResolver] (Kugeln und
-## Flugbahnen), [TankArmor] (Durchschlag). Alle Ereignisse laufen wie bei den
+## [TankTargetSelector] (Strategy) mit [FocusTargetSelector] (Decorator),
+## [MountedShotResolver] (Kugeln und Flugbahnen), [TankArmor] (Durchschlag),
+## [TankDrive] (Fahrwerk) und [TankCommander] (Befehle, State). Alle Ereignisse laufen wie bei den
 ## Soldaten über [code]GameEvents[/code]; Klang und Effekte hören dort zu.
 ## Die Partei ergibt sich aus dem Typ (T-34 sowjetisch, Panzer III und IV deutsch).
 
@@ -32,6 +35,8 @@ signal destroyed(tank: Tank)
 signal damaged(tank: Tank)
 ## Eine Granate ist an der Seite [param facing] abgeprallt.
 signal shell_bounced(tank: Tank, facing: TankArmor.Facing)
+## Der Panzer wurde aus- oder abgewählt.
+signal selection_changed(selected: bool)
 
 ## Zustand des Panzers.
 enum Condition {
@@ -57,6 +62,9 @@ const TURRET_BODY_RADIUS: float = 0.95
 const EYE_ABOVE_ROOF: float = 0.15
 ## Zielpunkt eines Panzers: dieser Anteil seiner Höhe über dem Boden.
 const AIM_HEIGHT_FRACTION: float = 0.55
+## Faktor auf Trefferchance und Streuung aller Waffen während der Fahrt
+## (1.0 = im Stand).
+const MOVING_STABILITY: float = 0.4
 ## Zuschlag (m) auf die halbe Wannenlänge für den Radius um den Panzer, in dem
 ## eigene Schüsse und Blicke nicht am eigenen Körper hängen bleiben.
 const BOUNDING_MARGIN: float = 0.8
@@ -67,6 +75,9 @@ const BOUNDING_MARGIN: float = 0.8
 @export_range(-1, 2) var variant: int = -1
 ## Feuerverbot: Der Panzer bekämpft keine Ziele, solange es gilt.
 @export var hold_fire: bool = false
+## Gehört der Panzer dem Spieler? Dann lässt er sich auswählen und befehligen
+## ([TankController]).
+@export var player_controlled: bool = false
 
 ## Kampfwerte des Typs (Flyweight).
 var _spec: TankSpec
@@ -93,6 +104,13 @@ var _bow_mg: TankBowMg
 var _stations: Array[TankWeaponStation] = []
 ## Zufallsgenerator für Durchschläge.
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## Fahrwerk.
+var _drive: TankDrive
+## Kommandant (nimmt Befehle entgegen).
+var _commander: TankCommander
+## Ist der Panzer ausgewählt, und sein Auswahlring.
+var _selected: bool = false
+var _selection_ring: TankSelectionRing = null
 
 
 # ================================================================ Erzeugung
@@ -119,11 +137,15 @@ func _ready() -> void:
 	_resolver = MountedShotResolver.new(_los)
 	_observer = TankObserver.new(self)
 	_turret = TankTurret.new(_visual, _spec)
-	var selector := NearestThreatTargetSelector.new(_observer)
+	var selector := FocusTargetSelector.new(NearestThreatTargetSelector.new(_observer), _observer)
 	_main_gun = TankMainGun.new(self, selector)
 	_coaxial_mg = TankCoaxialMg.new(self)
 	_bow_mg = TankBowMg.new(self, selector)
 	_stations = [_main_gun, _coaxial_mg, _bow_mg]
+	_drive = TankDrive.new(self)
+	_commander = TankCommander.new(self, _drive, selector)
+	if player_controlled:
+		TankController.ensure_for.call_deferred(self)
 
 
 ## Übernimmt das Modell aus der Szene oder baut es aus [member kind].
@@ -180,6 +202,56 @@ func is_holding_fire() -> bool:
 	return hold_fire
 
 
+## Befehl: fahre nach [param target]; am Ziel in Richtung [param facing]
+## drehen ([constant Vector3.ZERO] = Fahrtrichtung behalten).
+func order_move(target: Vector3, facing: Vector3 = Vector3.ZERO) -> void:
+	if is_alive():
+		_commander.order_move(target, facing)
+
+
+## Befehl: greife [param target] an ([Squad] oder [Tank] des Gegners). Der
+## Panzer bevorzugt dieses Ziel und fährt heran, bis die Kanone es bekämpfen
+## kann. Hebt das Feuerverbot auf.
+func order_attack(target: Node3D) -> void:
+	if is_alive():
+		_commander.order_attack(target)
+
+
+## Befehl: Halt. Beendet Fahrt und Angriffsbefehl.
+func order_stop() -> void:
+	_commander.order_stop()
+
+
+## Liefert den Empfänger für [UnitCommand]-Befehle (Muster Command und Composite).
+func as_order_receiver() -> TankOrderAdapter:
+	return TankOrderAdapter.new(self)
+
+
+## Markiert den Panzer als ausgewählt ([param selected] = true) oder nicht
+## und zeigt den Auswahlring.
+func set_selected(selected: bool) -> void:
+	selected = selected and is_alive()
+	if selected == _selected:
+		return
+	_selected = selected
+	if _selected and _selection_ring == null:
+		_selection_ring = TankSelectionRing.new(get_bounding_radius())
+		add_child(_selection_ring)
+	if _selection_ring:
+		_selection_ring.visible = _selected
+	selection_changed.emit(_selected)
+
+
+## Liefert [code]true[/code], wenn der Panzer ausgewählt ist.
+func is_selected() -> bool:
+	return _selected
+
+
+## Liefert [code]true[/code], wenn der Panzer dem Spieler gehört.
+func is_player_controlled() -> bool:
+	return player_controlled
+
+
 # ================================================================ Treffer
 
 ## Verarbeitet den Treffer einer panzerbrechenden Granate mit
@@ -210,6 +282,8 @@ func destroy() -> void:
 	if not is_alive():
 		return
 	_condition = Condition.DESTROYED
+	_commander.order_stop()
+	set_selected(false)
 	for station in _stations:
 		station.stop()
 	remove_from_group(GROUP)
@@ -259,6 +333,22 @@ func get_body() -> StaticBody3D:
 ## Liefert den Richtantrieb des Turms.
 func get_turret() -> TankTurret:
 	return _turret
+
+
+## Liefert das Fahrwerk.
+func get_drive() -> TankDrive:
+	return _drive
+
+
+## Liefert den Kommandanten (aktueller Befehl).
+func get_commander() -> TankCommander:
+	return _commander
+
+
+## Liefert den Faktor auf Trefferchance und Streuung der Waffen: 1.0 im
+## Stand, [constant MOVING_STABILITY] während der Fahrt.
+func get_fire_stability() -> float:
+	return MOVING_STABILITY if _drive.is_moving() else 1.0
 
 
 ## Liefert die Aufklärung.
@@ -326,10 +416,13 @@ func has_line_of_fire(from: Vector3, target: Node3D) -> bool:
 
 # ================================================================ Ablauf
 
-## Ein Schritt: beobachten, dann jede Waffenstation.
+## Ein Schritt: Befehl ausführen, fahren, beobachten, dann jede Waffenstation.
+## Ein Wrack rollt nur noch aus.
 func _physics_process(delta: float) -> void:
+	_drive.update(delta)
 	if not is_alive():
 		return
+	_commander.update(delta)
 	_observer.update(delta)
 	var may_engage := not hold_fire
 	for station in _stations:
