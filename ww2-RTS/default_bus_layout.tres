@@ -29,6 +29,23 @@ resource_name = "Tiefpass"
 cutoff_hz = 900.0
 resonance = 0.5
 
+[sub_resource type="AudioEffectLowPassFilter" id="AudioEffectLowPassFilter_vehicles"]
+resource_name = "Tiefpass"
+cutoff_hz = 2200.0
+resonance = 0.5
+db = 1
+
+[sub_resource type="AudioEffectCompressor" id="AudioEffectCompressor_vehicles"]
+resource_name = "Kompressor"
+threshold = -18.0
+ratio = 2.5
+attack_us = 2000.0
+release_ms = 250.0
+
+[sub_resource type="AudioEffectHardLimiter" id="AudioEffectHardLimiter_vehicles"]
+resource_name = "Limiter"
+ceiling_db = -6.0
+
 [resource]
 bus/0/name = &"Master"
 bus/0/solo = false
@@ -88,3 +105,15 @@ bus/7/volume_db = -3.0
 bus/7/send = &"Waffen"
 bus/7/effect/0/effect = SubResource("AudioEffectLowPassFilter_muffled")
 bus/7/effect/0/enabled = true
+bus/8/name = &"Fahrzeuge"
+bus/8/solo = false
+bus/8/mute = false
+bus/8/bypass_fx = false
+bus/8/volume_db = 0.0
+bus/8/send = &"Master"
+bus/8/effect/0/effect = SubResource("AudioEffectLowPassFilter_vehicles")
+bus/8/effect/0/enabled = true
+bus/8/effect/1/effect = SubResource("AudioEffectCompressor_vehicles")
+bus/8/effect/1/enabled = true
+bus/8/effect/2/effect = SubResource("AudioEffectHardLimiter_vehicles")
+bus/8/effect/2/enabled = true
