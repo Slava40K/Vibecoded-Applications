@@ -313,7 +313,8 @@ func test_contract_every_audio_file_is_licensed() -> void:
 func test_contract_every_sound_folder_is_used_or_known() -> void:
 	# Umgekehrte Richtung: geladene Kennungen folgen dem bekannten Schema.
 	# Runde 5: "explosions/" (Handgranaten, 20.12.) ergänzt.
-	var prefixes := ["weapons/", "impacts/", "explosions/", "voices/de/", "voices/ru/", "foley/", "world/", "ui/", "flyby", "ambience", "music"]
+	# 21.12.: "radio/" (Funk der Verstärkung) und "vehicles/" (Panzermotoren, Ketten) ergänzt.
+	var prefixes := ["weapons/", "impacts/", "explosions/", "voices/de/", "voices/ru/", "foley/", "world/", "ui/", "radio/", "vehicles/", "flyby", "ambience", "music"]
 	for id in AudioService.get_sound_ids():
 		var ok := false
 		for prefix: String in prefixes:
@@ -326,6 +327,7 @@ func test_audio_test_bench_only_in_debug_build() -> void:
 	assert_eq(AudioService.has_node(^"AudioTestBench"), OS.is_debug_build(), "F9/F10-Werkzeug nur im Debug-Build")
 	assert_true(AudioService.has_node(^"VoicePool"), "Stimmenvorrat vorhanden")
 	assert_true(AudioService.has_node(^"FootstepMonitor"), "Schrittüberwachung vorhanden")
+	assert_true(AudioService.has_node(^"TankEngineMonitor"), "Motorüberwachung vorhanden")
 
 
 func test_audio_test_bench_keys() -> void:
