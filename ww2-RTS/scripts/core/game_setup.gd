@@ -19,7 +19,10 @@ extends Node
 ##
 ## Spielmodus "Flaggen halten": Jede gehaltene Flagge bringt Siegpunkte
 ## ([ConquestRules]) und Nachschubpunkte ([ReinforcementManager]), mit denen
-## Trupps angefordert werden ([ReinforcementPanel], die KI kauft selbst).
+## Trupps und Panzer angefordert werden ([ReinforcementPanel], die KI kauft
+## selbst). Panzer des Spielers steuert der [TankController], der mit dem
+## ersten eigenen Panzer von selbst entsteht. Der Nebel des Krieges
+## ([TankFogOfWar]) zeigt auch, was die eigenen Panzer sehen.
 ## Die KI startet erst, wenn die Wegfindung fertig ist.
 ##
 ## Konvention: Spieler im Süden (+Z), Gegner im Norden (-Z).
@@ -38,8 +41,9 @@ extends Node
 @export var spawn_points_path: NodePath = ^"../SpawnPoints"
 ## Knoten, unter den die Anzeigen kommen.
 @export var hud_path: NodePath = ^"../HUD"
-## Siegpunkte zum Sieg (1 Punkt je Sekunde und gehaltener Flagge).
-@export var score_to_win: float = 500.0
+## Siegpunkte zum Sieg (1 Punkt je Sekunde und gehaltener Flagge; seit
+## 21.12.2026 1000 statt 500).
+@export var score_to_win: float = 1000.0
 ## Gegner von der KI steuern lassen (aus = Gegner bleiben im Graben).
 @export var enemy_ai_enabled: bool = true
 ## Gegner beginnen im Graben statt am eigenen Startpunkt (EnemySquad1).
@@ -86,7 +90,7 @@ const MAX_FLAGS: int = 9
 func _ready() -> void:
 	# Einen Frame warten, bis die ganze Szene fertig aufgebaut ist.
 	await get_tree().process_frame
-	add_child(FogOfWar.new(player_faction))
+	add_child(TankFogOfWar.new(player_faction))
 	var flags := _build_flags()
 	var reinforcements := _build_reinforcements()
 	var rules := _build_rules(reinforcements)

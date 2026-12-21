@@ -2,8 +2,8 @@ class_name ConquestRules
 extends Node
 ## Spielregeln "Flaggen halten": Jede gehaltene Flagge bringt Siegpunkte
 ## ([member points_per_second] je Flagge). Wer zuerst [member score_to_win]
-## Punkte hat, gewinnt die Runde. Wer keine lebenden Soldaten mehr hat und
-## auch keine Verstärkung mehr bekommen kann ([method ReinforcementManager.can_recover]),
+## Punkte hat, gewinnt die Runde. Wer keine lebenden Soldaten und keinen fahrbereiten
+## Panzer mehr hat und auch keine Verstärkung mehr bekommen kann ([method ReinforcementManager.can_recover]),
 ## verliert sofort.
 ##
 ## Entwurfsmuster: [b]Observer[/b] (liest die [CapturePoint]s, meldet
@@ -16,8 +16,9 @@ signal match_ended(winner: int, reason: StringName)
 
 ## Punkte je Sekunde und gehaltener Flagge.
 @export var points_per_second: float = 1.0
-## Punkte zum Sieg (500 = gut acht Minuten mit einer Flagge, vier mit zwei).
-@export var score_to_win: float = 500.0
+## Punkte zum Sieg (1000 = knapp 17 Minuten mit einer Flagge, gut acht mit
+## zwei; 21.12.2026 auf Wunsch des Nutzers von 500 verdoppelt).
+@export var score_to_win: float = 1000.0
 
 ## Verstärkungssystem (optional): Wer noch Verstärkung bekommen kann, ist
 ## ohne lebende Soldaten nicht besiegt.
@@ -72,13 +73,17 @@ func is_over() -> bool:
 	return _over
 
 
-## Eine Partei ohne lebende Soldaten (nachdem sie welche hatte) und ohne
-## Aussicht auf Verstärkung verliert.
+## Eine Partei ohne lebende Soldaten und ohne fahrbereiten Panzer (nachdem
+## sie Einheiten hatte) und ohne Aussicht auf Verstärkung verliert.
 ## Fallen beide zugleich, endet die Runde unentschieden.
 func _check_elimination() -> void:
 	var alive := { Faction.Id.GERMAN: 0, Faction.Id.SOVIET: 0 }
 	for squad in SquadRegistry.get_all():
 		alive[squad.get_faction()] += squad.get_alive_strength()
+	for node in get_tree().get_nodes_in_group(Tank.GROUP):
+		var tank := node as Tank
+		if tank and tank.is_alive() and alive.has(tank.get_faction()):
+			alive[tank.get_faction()] += 1
 	for faction: Faction.Id in alive:
 		if alive[faction] > 0:
 			_seen_soldiers[faction] = true

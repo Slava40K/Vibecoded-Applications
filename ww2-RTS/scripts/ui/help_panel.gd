@@ -9,8 +9,8 @@ extends PanelContainer
 ## Hilfetext (Spielziel, Verstärkung, Kamera, Trupps, Kampf, Handgranaten, Test).
 const HELP_TEXT: String = "Ziel\n" \
 	+ "  Drei Flaggen A, B, C einnehmen und halten (allein im Umkreis von 15 m)\n" \
-	+ "  Je Flagge und Sekunde 1 Siegpunkt, 500 Siegpunkte gewinnen; Anzeige oben in der Mitte\n" \
-	+ "  Verloren hat auch, wer keine Soldaten mehr hat und keinen Trupp mehr bezahlen kann\n" \
+	+ "  Je Flagge und Sekunde 1 Siegpunkt, 1000 Siegpunkte gewinnen; Anzeige oben in der Mitte\n" \
+	+ "  Verloren hat auch, wer keine Soldaten und Panzer mehr hat und keinen Trupp mehr bezahlen kann\n" \
 	+ "  Die Gegner steuert eine KI, die nur weiß, was ihre Soldaten sehen\n" \
 	+ "\n" \
 	+ "Verstärkung (oben rechts)\n" \
@@ -19,6 +19,8 @@ const HELP_TEXT: String = "Ziel\n" \
 	+ "  Trupp anklicken zum Anfordern; er trifft nach 15 s am eigenen Kartenrand ein\n" \
 	+ "  Höchstens 6 Trupps zugleich; Tooltip zeigt Rolle, Bewaffnung und Granaten\n" \
 	+ "  Pioniere: B = Feldstellung bauen (20 s, höchstens 3), N = Bäume/Zäune räumen\n" \
+	+ "  Panzer (unter den Trupps): trifft nach 25 s ein, höchstens 3 zugleich\n" \
+	+ "  Panzer: Linksklick wählen, Rechtsklick fahren oder Gegner angreifen, H Feuer halten\n" \
 	+ "\n" \
 	+ "Kamera\n" \
 	+ "  WASD / Pfeiltasten / Bildschirmrand: verschieben (Shift = schneller)\n" \

@@ -17,8 +17,12 @@ extends Node
 ##   ([constant LANE_SPACING] seitlich versetzt), damit sie nicht in dieselbe
 ##   Deckung drängen und die Flagge von zwei Seiten fassen.
 ## - Verstärkung: Der Kommandeur kauft mit den Nachschubpunkten seiner
-##   Partei Trupps nach einem festen Plan ([constant PURCHASE_PLAN]) und
-##   übernimmt eintreffende Trupps ([signal ReinforcementManager.squad_arrived]).
+##   Partei Trupps und Panzer nach einem festen Plan ([constant PURCHASE_PLAN])
+##   und übernimmt eintreffende Trupps ([signal ReinforcementManager.squad_arrived])
+##   und Panzer ([signal ReinforcementManager.tank_arrived]).
+## - Panzer (21.12.2026): Jeder Panzer hat eine [TankAI]. Er unterstützt an
+##   der nächsten Flagge, die nicht sicher in eigener Hand ist
+##   ([method tank_objective_for]), und schießt selbstständig.
 ## - Die KI startet erst, wenn die Wegfindung fertig ist, und nach
 ##   [member start_delay] Sekunden.
 
@@ -28,16 +32,25 @@ const LANE_SPACING: float = 20.0
 const REASSIGN_INTERVAL: float = 5.0
 ## Abstand der Kaufentscheidungen (s).
 const PURCHASE_INTERVAL: float = 3.0
+## Platzhalter im Kaufplan: der nächste Panzer der eigenen Partei
+## ([TankTypes.all_for], reihum).
+const TANK_ENTRY: StringName = &"tank"
 ## Reihenfolge der Käufe (wiederholt sich): vor allem Schützen, dazu
-## Spezialisten. Der Kommandeur spart jeweils auf den nächsten Eintrag.
-const PURCHASE_PLAN: Array[StringName] = [&"rifle", &"assault", &"mg", &"rifle", &"sniper", &"at",
-	&"rifle", &"elite", &"recon", &"assault", &"pioneer", &"mg"]
+## Spezialisten und zwei Panzer. Der Kommandeur spart jeweils auf den
+## nächsten Eintrag; ist die Höchstzahl der Panzer erreicht (oder hat die
+## Partei keine), überspringt er den Panzer.
+const PURCHASE_PLAN: Array[StringName] = [&"rifle", &"assault", &"mg", TANK_ENTRY, &"rifle", &"sniper", &"at",
+	&"rifle", TANK_ENTRY, &"elite", &"recon", &"assault", &"pioneer", &"mg"]
 
 ## Wartezeit nach dem Start der Karte (s).
 @export var start_delay: float = 5.0
 
 ## Die gesteuerten Trupps.
 var _ais: Array[SquadAI] = []
+## Die gesteuerten Panzer.
+var _tank_ais: Array[TankAI] = []
+## Nächster Panzertyp für [constant TANK_ENTRY].
+var _tank_index: int = 0
 ## Alle Flaggen.
 var _objectives: Array[CapturePoint] = []
 ## Läuft die KI schon?
@@ -73,6 +86,7 @@ func set_reinforcements(manager: ReinforcementManager, faction: Faction.Id) -> v
 	_reinforcements = manager
 	_faction = faction
 	manager.squad_arrived.connect(_on_squad_arrived)
+	manager.tank_arrived.connect(_on_tank_arrived)
 
 
 ## Setzt den Rückzugs-Sammelpunkt für Trupps, die über die Verstärkung kommen.
@@ -94,6 +108,31 @@ func add_squad(squad: Squad, rally: Vector3) -> SquadAI:
 		_assign_new(ai)
 		_assign_lanes()
 	return ai
+
+
+## Übernimmt den Panzer [param tank] (eigene Partei, nicht vom Spieler gesteuert).
+func add_tank(tank: Tank) -> TankAI:
+	for existing in _tank_ais:
+		if existing.get_tank() == tank:
+			return existing
+	var ai := TankAI.new(tank, self)
+	_tank_ais.append(ai)
+	return ai
+
+
+## Liefert die Führungen der Panzer.
+func get_tank_ais() -> Array[TankAI]:
+	return _tank_ais
+
+
+## Liefert die Flagge für einen Panzer bei [param from]: die nächste, die
+## nicht sicher in eigener Hand ist, sonst die eigene Flagge, die dem Gegner
+## am nächsten liegt ([code]null[/code] ohne Flaggen).
+func tank_objective_for(from: Vector3) -> CapturePoint:
+	var targets := _targets()
+	if not targets.is_empty():
+		return _nearest(targets, from)
+	return _front_objective()
 
 
 ## Liefert die erste Flagge oder [code]null[/code] (ältere Aufrufer).
@@ -155,6 +194,8 @@ func _physics_process(delta: float) -> void:
 		_purchase()
 	for ai in _ais:
 		ai.update(delta)
+	for tank_ai in _tank_ais:
+		tank_ai.update(delta)
 
 
 # ================================================================ Ziele
@@ -210,6 +251,12 @@ func _assign_new(ai: SquadAI) -> void:
 	if not targets.is_empty():
 		ai.set_objective(_nearest(targets, ai.get_squad().get_center()))
 		return
+	ai.set_objective(_front_objective())
+
+
+## Liefert die Flagge, die am weitesten vom eigenen Sammelpunkt entfernt ist
+## (dort greift der Gegner zuerst an), oder [code]null[/code].
+func _front_objective() -> CapturePoint:
 	var front: CapturePoint = null
 	var front_distance := -INF
 	for objective in _objectives:
@@ -219,7 +266,7 @@ func _assign_new(ai: SquadAI) -> void:
 		if distance > front_distance:
 			front_distance = distance
 			front = objective
-	ai.set_objective(front)
+	return front
 
 
 ## Verteilt die Ziele neu (siehe Klassenbeschreibung).
@@ -303,15 +350,39 @@ func _assign_lanes() -> void:
 
 # ================================================================ Verstärkung
 
-## Kauft den nächsten Trupp des Plans, sobald die Punkte reichen.
+## Kauft den nächsten Trupp oder Panzer des Plans, sobald die Punkte reichen.
+## Ein Panzer, der nicht geht (Höchstzahl, kein Panzer der Partei), wird
+## übersprungen.
 func _purchase() -> void:
 	if _reinforcements == null or _faction < 0:
 		return
-	var type_id := PURCHASE_PLAN[_plan_index % PURCHASE_PLAN.size()]
-	if _reinforcements.check_request(_faction, type_id) != ReinforcementManager.OK:
+	var entry := PURCHASE_PLAN[_plan_index % PURCHASE_PLAN.size()]
+	var type_id := _next_tank_type() if entry == TANK_ENTRY else entry
+	var reason := _reinforcements.check_request(_faction, type_id) if type_id != &"" else ReinforcementManager.UNKNOWN_TYPE
+	if entry == TANK_ENTRY and reason in [ReinforcementManager.TANK_LIMIT, ReinforcementManager.UNKNOWN_TYPE]:
+		_plan_index += 1
+		return
+	if reason != ReinforcementManager.OK:
 		return
 	if _reinforcements.request(_faction, type_id):
 		_plan_index += 1
+		if entry == TANK_ENTRY:
+			_tank_index += 1
+
+
+## Liefert die Kennung des nächsten Panzers der eigenen Partei (reihum) oder
+## [code]&""[/code], wenn die Partei keine Panzer hat.
+func _next_tank_type() -> StringName:
+	var types := TankTypes.all_for(_faction as Faction.Id)
+	if types.is_empty():
+		return &""
+	return types[_tank_index % types.size()].id
+
+
+## Ein Panzer ist eingetroffen: eigene (nicht vom Spieler gesteuerte) übernehmen.
+func _on_tank_arrived(tank: Tank) -> void:
+	if tank.get_faction() == _faction and not tank.is_player_controlled():
+		add_tank(tank)
 
 
 ## Ein Trupp ist eingetroffen: eigene übernehmen.

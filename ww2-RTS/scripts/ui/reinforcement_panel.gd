@@ -1,8 +1,10 @@
 class_name ReinforcementPanel
 extends PanelContainer
 ## Verstärkungsmenü oben rechts: Nachschubpunkte, Zuwachs je Sekunde, Zahl
-## der Trupps, ein Knopf je Trupptyp (Name, Mannstärke, Kosten) und die
-## angeforderten Trupps mit ihrer Restzeit bis zum Eintreffen.
+## der Trupps, ein Knopf je Trupptyp (Name, Mannstärke, Kosten), darunter
+## die Panzer der eigenen Partei ([TankTypes]: Zahl und ein Knopf je Typ mit
+## Kosten) und die angeforderten Einheiten mit ihrer Restzeit bis zum
+## Eintreffen.
 ##
 ## Knöpfe, die gerade nicht gehen (zu wenig Punkte, Höchstzahl erreicht),
 ## sind gesperrt; der Tooltip sagt warum und beschreibt den Trupp.
@@ -23,8 +25,10 @@ var _faction: Faction.Id
 var _points_label: Label
 ## Zeile mit der Zahl der Trupps.
 var _count_label: Label
-## Knöpfe je Trupptyp (Kennung -> Button).
+## Knöpfe je Trupp- und Panzertyp (Kennung -> Button).
 var _buttons: Dictionary = {}
+## Zeile mit der Zahl der Panzer (fehlt, wenn die Partei keine Panzer hat).
+var _tank_count_label: Label = null
 ## Anzeige der Warteschlange.
 var _queue_label: Label
 
@@ -69,10 +73,31 @@ func _ready() -> void:
 		button.pressed.connect(_on_request.bind(type.id))
 		box.add_child(button)
 		_buttons[type.id] = button
+	_build_tank_section(box)
 	_queue_label = Label.new()
 	_queue_label.add_theme_font_size_override(&"font_size", 12)
 	box.add_child(_queue_label)
 	_refresh()
+
+
+## Baut den Abschnitt "Panzer" in [param box]: Überschrift, Zahl der Panzer
+## und ein Knopf je Panzertyp der eigenen Partei (Name und Kosten).
+func _build_tank_section(box: VBoxContainer) -> void:
+	var types := TankTypes.all_for(_faction)
+	if types.is_empty():
+		return
+	box.add_child(HSeparator.new())
+	_tank_count_label = Label.new()
+	_tank_count_label.add_theme_font_size_override(&"font_size", 12)
+	box.add_child(_tank_count_label)
+	for type in types:
+		var button := Button.new()
+		button.focus_mode = Control.FOCUS_NONE
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.text = "%s   %d" % [type.short_name, type.cost]
+		button.pressed.connect(_on_request.bind(type.id))
+		box.add_child(button)
+		_buttons[type.id] = button
 
 
 ## Aktualisiert Texte und Sperren (Punkte ändern sich laufend).
@@ -86,6 +111,8 @@ func _refresh() -> void:
 		return
 	_points_label.text = "%d Punkte   (+%.1f je s)" % [int(_manager.get_points(_faction)), _manager.get_income(_faction)]
 	_count_label.text = "Trupps: %d / %d" % [_manager.squad_count(_faction), _manager.max_squads]
+	if _tank_count_label:
+		_tank_count_label.text = "Panzer: %d / %d" % [_manager.tank_count(_faction), _manager.max_tanks]
 	for type_id: StringName in _buttons:
 		var button: Button = _buttons[type_id]
 		var reason := _manager.check_request(_faction, type_id)
@@ -94,26 +121,55 @@ func _refresh() -> void:
 	var lines: PackedStringArray = []
 	var factory := FactionFactory.for_faction(_faction)
 	for entry in _manager.get_queue(_faction):
-		lines.append("%s trifft in %d s ein" % [factory.squad_name_for((entry["type"] as SquadType).id), ceili(entry["time_left"])])
+		lines.append("%s trifft in %d s ein" % [_queue_name(entry["type"], factory), ceili(entry["time_left"])])
 	_queue_label.text = "\n".join(lines)
 	_queue_label.visible = not lines.is_empty()
 
 
+## Liefert den Namen eines angeforderten Trupps oder Panzers [param type]
+## für die Warteschlange.
+static func _queue_name(type: RefCounted, factory: FactionFactory) -> String:
+	if type is TankType:
+		return (type as TankType).short_name
+	return factory.squad_name_for((type as SquadType).id)
+
+
 ## Liefert den Tooltip eines Knopfes: Beschreibung, Bewaffnung, ggf. Sperrgrund.
 func _tooltip(type_id: StringName, reason: StringName) -> String:
+	if TankTypes.has_type(type_id):
+		return tank_tooltip(TankTypes.get_type(type_id), _manager.tank_delivery_time) + _reason_text(reason)
 	var type := SquadTypes.get_type(type_id)
 	var factory := FactionFactory.for_faction(_faction)
 	var text := "%s – %d Punkte\n%s\nBewaffnung: %s\nHandgranaten: %d je Soldat" % [
 		factory.squad_name_for(type_id), type.cost, type.description,
 		weapons_summary(factory.loadout_for(type_id)), type.grenades_per_soldier]
+	return text + _reason_text(reason)
+
+
+## Liefert den Sperrgrund [param reason] als Zusatz für den Tooltip (leer bei
+## [constant ReinforcementManager.OK]).
+static func _reason_text(reason: StringName) -> String:
 	match reason:
 		ReinforcementManager.NOT_ENOUGH_POINTS:
-			text += "\n\nZu wenig Punkte."
+			return "\n\nZu wenig Punkte."
 		ReinforcementManager.SQUAD_LIMIT:
-			text += "\n\nHöchstzahl der Trupps erreicht."
+			return "\n\nHöchstzahl der Trupps erreicht."
+		ReinforcementManager.TANK_LIMIT:
+			return "\n\nHöchstzahl der Panzer erreicht."
 		ReinforcementManager.NO_SPAWN:
-			text += "\n\nKein Verstärkungspunkt auf der Karte."
-	return text
+			return "\n\nKein Verstärkungspunkt auf der Karte."
+	return ""
+
+
+## Liefert den Tooltip eines Panzers: Name, Kosten, Rolle, Kanone,
+## Reichweite, MGs, Panzerung und Lieferzeit [param delivery_time].
+static func tank_tooltip(type: TankType, delivery_time: float) -> String:
+	var spec := TankSpec.for_kind(type.kind)
+	return "%s – %d Punkte\n%s\nKanone: %s, Reichweite %d m\nMGs: 2 × %s\nPanzerung Bug / Seite / Heck: %d / %d / %d mm\nTrifft nach %d s ein; steuern wie auf dem Übungsplatz (Rechtsklick fahren oder angreifen, H Feuer halten)" % [
+		type.display_name, type.cost, type.description, spec.gun.display_name, int(TankGuns.RANGE),
+		spec.coax_weapon.display_name,
+		int(spec.armor(TankArmor.Facing.FRONT)), int(spec.armor(TankArmor.Facing.SIDE)), int(spec.armor(TankArmor.Facing.REAR)),
+		int(delivery_time)]
 
 
 ## Liefert eine Zusammenfassung der Waffen einer Ausstattungsliste,
