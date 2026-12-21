@@ -10,6 +10,8 @@ extends VBoxContainer
 
 ## Breite der Anzeige in Pixeln.
 const WIDTH: float = 460.0
+## Abstand zur oberen Bildkante in Pixeln.
+const TOP_MARGIN: float = 8.0
 ## Farbe einer neutralen Flagge.
 const NEUTRAL_COLOR: Color = Color(0.85, 0.85, 0.85)
 
@@ -48,9 +50,15 @@ func _init(points: Variant, rules: ConquestRules, player_faction: Faction.Id) ->
 
 ## Baut die Bedienelemente und verbindet die Signale.
 func _ready() -> void:
+	# Mittig oben verankert. Die Lage über die Offsets setzen, nicht über
+	# position: position zählt ab der linken Bildkante und schob die Anzeige
+	# um die halbe Breite aus dem Bild.
 	set_anchors_preset(Control.PRESET_CENTER_TOP)
+	grow_horizontal = Control.GROW_DIRECTION_BOTH
 	custom_minimum_size.x = WIDTH
-	position = Vector2(-WIDTH / 2.0, 8.0)
+	offset_left = -WIDTH / 2.0
+	offset_right = WIDTH / 2.0
+	offset_top = TOP_MARGIN
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE

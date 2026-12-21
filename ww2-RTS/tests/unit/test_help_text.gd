@@ -13,10 +13,13 @@ func test_help_names_flag_radius_and_score() -> void:
 	assert_true(_help().contains("Umkreis von %d m" % int(point.radius)), "Radius %d m" % int(point.radius))
 	point.free()
 	var rules := ConquestRules.new()
-	assert_true(_help().contains("%d Punkte gewinnen" % int(rules.score_to_win)), "%d Punkte" % int(rules.score_to_win))
-	assert_true(_help().contains("Je Sekunde Halten %d Punkt" % int(rules.points_per_second)), "Punkte je Sekunde")
+	assert_true(_help().contains("%d Siegpunkte gewinnen" % int(rules.score_to_win)), "%d Punkte" % int(rules.score_to_win))
+	assert_true(_help().contains("Je Flagge und Sekunde %d Siegpunkt" % int(rules.points_per_second)), "Punkte je Sekunde")
+	var setup := GameSetup.new()
+	assert_eq(setup.score_to_win, rules.score_to_win, "GameSetup und Spielregeln nennen dieselbe Punktzahl")
+	assert_eq(setup.score_to_win, 1000.0, "GameSetup: 1000 Punkte (21.12.2026 verdoppelt)")
+	setup.free()
 	rules.free()
-	assert_eq(GameSetup.new().score_to_win, 300.0, "GameSetup: 300 Punkte")
 
 
 func test_help_names_vision_ranges() -> void:

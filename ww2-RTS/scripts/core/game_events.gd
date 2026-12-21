@@ -131,3 +131,11 @@ signal reinforcement_arrived(squad: Squad, position: Vector3)
 ## Trupps erreicht). Audio: dezenter Fehlerton.
 @warning_ignore("unused_signal")
 signal reinforcement_denied(squad_type: StringName, faction: int)
+
+## Ein angeforderter Panzer ist am Verstärkungspunkt [param position]
+## eingetroffen (21.12.2026). Angefordert und abgelehnt werden Panzer über
+## dieselben Signale wie Trupps ([signal reinforcement_requested],
+## [signal reinforcement_denied]) mit der Kennung aus [TankTypes], z. B.
+## &"panzer4". Audio kann hier einen Motor- oder Funkklang spielen.
+@warning_ignore("unused_signal")
+signal tank_reinforcement_arrived(tank: Tank, position: Vector3)

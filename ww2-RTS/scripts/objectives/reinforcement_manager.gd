@@ -1,7 +1,7 @@
 class_name ReinforcementManager
 extends Node
 ## Verstärkungssystem: Nachschubpunkte aus gehaltenen Flaggen, Anfordern von
-## Trupps und ihr Eintreffen an den Verstärkungspunkten der Partei.
+## Trupps und Panzern und ihr Eintreffen an den Verstärkungspunkten der Partei.
 ##
 ## Regeln (Spielwerte, nach eigenem Ermessen, siehe Exporte):
 ## - Jede Partei erhält je gehaltener Flagge [member points_per_flag]
@@ -13,6 +13,12 @@ extends Node
 ##   Verstärkungspunkt ein (abwechselnd; stehen dort noch Soldaten, weiter hinten).
 ## - Je Partei höchstens [member max_squads] Trupps zugleich (lebende und
 ##   angeforderte), damit die Schlacht übersichtlich und flüssig bleibt.
+## - Panzer (21.12.2026): Jede Partei fordert die Panzer ihres Katalogs an
+##   ([TankTypes], deutsch Panzer III und IV, sowjetisch T-34). Sie kosten
+##   [member TankType.cost], treffen nach [member tank_delivery_time]
+##   Sekunden am Verstärkungspunkt ein und zählen nicht zu den Trupps, sondern
+##   zur eigenen Höchstzahl [member max_tanks]. Panzer des Spielers steuert der
+##   [TankController], Panzer der KI der [EnemyCommander].
 ## - Neue Trupps kommen mit vollem Granatenvorrat (Truppbeschreibung:
 ##   "Wiederauffüllung über neue Anforderung").
 ##
@@ -29,12 +35,18 @@ signal points_changed(faction: Faction.Id, points: float)
 signal queue_changed(faction: Faction.Id)
 ## Ein Trupp ist eingetroffen (auch die Starttrupps).
 signal squad_arrived(squad: Squad)
+## Ein angeforderter Panzer ist eingetroffen.
+signal tank_arrived(tank: Tank)
 
 ## Gründe, aus denen eine Anforderung nicht möglich ist.
 const OK: StringName = &""
 const NOT_ENOUGH_POINTS: StringName = &"points"
 const SQUAD_LIMIT: StringName = &"limit"
 const NO_SPAWN: StringName = &"spawn"
+## Höchstzahl der Panzer erreicht.
+const TANK_LIMIT: StringName = &"tank_limit"
+## Den Typ gibt es nicht oder nicht für diese Partei (z. B. T-34 für die Deutschen).
+const UNKNOWN_TYPE: StringName = &"unknown"
 
 ## Punkte je Sekunde und gehaltener Flagge.
 @export var points_per_flag: float = 1.25
@@ -48,6 +60,10 @@ const NO_SPAWN: StringName = &"spawn"
 @export var delivery_time: float = 15.0
 ## Höchstzahl gleichzeitiger Trupps je Partei (lebende und angeforderte).
 @export var max_squads: int = 6
+## Sekunden von der Anforderung eines Panzers bis zum Eintreffen.
+@export var tank_delivery_time: float = 25.0
+## Höchstzahl gleichzeitiger Panzer je Partei (fahrbereite und angeforderte).
+@export var max_tanks: int = 3
 
 ## Versatz (m) nach hinten, wenn am Verstärkungspunkt noch Soldaten stehen.
 const CROWD_OFFSET: float = 14.0
@@ -55,6 +71,9 @@ const CROWD_OFFSET: float = 14.0
 const MAX_CROWD_ROWS: int = 5
 ## So nah (m) darf beim Eintreffen kein Soldat am Aufstellungsort stehen.
 const CLEAR_DISTANCE: float = 9.0
+## So nah (m) darf beim Eintreffen kein Panzer oder Wrack am Aufstellungsort
+## stehen (halbe Länge eines Panzers plus Abstand).
+const TANK_CLEAR_DISTANCE: float = 12.0
 
 ## Partei des Spielers (deren Trupps steuert der Spieler).
 var _player_faction: Faction.Id = Faction.Id.GERMAN
@@ -62,7 +81,8 @@ var _player_faction: Faction.Id = Faction.Id.GERMAN
 var _units_root: Node3D
 ## Punkte je Partei.
 var _points: Dictionary = {}
-## Angeforderte Trupps: je Eintrag {faction, type, time_left}.
+## Angeforderte Trupps und Panzer: je Eintrag {faction, type, time_left};
+## type ist ein [SquadType] oder ein [TankType].
 var _queue: Array[Dictionary] = []
 ## Verstärkungspunkte je Partei: Array aus [Position, Blickrichtung].
 var _spawns: Dictionary = {}
@@ -113,28 +133,62 @@ func squad_count(faction: Faction.Id) -> int:
 	return count + pending_count(faction)
 
 
-## Liefert die Zahl der angeforderten, noch nicht eingetroffenen Trupps.
+## Liefert die Zahl der angeforderten, noch nicht eingetroffenen Trupps
+## (ohne Panzer).
 func pending_count(faction: Faction.Id) -> int:
-	var count := 0
-	for entry in _queue:
-		if entry["faction"] == faction:
-			count += 1
-	return count
+	return _pending_of(faction, false)
+
+
+## Liefert die Zahl der angeforderten, noch nicht eingetroffenen Panzer.
+func pending_tank_count(faction: Faction.Id) -> int:
+	return _pending_of(faction, true)
+
+
+## Liefert die Zahl der Panzer von [param faction]: fahrbereite und angeforderte.
+func tank_count(faction: Faction.Id) -> int:
+	return alive_tanks(faction).size() + pending_tank_count(faction)
+
+
+## Liefert die fahrbereiten (nicht zerstörten) Panzer von [param faction].
+func alive_tanks(faction: Faction.Id) -> Array[Tank]:
+	var result: Array[Tank] = []
+	if not is_inside_tree():
+		return result
+	for node in get_tree().get_nodes_in_group(Tank.GROUP):
+		var tank := node as Tank
+		if tank and tank.is_alive() and tank.get_faction() == faction:
+			result.append(tank)
+	return result
 
 
 ## Liefert die Warteschlange von [param faction]: je Eintrag
-## {type: SquadType, time_left: float}, zuerst eintreffend zuerst.
+## {type: SquadType oder TankType, is_tank: bool, time_left: float}, zuerst
+## eintreffend zuerst.
 func get_queue(faction: Faction.Id) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for entry in _queue:
 		if entry["faction"] == faction:
-			result.append({"type": entry["type"], "time_left": entry["time_left"]})
+			result.append({"type": entry["type"], "is_tank": entry["type"] is TankType, "time_left": entry["time_left"]})
 	return result
 
 
-## Liefert, warum [param faction] [param type_id] jetzt nicht anfordern kann,
-## oder [constant OK].
+## Liefert die Kosten von [param type_id] (Trupp- oder Panzertyp) oder −1,
+## wenn es den Typ nicht gibt.
+static func cost_of(type_id: StringName) -> int:
+	if TankTypes.has_type(type_id):
+		return TankTypes.get_type(type_id).cost
+	if SquadTypes.has_type(type_id):
+		return SquadTypes.get_type(type_id).cost
+	return -1
+
+
+## Liefert, warum [param faction] [param type_id] (Trupp- oder Panzertyp)
+## jetzt nicht anfordern kann, oder [constant OK].
 func check_request(faction: Faction.Id, type_id: StringName) -> StringName:
+	if TankTypes.has_type(type_id):
+		return _check_tank_request(faction, TankTypes.get_type(type_id))
+	if not SquadTypes.has_type(type_id):
+		return UNKNOWN_TYPE
 	if not _has_spawn(faction):
 		return NO_SPAWN
 	if squad_count(faction) >= max_squads:
@@ -144,25 +198,28 @@ func check_request(faction: Faction.Id, type_id: StringName) -> StringName:
 	return OK
 
 
-## Fordert für [param faction] einen Trupp vom Typ [param type_id] an. Bei
-## Erfolg werden die Punkte abgezogen und [code]true[/code] geliefert, sonst
-## [signal GameEvents.reinforcement_denied] gemeldet.
+## Fordert für [param faction] einen Trupp oder Panzer vom Typ [param type_id]
+## an. Bei Erfolg werden die Punkte abgezogen und [code]true[/code] geliefert,
+## sonst [signal GameEvents.reinforcement_denied] gemeldet.
 func request(faction: Faction.Id, type_id: StringName) -> bool:
 	if check_request(faction, type_id) != OK:
 		GameEvents.reinforcement_denied.emit(type_id, faction)
 		return false
-	var type := SquadTypes.get_type(type_id)
-	add_points(faction, -type.cost)
-	_queue.append({"faction": faction, "type": type, "time_left": delivery_time})
+	var is_tank := TankTypes.has_type(type_id)
+	var type: RefCounted = TankTypes.get_type(type_id) if is_tank else SquadTypes.get_type(type_id)
+	add_points(faction, -cost_of(type_id))
+	_queue.append({"faction": faction, "type": type, "time_left": tank_delivery_time if is_tank else delivery_time})
 	queue_changed.emit(faction)
 	GameEvents.reinforcement_requested.emit(type_id, faction)
 	return true
 
 
 ## Liefert [code]true[/code], wenn [param faction] ohne lebende Soldaten noch
-## weiterkämpfen kann: Trupps sind unterwegs oder ein Trupp ist bezahlbar.
+## weiterkämpfen kann: Trupps oder Panzer sind unterwegs oder ein Trupp ist
+## bezahlbar. (Fahrbereite Panzer zählt [ConquestRules] selbst.)
 func can_recover(faction: Faction.Id) -> bool:
-	return pending_count(faction) > 0 or get_points(faction) >= SquadTypes.cheapest_cost()
+	return pending_count(faction) + pending_tank_count(faction) > 0 \
+		or get_points(faction) >= SquadTypes.cheapest_cost()
 
 
 ## Stellt sofort einen Trupp vom Typ [param type_id] für [param faction] bei
@@ -174,6 +231,28 @@ func spawn_now(faction: Faction.Id, type_id: StringName, position: Vector3, faci
 		.at(position).build(_units_root)
 	squad_arrived.emit(squad)
 	return squad
+
+
+## Stellt sofort einen Panzer vom Typ [param type_id] für [param faction] bei
+## [param position] (auf den Boden gesetzt) mit Blick [param facing] auf und
+## liefert ihn. Panzer des Spielers bekommen ihre Steuerung von selbst
+## ([method TankController.ensure_for]).
+func spawn_tank_now(faction: Faction.Id, type_id: StringName, position: Vector3, facing: Vector3) -> Tank:
+	var type := TankTypes.get_type(type_id)
+	assert(type.faction == faction, "%s gehört nicht zur Partei %d" % [type_id, faction])
+	var tank := Tank.create(type.kind)
+	tank.name = _next_tank_node_name(faction, type_id)
+	tank.player_controlled = faction == _player_faction
+	# Ort und Richtung vor dem Einhängen setzen, damit der Körper nie am
+	# Ursprung steht (siehe PANZER_KAMPF.md).
+	var forward := Vector3(facing.x, 0.0, facing.z)
+	if forward.length_squared() < 0.001:
+		forward = Vector3.FORWARD
+	tank.basis = Basis.looking_at(forward.normalized(), Vector3.UP)
+	tank.position = _on_ground(position)
+	_units_root.add_child(tank)
+	tank_arrived.emit(tank)
+	return tank
 
 
 ## Zählt Punkte und lässt angeforderte Trupps eintreffen.
@@ -194,36 +273,96 @@ func _physics_process(delta: float) -> void:
 		queue_changed.emit(entry["faction"])
 
 
-## Lässt einen Trupp am nächsten Verstärkungspunkt eintreffen.
-func _deliver(faction: Faction.Id, type: SquadType) -> void:
+## Lässt einen Trupp oder Panzer am nächsten Verstärkungspunkt eintreffen.
+func _deliver(faction: Faction.Id, type: RefCounted) -> void:
 	var spawns: Array = _spawns[faction]
 	var index: int = _spawn_turn[faction] % spawns.size()
 	_spawn_turn[faction] += 1
 	var position: Vector3 = spawns[index][0]
 	var facing: Vector3 = spawns[index][1]
-	position = _free_spot(position, facing)
-	var squad := spawn_now(faction, type.id, position, facing)
+	if type is TankType:
+		position = _free_spot(position, facing, TANK_CLEAR_DISTANCE)
+		var tank := spawn_tank_now(faction, (type as TankType).id, position, facing)
+		GameEvents.tank_reinforcement_arrived.emit(tank, tank.global_position)
+		return
+	position = _free_spot(position, facing, CLEAR_DISTANCE)
+	var squad := spawn_now(faction, (type as SquadType).id, position, facing)
 	GameEvents.reinforcement_arrived.emit(squad, position)
 
 
 ## Liefert den ersten Ort ab [param position] nach hinten (gegen
 ## [param facing], in Schritten von [constant CROWD_OFFSET]), an dem kein
-## Soldat näher als [constant CLEAR_DISTANCE] steht.
-func _free_spot(position: Vector3, facing: Vector3) -> Vector3:
+## Soldat näher als [param clearance] und kein Panzer oder Wrack näher als
+## [constant TANK_CLEAR_DISTANCE] steht.
+func _free_spot(position: Vector3, facing: Vector3, clearance: float) -> Vector3:
 	for row in MAX_CROWD_ROWS:
 		var candidate := position - facing * CROWD_OFFSET * row
-		if not _occupied(candidate):
+		if not _occupied(candidate, clearance):
 			return candidate
 	return position
 
 
-## Liefert [code]true[/code], wenn ein lebender Soldat nahe [param point] steht.
-func _occupied(point: Vector3) -> bool:
+## Liefert [code]true[/code], wenn ein lebender Soldat näher als
+## [param clearance] oder ein Panzer (auch ein Wrack) näher als
+## [constant TANK_CLEAR_DISTANCE] an [param point] steht.
+func _occupied(point: Vector3, clearance: float) -> bool:
 	for squad in SquadRegistry.get_all():
 		for soldier in squad.alive_soldiers():
-			if Vector2(soldier.global_position.x - point.x, soldier.global_position.z - point.z).length() < CLEAR_DISTANCE:
+			if _flat_distance(soldier.global_position, point) < clearance:
+				return true
+	for group: StringName in [Tank.GROUP, Tank.WRECK_GROUP]:
+		for node in get_tree().get_nodes_in_group(group):
+			if node is Node3D and _flat_distance((node as Node3D).global_position, point) < TANK_CLEAR_DISTANCE:
 				return true
 	return false
+
+
+## Waagerechter Abstand zweier Punkte.
+static func _flat_distance(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+## Liefert, warum [param faction] den Panzer [param type] jetzt nicht
+## anfordern kann, oder [constant OK].
+func _check_tank_request(faction: Faction.Id, type: TankType) -> StringName:
+	if type.faction != faction:
+		return UNKNOWN_TYPE
+	if not _has_spawn(faction):
+		return NO_SPAWN
+	if tank_count(faction) >= max_tanks:
+		return TANK_LIMIT
+	if get_points(faction) < type.cost:
+		return NOT_ENOUGH_POINTS
+	return OK
+
+
+## Zählt die angeforderten Einträge von [param faction]: Panzer
+## ([param tanks] wahr) oder Trupps.
+func _pending_of(faction: Faction.Id, tanks: bool) -> int:
+	var count := 0
+	for entry in _queue:
+		if entry["faction"] == faction and (entry["type"] is TankType) == tanks:
+			count += 1
+	return count
+
+
+## Liefert [param point] auf den Boden gesetzt (Strahl von oben auf die Welt);
+## ohne Treffer [param point] selbst.
+func _on_ground(point: Vector3) -> Vector3:
+	if not is_inside_tree():
+		return point
+	var space := get_viewport().find_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.create(point + Vector3.UP * 30.0, point + Vector3.DOWN * 30.0, PhysicsLayers.WORLD)
+	var hit := space.intersect_ray(query)
+	return hit.position if hit else point
+
+
+## Liefert einen eindeutigen Knotennamen für den nächsten Panzer, z. B.
+## "Panzer4_2" (Punkte sind in Knotennamen nicht erlaubt).
+func _next_tank_node_name(faction: Faction.Id, type_id: StringName) -> String:
+	var key := "%d:tank:%s" % [faction, type_id]
+	_numbers[key] = int(_numbers.get(key, 0)) + 1
+	return "%s_%d" % [String(type_id).capitalize().replace(" ", ""), _numbers[key]]
 
 
 ## Liefert [code]true[/code], wenn [param faction] Verstärkungspunkte hat.
