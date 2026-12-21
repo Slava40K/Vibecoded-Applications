@@ -46,6 +46,8 @@ func test_scenes_build_the_documented_node_tree() -> void:
 			if part:
 				assert_not_null(part.mesh, "%s: %s hat ein Mesh" % [tank.name, path])
 		assert_true(tank.get_node_or_null(^"Turret/Gun/Muzzle") is Marker3D, "%s: Mündungsmarke" % tank.name)
+		assert_true(tank.get_node_or_null(^"Turret/Gun/CoaxMuzzle") is Marker3D, "%s: Marke des achsparallelen MG" % tank.name)
+		assert_true(tank.get_node_or_null(^"BowMg") is Marker3D, "%s: Marke des Bug-MG" % tank.name)
 		var bp := tank.get_blueprint()
 		assert_eq((tank.get_node(^"Turret") as Node3D).position, bp.turret_pivot, "%s: Turm sitzt auf dem Drehkranz" % tank.name)
 		assert_eq((tank.get_node(^"Turret/Gun") as Node3D).position, bp.gun_pivot, "%s: Kanone sitzt im Schildzapfen" % tank.name)
@@ -215,3 +217,23 @@ func test_preview_scene_runs_without_errors() -> void:
 	await wait_seconds(1.0)
 	assert_true(driver.global_position.distance_to(start) > 0.3, "der T-34 fährt")
 	assert_ne(driver.get_turret_yaw(), turret, "und schwenkt den Turm")
+
+
+func test_machine_gun_markers_sit_on_the_model() -> void:
+	for kind: TankBlueprint.Kind in SCENES:
+		var tank := _tank(kind, Vector3(float(kind) * 12.0, 0.0, 0.0))
+		var bp := tank.get_blueprint()
+		var bounds := bp.hull_bounds()
+		var bow := tank.to_local(tank.get_bow_mg_position())
+		assert_true(bow.z < 0.0, "%s: Bug-MG sitzt vorn" % tank.name)
+		assert_true(absf(bow.x) < bp.hull_width * 0.5, "%s: Bug-MG innerhalb der Wannenbreite" % tank.name)
+		assert_between(bow.y, bp.ground_clearance, bp.turret_pivot.y, "%s: Bug-MG in der Wannenfront" % tank.name)
+		assert_true(bow.z > bounds.position.z - 0.6, "%s: Bug-MG ragt höchstens kurz über den Bug" % tank.name)
+		var coax := tank.to_local(tank.get_coax_muzzle_position())
+		var muzzle := tank.to_local(tank.get_muzzle_position())
+		assert_true(coax.distance_to(muzzle) < bp.muzzle_distance + 1.0, "%s: achsparalleles MG sitzt an der Kanone" % tank.name)
+		assert_true(absf(coax.x - muzzle.x) > 0.05, "%s: achsparalleles MG liegt neben dem Rohr" % tank.name)
+		# Beide Marken drehen mit dem Turm, das Bug-MG nicht.
+		tank.set_turret_yaw(deg_to_rad(90.0))
+		assert_true(tank.to_local(tank.get_coax_muzzle_position()).distance_to(coax) > 0.3, "%s: achsparalleles MG schwenkt mit dem Turm" % tank.name)
+		assert_almost(tank.to_local(tank.get_bow_mg_position()).distance_to(bow), 0.0, 0.0001, "%s: Bug-MG bleibt an der Wanne" % tank.name)

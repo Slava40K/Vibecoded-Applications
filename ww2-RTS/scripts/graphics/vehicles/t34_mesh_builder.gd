@@ -133,7 +133,8 @@ func _glacis_details(b: PropMeshBuilder) -> void:
 	var ball := _on_glacis(0.5, 0.56)
 	b.blob(key, Vector3(0.0, 0.02, 0.0), Vector3(0.17, 0.12, 0.17), _rng, 0.0, 8, 4, 1.0, 0.8, false, ball)
 	var muzzle := ball.origin + ball.basis.y * 0.1
-	b.cylinder(&"tank_steel", muzzle, muzzle + Vector3(0.0, -0.03, -0.3), 0.022, 0.018, 6, 0.9, false, true)
+	_bow_mg_muzzle = muzzle + Vector3(0.0, -0.03, -0.3)
+	b.cylinder(&"tank_steel", muzzle, _bow_mg_muzzle, 0.022, 0.018, 6, 0.9, false, true)
 	# Schlepphaken
 	for x: float in [-0.78, 0.78]:
 		_box_on(b, key, _on_glacis(x, 0.09), Vector3(0.07, 0.08, 0.17), Vector3.ZERO, 0.8)
@@ -299,7 +300,8 @@ func _build_mantlet(b: PropMeshBuilder) -> void:
 	var front := PackedVector3Array([Vector3(-0.13, -0.11, -0.86), Vector3(0.13, -0.11, -0.86), Vector3(0.13, 0.12, -0.86), Vector3(-0.13, 0.12, -0.86)])
 	ArmorKit.loft(b, key, [rear, front], false, true, PackedFloat32Array([0.85, 1.0]))
 	b.set_variation(0.5)
-	b.cylinder(&"tank_steel", Vector3(0.28, 0.03, -0.3), Vector3(0.28, 0.03, -0.52), 0.024, 0.02, 6, 0.9, false, true)
+	_coax_muzzle = Vector3(0.28, 0.03, -0.52)
+	b.cylinder(&"tank_steel", Vector3(0.28, 0.03, -0.3), _coax_muzzle, 0.024, 0.02, 6, 0.9, false, true)
 
 
 ## Rohr der 76-mm-Kanone F-34.

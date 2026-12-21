@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/tank.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/vehicles/tank_panzer4.tscn" id="2"]
+
+[node name="TankUnitPanzer4" type="Node3D"]
+script = ExtResource("1")
+kind = 2
+
+[node name="Visual" parent="." instance=ExtResource("2")]
