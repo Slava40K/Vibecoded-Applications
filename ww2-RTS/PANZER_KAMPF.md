@@ -6,6 +6,8 @@ Diese Notiz ist für den anderen Rechner und für die anderen Agenten gedacht. S
 
 **Gewählte Lesart:** Die Panzer stehen und schießen von selbst. Fahren, Auswahl und Befehle des Spielers gehören nicht zu diesem Schritt. Alle Waffen eines Panzers reichen höchstens 300 m weit.
 
+**Nachtrag vom selben Tag:** Fahren, Auswahl und Befehle sind inzwischen da und stehen in `PANZER_FAHREN.md`. Für das Schießen hat sich dadurch zweierlei geändert: In der Fahrt treffen alle Waffen schlechter (Faktor 0,4), und ein Angriffsbefehl zieht das befohlene Ziel der normalen Zielwahl vor.
+
 **Umfang:** Der Schritt fügt fast nur neue Dateien hinzu. Geändert wurden nur eigene Dateien der Panzermodelle (Marken für die MGs, Mündungsfeuer), dazu je ein Verweis in `HANDOFF.md`, `PANZER_MODELLE.md` und `assets/audio/LIZENZEN.md`. Vorhandene Spiellogik (`GameEvents`, `Weapons`, `ShotResolver`, `Soldier`, `GameSetup`) ist unverändert, damit der Zweig `gameplay/trupps-verstaerkung` ohne Konflikt dazukommt.
 
 ## Ausprobieren
@@ -108,7 +110,7 @@ Aufruf nur dieser Tests: `godot --headless --fixed-fps 60 --path . res://tests/r
 
 ## Offen
 
-- Fahren, Wegfindung, Auswahl und Befehle für Panzer.
+- Fahren, Auswahl und Befehle sind erledigt, siehe `PANZER_FAHREN.md` (dort auch die offenen Punkte der Steuerung).
 - Panzer auf der Karte und in `GameSetup`, Panzer als Ziel der Gegner-KI.
 - Infanterie kann Panzern noch nichts anhaben. Soldaten schießen auch nicht gezielt auf Panzer.
 - Kein Nebel des Krieges für Panzer: Feindliche Panzer sind immer sichtbar und bis 300 m immer bekannt.
