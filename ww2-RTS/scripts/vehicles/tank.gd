@@ -289,6 +289,7 @@ func destroy() -> void:
 	remove_from_group(GROUP)
 	add_to_group(WRECK_GROUP)
 	_visual.build(kind, _visual.get_variant(), true)
+	_visual.ignite()
 	GameEvents.explosion.emit(get_aim_point(), WRECK_BLAST_POWER)
 	destroyed.emit(self)
 

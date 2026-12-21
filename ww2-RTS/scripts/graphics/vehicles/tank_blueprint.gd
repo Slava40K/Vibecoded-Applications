@@ -54,6 +54,13 @@ var elevation_min: float = -5.0
 var elevation_max: float = 29.0
 ## Rücklauf des Rohrs beim Schuss in Metern.
 var recoil: float = 0.32
+## Mündungsbremse am Rohr: Das Mündungsfeuer schlägt auch zur Seite.
+var muzzle_brake: bool = false
+## Mitte der Motorabdeckung (im Panzer): Dort sitzt bei einem brennenden
+## Wrack der Hauptbrand.
+var engine_deck: Vector3 = Vector3(0.0, 1.6, 1.1)
+## Turmluke (im Turm): Dort schlägt bei einem brennenden Wrack eine Flamme heraus.
+var turret_hatch: Vector3 = Vector3(0.0, 0.7, 0.1)
 
 ## Abstand der Kettenmitte von der Längsachse, Breite, Dicke und Gliedlänge der Kette (Meter).
 var track_center: float = 1.225
@@ -182,6 +189,8 @@ static func _panzer_3() -> TankBlueprint:
 	bp.elevation_min = -10.0
 	bp.elevation_max = 20.0
 	bp.recoil = 0.28
+	bp.engine_deck = Vector3(0.0, 1.45, 1.65)
+	bp.turret_hatch = Vector3(0.0, 0.5, 0.3)
 	bp.track_center = 1.245
 	bp.track_width = 0.4
 	bp.track_thickness = 0.045
@@ -219,6 +228,9 @@ static func _panzer_4() -> TankBlueprint:
 	bp.elevation_min = -8.0
 	bp.elevation_max = 20.0
 	bp.recoil = 0.35
+	bp.muzzle_brake = true
+	bp.engine_deck = Vector3(0.0, 1.66, 1.65)
+	bp.turret_hatch = Vector3(0.0, 0.56, 0.35)
 	bp.track_center = 1.235
 	bp.track_width = 0.4
 	bp.track_thickness = 0.045

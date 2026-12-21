@@ -39,7 +39,7 @@ Durchschlag und Panzerung sind Vergleichswerte in Millimetern (Panzerung mit Sch
 - **Richten:** Der Turm dreht mit seiner Geschwindigkeit zum Ziel, das Rohr hebt und senkt sich. Geschossen wird erst, wenn das Rohr auf 0,6° genau liegt und die Zielzeit (0,7 bis 1,3 s, wie bei den Soldaten) abgelaufen ist. Ohne Ziel dreht der Turm nach 4 s zurück nach vorn.
 - **Sprenggranate gegen Infanterie:** Sie fliegt als sichtbares Geschoss mit echter Flugzeit zu den Füßen des Ziels, streut mit der Entfernung (bei 200 m etwa 2,5 m) und explodiert am ersten Hindernis. Die Wirkung berechnet `GrenadeBlast`, also dieselben Regeln wie bei Handgranaten (Deckung schützt, liegende Soldaten überleben eher). Tödlich bis 4,5 m (5 cm: 3 m), Verwundung bis 14 m (5 cm: 10 m). Nicht geschossen wird unter 18 m (5 cm: 14 m) und wenn eigene Soldaten zu nah am Ziel stehen.
 - **Panzergranate gegen Panzer:** Trefferwurf aus Genauigkeit der Kanone und dem Entfernungsfaktor der Infanteriewaffen, auf 250 m etwa 59 %. Ein Treffer fragt `TankArmor`: Getroffene Seite (Bug, Seite, Heck, je nach Schussrichtung zur Wanne) und Verhältnis Durchschlag zu Panzerung ergeben die Durchschlagswahrscheinlichkeit (unter 0,75 fast nie, über 1,25 fast immer). Ein Durchschlag zerstört den Panzer mit 65 %, sonst ist er beschädigt und der nächste Durchschlag zerstört ihn sicher. Abpraller und Durchschläge melden die Signale des Panzers.
-- **Wrack:** Ein zerstörter Panzer schweigt, zeigt das Wrack-Modell und bleibt als Hindernis für Sicht und Schüsse stehen.
+- **Wrack:** Ein zerstörter Panzer schweigt, zeigt das Wrack-Modell und bleibt als Hindernis für Sicht und Schüsse stehen. Seit dem Nachtrag vom 21.12. brennt es dabei (nur Optik, siehe `PANZER_MODELLE.md`, Abschnitt „Effekte“).
 
 ### MGs
 
@@ -93,7 +93,7 @@ Alle Klassen liegen in `scripts/vehicles/`, haben `##`-Kommentare und sind typis
 
 ### Änderungen an den Modellen
 
-`TankVisual` hat zwei neue Marken (`BowMg` an der Wanne, `Turret/Gun/CoaxMuzzle` neben dem Rohr), die Abfragen `aim_angles_to`, `get_trunnion_position`, `get_coax_muzzle_position` und `get_bow_mg_position` sowie ein Mündungsfeuer bei `play_fire()`.
+`TankVisual` hat zwei neue Marken (`BowMg` an der Wanne, `Turret/Gun/CoaxMuzzle` neben dem Rohr), die Abfragen `aim_angles_to`, `get_trunnion_position`, `get_coax_muzzle_position` und `get_bow_mg_position` sowie ein Mündungsfeuer bei `play_fire()`. Nachtrag 21.12.: Das Mündungsfeuer ist jetzt im Pixel-Look gezeichnet, die MG-Stationen zeigen über den Hook `_play_muzzle_flash()` ein eigenes kleines Mündungsfeuer (`TankVisual.play_mg_fire`), und `Tank.destroy()` ruft `TankVisual.ignite()`.
 
 ### Klang
 

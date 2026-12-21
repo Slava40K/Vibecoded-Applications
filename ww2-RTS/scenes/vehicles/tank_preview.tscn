@@ -52,3 +52,4 @@ wrecked = true
 transform = Transform3D(-0.766, 0, 0.643, 0, 1, 0, -0.643, 0, -0.766, 16, 0, -11)
 variant = 2
 wrecked = true
+burning = true

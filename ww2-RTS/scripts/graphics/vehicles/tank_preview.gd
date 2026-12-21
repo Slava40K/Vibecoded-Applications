@@ -10,10 +10,12 @@ extends Node3D
 ## Start: Szene [code]scenes/vehicles/tank_preview.tscn[/code] öffnen und F6.
 ## Die Kamera kreist von selbst; die Türme schwenken, die Rohre heben und
 ## senken sich, der T-34 fährt langsam vor und zurück (laufende Ketten), und
-## alle paar Sekunden feuert ein Panzer (Rohrrücklauf).
+## alle paar Sekunden feuert ein Panzer (Rohrrücklauf und Mündungsfeuer im
+## Pixel-Look). Das Wrack des Panzer IV brennt von Anfang an.
 ##
-## Tasten: 1/2/3 = Panzer aus der Nähe, 4 = Übersicht, Leertaste = alle feuern,
-## Pfeiltasten = Kamera drehen und zoomen, P = Bewegung anhalten.
+## Tasten: 1/2/3 = Panzer aus der Nähe, 4 = Übersicht, 5 = brennendes Wrack,
+## Leertaste = alle feuern, M = alle MGs feuern, B = Wracks anzünden oder
+## löschen, Pfeiltasten = Kamera drehen und zoomen, P = Bewegung anhalten.
 ##
 ## Die Szene gehört nicht zum Spiel und wird von keiner Karte benutzt.
 
@@ -42,6 +44,8 @@ const FIRE_INTERVAL: float = 3.5
 
 ## Die fahrbereiten Panzer der Szene, von links nach rechts.
 var _tanks: Array[TankVisual] = []
+## Die Wracks der Szene.
+var _wrecks: Array[TankVisual] = []
 ## Kamera der Szene.
 var _camera: Camera3D
 ## Winkel, Abstand und Höhe der Kamera um [member _focus].
@@ -65,7 +69,9 @@ func _ready() -> void:
 	_place_props()
 	for child in get_children():
 		var tank := child as TankVisual
-		if tank and not tank.wrecked:
+		if tank and tank.wrecked:
+			_wrecks.append(tank)
+		elif tank:
 			_tanks.append(tank)
 	if not _tanks.is_empty():
 		_drive_origin = _tanks[0].position
@@ -116,9 +122,23 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_focus = Vector3(0.0, 1.2, 0.0)
 			_orbit_distance = 24.0
 			_orbit_height = 8.0
+		KEY_5:
+			for wreck in _wrecks:
+				if wreck.burning:
+					_focus = wreck.position + Vector3(0.0, 2.0, 0.0)
+					_orbit_distance = 14.0
+					_orbit_height = 5.0
+					break
 		KEY_SPACE:
 			for tank in _tanks:
 				tank.play_fire()
+		KEY_M:
+			for tank in _tanks:
+				tank.play_mg_fire(true)
+				tank.play_mg_fire(false)
+		KEY_B:
+			for wreck in _wrecks:
+				wreck.burning = not wreck.burning
 		KEY_P:
 			animate = not animate
 
