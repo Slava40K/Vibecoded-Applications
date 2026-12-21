@@ -20,6 +20,7 @@ extends Node
 ## [br]- [VoicePool] mit begrenzter Stimmenzahl
 ## [br]- [ListenerRig] als Ohr nahe dem Boden
 ## [br]- [FootstepMonitor] für Schritte
+## [br]- [TankEngineMonitor] für Motoren und Ketten der Panzer (Dauerschleifen)
 ## [br]- [AmbiencePlayer] für den Umgebungsteppich
 ## [br]- [DelayedSoundQueue] für die Schalllaufzeit
 ## [br]- [OcclusionProbe]: Klänge hinter Wänden laufen über den Bus [constant AudioBuses.MUFFLED]
@@ -45,6 +46,8 @@ var _propagation: SoundPropagation = AcousticPropagation.new()
 var _mapper: GameEventSoundMapper
 ## Umgebungsteppich.
 var _ambience: AmbiencePlayer
+## Motoren der Panzer.
+var _engines: TankEngineMonitor
 ## Prüft, ob Gelände oder Gebäude zwischen Klang und Ohr liegen.
 var _occlusion: OcclusionProbe = OcclusionProbe.new()
 ## Klänge, die wegen der Schalllaufzeit später starten.
@@ -61,6 +64,8 @@ func _ready() -> void:
 	_listener = _add(ListenerRig.new(), "ListenerRig") as ListenerRig
 	var footsteps := _add(FootstepMonitor.new(), "FootstepMonitor") as FootstepMonitor
 	footsteps.setup(self)
+	_engines = _add(TankEngineMonitor.new(), "TankEngineMonitor") as TankEngineMonitor
+	_engines.setup(self, _library)
 	_ambience = _add(AmbiencePlayer.new(), "Ambience") as AmbiencePlayer
 	_mapper = GameEventSoundMapper.new(self)
 	var connected := _mapper.bind(get_node(^"/root/GameEvents"))
@@ -84,6 +89,8 @@ func _exit_tree() -> void:
 	_delayed.clear()
 	if _pool:
 		_pool.release_all()
+	if _engines:
+		_engines.release_all()
 	if _ambience:
 		_ambience.stop()
 		_ambience.stream = null
@@ -124,10 +131,13 @@ func play_layered(near_id: StringName, far_id: StringName, position: Vector3, ex
 
 
 ## Beendet alle Klänge in der Welt und verwirft verzögerte (z. B. am Rundenende).
+## Auch die Panzermotoren gehen bis zum nächsten Szenenwechsel aus.
 ## Klänge ohne Position (Oberfläche, Musik) laufen weiter.
 func stop_combat_sounds() -> void:
 	_delayed.clear()
 	_pool.stop_all_3d()
+	if _engines:
+		_engines.silence()
 
 
 ## Spielt den Cue [param id] ohne Position (Oberfläche).

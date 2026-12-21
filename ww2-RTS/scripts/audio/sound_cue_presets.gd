@@ -13,6 +13,11 @@ extends Object
 ## Lautstärke des Umgebungsteppichs in dB. -14 dB = 20 % der Amplitude
 ## (Wunsch des Nutzers vom 19.12.2026: Wind um 80 % leiser).
 const AMBIENCE_VOLUME_DB: float = -14.0
+## Grundlautstärke der Panzermotoren in dB (Wunsch des Nutzers vom 21.12.2026:
+## Panzer sollen nicht mehr fast stumm über die Karte schleichen).
+const ENGINE_VOLUME_DB: float = 2.0
+## Grundlautstärke des Kettenrasselns in dB.
+const TRACKS_VOLUME_DB: float = 0.0
 
 
 ## Trägt alle Voreinstellungen in [param builder] ein und liefert ihn zurück.
@@ -31,7 +36,9 @@ static func configure(builder: SoundLibraryBuilder) -> SoundLibraryBuilder:
 		.add_preset("ambience", _flat_cue(AudioBuses.AMBIENCE, AMBIENCE_VOLUME_DB)) \
 		.add_preset("music", _flat_cue(AudioBuses.MUSIC)) \
 		.add_preset("ui", _flat_cue(AudioBuses.UI)) \
-		.add_preset("radio", _flat_cue(AudioBuses.VOICES))
+		.add_preset("radio", _flat_cue(AudioBuses.VOICES)) \
+		.add_preset("vehicles", _loop_cue(ENGINE_VOLUME_DB, 22.0, 5000.0)) \
+		.add_preset("vehicles/tracks", _loop_cue(TRACKS_VOLUME_DB, 14.0, 7000.0))
 
 
 ## Baut einen 3D-Cue mit den wichtigsten Werten.
@@ -50,6 +57,18 @@ static func _cue(bus: StringName, volume_db: float, unit_size: float, priority: 
 static func _voice_cue() -> SoundCue:
 	var cue := _cue(AudioBuses.VOICES, 0.0, 20.0, 7, 0.6, 12000.0)
 	cue.random_pitch = 1.06
+	return cue
+
+
+## Dauerschleife eines Fahrzeugs auf dem Bus [constant AudioBuses.VEHICLES]:
+## ohne Zufall in Tonhöhe und Lautstärke, weil [TankEngineVoice] beides
+## selbst führt. [param unit_size] bestimmt die Reichweite, [param cutoff_hz]
+## die Höhen in der Ferne; hörbar bis 350 m.
+static func _loop_cue(volume_db: float, unit_size: float, cutoff_hz: float) -> SoundCue:
+	var cue := _cue(AudioBuses.VEHICLES, volume_db, unit_size, 0, 0.0, cutoff_hz)
+	cue.max_distance = 350.0
+	cue.random_pitch = 1.0
+	cue.random_volume_db = 0.0
 	return cue
 
 
