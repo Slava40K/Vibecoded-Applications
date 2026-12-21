@@ -39,9 +39,15 @@ func _init(manager: ReinforcementManager, faction: Faction.Id) -> void:
 
 ## Baut die Bedienelemente.
 func _ready() -> void:
+	# Rechts oben verankert und nach links wachsend. Die Lage über die
+	# Offsets setzen, nicht über position: position zählt ab der linken
+	# Bildkante und schob die Leiste ganz aus dem Bild.
 	set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	custom_minimum_size.x = WIDTH
-	position = Vector2(-WIDTH - MARGIN, MARGIN)
+	offset_left = -WIDTH - MARGIN
+	offset_right = -MARGIN
+	offset_top = MARGIN
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override(&"separation", 3)
 	add_child(box)
