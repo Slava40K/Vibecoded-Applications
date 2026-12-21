@@ -3,7 +3,9 @@ extends PanelContainer
 ## Befehlsleiste unten rechts: alle Befehle und Haltungen per Mausklick.
 ##
 ## Oben steht, was ausgewählt ist (oder welcher Befehl auf ein Ziel wartet),
-## darunter die Knöpfe. Sie zeigen nur Piktogramme ([CommandIcons]); der Name
+## davor die Zeichen der ausgewählten Trupps und Panzer
+## ([method SquadIcon.texture_for], [method TankButton.texture_for]); darunter
+## die Knöpfe. Sie zeigen nur Piktogramme ([CommandIcons]); der Name
 ## steht im Tooltip:
 ##   Bewegen, Rennen, Angreifen, Ausrichten, Handgranate: warten auf einen
 ##     Linksklick in die Welt
@@ -25,6 +27,11 @@ const SPACING: int = 4
 const COLUMNS: int = 5
 ## Abstand zum Bildschirmrand in Pixeln.
 const MARGIN: float = 12.0
+## Größe der Zeichen der Auswahl in Pixeln (Seitenverhältnis 10:7 wie in
+## der Trupp-Leiste, kleiner, damit sie neben den Text passen).
+const SELECTION_ICON_SIZE: Vector2 = Vector2(30, 21)
+## Höchstzahl der Zeichen der Auswahl (mehr lassen dem Text keinen Platz).
+const MAX_SELECTION_ICONS: int = 3
 ## Hinweis, solange ein Befehl auf sein Ziel wartet.
 const PENDING_HINTS: Dictionary = {
 	&"move": "Bewegen: Ziel mit Linksklick wählen (Rechtsklick oder Esc bricht ab)",
@@ -45,6 +52,10 @@ const BUTTON_NAMES: Dictionary = {
 var _controller: PlayerController
 ## Zeile mit Auswahl oder Hinweis.
 var _info: Label
+## Zeichen der ausgewählten Trupps und Panzer (links neben [member _info]).
+var _selection_icons: HBoxContainer
+## Zuletzt angezeigte Panzer-Auswahl (zum Erkennen von Änderungen).
+var _shown_tanks: Array[Tank] = []
 ## Knöpfe der Befehle, die auf ein Ziel warten (Befehl -> Knopf).
 var _pending_buttons: Dictionary = {}
 ## Knopf "Feuer halten" (zeigt den aktuellen Zustand).
@@ -78,10 +89,14 @@ func _ready() -> void:
 
 
 ## Hält den Knopf "Feuer halten" aktuell (der Zustand kann sich auch über
-## die Taste H oder die Trupp-Leiste ändern).
+## die Taste H oder die Trupp-Leiste ändern) und zeigt die Panzer-Auswahl
+## neu, wenn sie sich geändert hat (der [TankController] entsteht erst mit
+## dem ersten Panzer, und zerstörte Panzer fallen ohne Signal heraus).
 func _process(_delta: float) -> void:
 	var selection := _controller.get_selection()
 	_hold_fire_button.set_pressed_no_signal(not selection.is_empty() and selection.as_order_receiver().is_holding_fire())
+	if _selected_tanks() != _shown_tanks:
+		_refresh()
 
 
 ## Baut Zeilen und Knöpfe auf. Jeder Knopf zeigt nur sein Piktogramm
@@ -90,11 +105,21 @@ func _build() -> void:
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override(&"separation", SPACING)
 	add_child(rows)
+	# Zeichen und Text der Auswahl teilen sich eine Zeile, damit die Leiste
+	# nicht höher wird (darüber liegt das Verstärkungsmenü).
+	var info_row := _add_row(rows)
+	info_row.custom_minimum_size.x = COLUMNS * BUTTON_SIZE + (COLUMNS - 1) * SPACING
+	_selection_icons = HBoxContainer.new()
+	_selection_icons.name = "SelectionIcons"
+	_selection_icons.add_theme_constant_override(&"separation", 2)
+	_selection_icons.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	info_row.add_child(_selection_icons)
 	_info = Label.new()
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_info.custom_minimum_size.x = COLUMNS * BUTTON_SIZE + (COLUMNS - 1) * SPACING
+	_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_info.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_info.add_theme_font_size_override(&"font_size", 13)
-	rows.add_child(_info)
+	info_row.add_child(_info)
 
 	var orders := _add_row(rows)
 	for spec: Array in [[&"move", "Ziel per Linksklick (sonst: Rechtsklick)"],
@@ -166,7 +191,10 @@ func get_button(id: StringName) -> Button:
 func _refresh() -> void:
 	var selection := _controller.get_selection()
 	var pending := _controller.get_pending_order()
-	_info.text = PENDING_HINTS.get(pending, "Auswahl: " + selection.describe())
+	var tanks := _selected_tanks()
+	_shown_tanks = tanks
+	_info.text = PENDING_HINTS.get(pending, "Auswahl: " + _describe(selection, tanks))
+	_show_selection_icons(selection, tanks)
 	for button in _all_buttons:
 		button.disabled = selection.is_empty()
 	var has_pioneers := false
@@ -177,3 +205,58 @@ func _refresh() -> void:
 		button.disabled = not has_pioneers
 	for kind: StringName in _pending_buttons:
 		(_pending_buttons[kind] as Button).set_pressed_no_signal(kind == pending)
+
+
+## Liefert die ausgewählten Panzer des Spielers (leer, solange es keinen
+## [TankController] gibt).
+func _selected_tanks() -> Array[Tank]:
+	var tanks: TankController = null
+	if is_inside_tree():
+		tanks = get_tree().get_first_node_in_group(TankController.GROUP) as TankController
+	return tanks.get_selection().get_tanks() if tanks else ([] as Array[Tank])
+
+
+## Beschreibt die Auswahl aus Trupps/Soldaten ([param selection]) und
+## Panzern ([param tanks]), z. B. "Schützentrupp 1 + Panzer IV".
+func _describe(selection: SelectionModel, tanks: Array[Tank]) -> String:
+	var parts: PackedStringArray = []
+	if not selection.is_empty():
+		parts.append(selection.describe())
+	if tanks.size() == 1:
+		parts.append(TankButton.short_name_of(tanks[0]))
+	elif tanks.size() > 1:
+		parts.append("%d Panzer" % tanks.size())
+	return " + ".join(parts) if not parts.is_empty() else selection.describe()
+
+
+## Zeigt die Zeichen der ausgewählten Trupps und Panzer (höchstens
+## [constant MAX_SELECTION_ICONS]); ohne Auswahl bleibt die Zeile leer.
+func _show_selection_icons(selection: SelectionModel, tanks: Array[Tank]) -> void:
+	for child in _selection_icons.get_children():
+		_selection_icons.remove_child(child)
+		child.queue_free()
+	var textures: Array[Texture2D] = []
+	for squad in selection.get_squads():
+		if is_instance_valid(squad):
+			textures.append(SquadIcon.texture_for(squad.get_type_id(), false))
+	for tank in tanks:
+		textures.append(TankButton.texture_for(TankButton.type_id_of(tank), false))
+	for texture in textures.slice(0, MAX_SELECTION_ICONS):
+		if texture == null:
+			continue
+		var rect := TextureRect.new()
+		rect.texture = texture
+		rect.custom_minimum_size = SELECTION_ICON_SIZE
+		rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_selection_icons.add_child(rect)
+	_selection_icons.visible = _selection_icons.get_child_count() > 0
+
+
+## Liefert die Zeichen, die gerade für die Auswahl gezeigt werden.
+func get_selection_textures() -> Array[Texture2D]:
+	var result: Array[Texture2D] = []
+	for child in _selection_icons.get_children():
+		result.append((child as TextureRect).texture)
+	return result

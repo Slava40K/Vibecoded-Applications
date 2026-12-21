@@ -1,13 +1,16 @@
-"""Trupp-Icons (Graphics-Modelling): weiß auf transparent, 80x56 (2x HUD-Größe 40x28).
-Rechteck = eigener Trupp, Raute = Feind, Zeichen angelehnt an militärische Kartensymbole.
+"""Trupp- und Panzer-Icons (Graphics-Modelling): weiß auf transparent, 80x56 (2x HUD-Größe 40x28).
+Rechteck = eigene Einheit, Raute = Feind, Zeichen angelehnt an militärische Kartensymbole.
+Panzer tragen das Zeichen der Panzertruppe (Kettenoval) und darin ihre Typbezeichnung.
 Aufruf: python3 make_icons.py <Zielordner> [Übersichtsbild]"""
 import sys, os
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 W, H = 80, 56
 WHITE = (255, 255, 255, 255)
 FILL = (255, 255, 255, 60)
 LW = 3
 KINDS = ["rifle", "assault", "mg", "at", "sniper", "pioneer", "elite", "recon"]
+# Panzer: Kennung aus TankTypes -> Beschriftung im Kettenoval.
+TANKS = {"panzer3": "III", "panzer4": "IV", "t34": "T-34"}
 
 def frame(d, hostile):
     if hostile:
@@ -69,18 +72,56 @@ def icon(kind, hostile):
     symbol(d, kind, r, hostile, WHITE, 0)
     return im
 
+def tank_icon(label, hostile):
+    """Panzer: Rahmen wie bei den Trupps, darin das Kettenoval der Panzertruppe
+    und die Typbezeichnung (leer = allgemeines Panzerzeichen)."""
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    frame(d, hostile)
+    if hostile:
+        box = (W * 0.24, H * 0.32, W * 0.76, H * 0.68)
+    else:
+        box = (12, 12, W - 13, H - 13)
+    d.rounded_rectangle(box, radius=(box[3] - box[1]) / 2, outline=WHITE, width=LW)
+    cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    h = (box[3] - box[1]) * (0.55 if hostile else 0.5)
+    lw = 2 if hostile else LW
+    if label in ("III", "IV"):
+        # Römische Ziffern als Striche: in HUD-Größe schärfer als Schrift.
+        gap = 5 if hostile else 7
+        top, bot = cy - h / 2, cy + h / 2
+        if label == "III":
+            for x in (cx - gap, cx, cx + gap):
+                d.line((x, top, x, bot), fill=WHITE, width=lw)
+        else:
+            x = cx - gap * 0.9
+            d.line((x, top, x, bot), fill=WHITE, width=lw)
+            v = gap * 0.7
+            d.line((cx + v * 0.4 - v, top, cx + v * 0.4, bot, cx + v * 0.4 + v, top), fill=WHITE, width=lw, joint="curve")
+    elif label:
+        font = ImageFont.load_default(size=12 if hostile else 17)
+        d.text((cx, cy + 1), label, fill=WHITE, font=font, anchor="mm", stroke_width=1, stroke_fill=WHITE)
+    return im
+
 out = sys.argv[1]
 for kind in KINDS:
     for hostile in (False, True):
         icon(kind, hostile).save(os.path.join(out, "squad_%s_%s.png" % (kind, "hostile" if hostile else "friendly")))
 icon("rifle", False).save(os.path.join(out, "squad_friendly.png"))
 icon("rifle", True).save(os.path.join(out, "squad_hostile.png"))
+for kind, label in TANKS.items():
+    for hostile in (False, True):
+        tank_icon(label, hostile).save(os.path.join(out, "tank_%s_%s.png" % (kind, "hostile" if hostile else "friendly")))
+tank_icon("", False).save(os.path.join(out, "tank_friendly.png"))
+tank_icon("", True).save(os.path.join(out, "tank_hostile.png"))
 if len(sys.argv) > 2:
-    sheet = Image.new("RGBA", (W * 8 + 90, H * 2 + 30), (60, 66, 52, 255))
-    for i, kind in enumerate(KINDS):
-        for j, hostile in enumerate((False, True)):
-            im = icon(kind, hostile)
-            tint = Image.new("RGBA", im.size, (120, 170, 255, 255) if not hostile else (255, 110, 100, 255))
-            tint.putalpha(im.getchannel("A"))
-            sheet.alpha_composite(tint, (10 + i * (W + 10), 10 + j * (H + 10)))
+    sheet = Image.new("RGBA", (W * 8 + 90, H * 4 + 50), (60, 66, 52, 255))
+    cells = [(i, j, icon(kind, hostile)) for i, kind in enumerate(KINDS) for j, hostile in enumerate((False, True))]
+    cells += [(i, 2 + j, tank_icon(label, hostile)) for i, label in enumerate(list(TANKS.values()) + [""])
+              for j, hostile in enumerate((False, True))]
+    for i, j, im in cells:
+        hostile = j % 2 == 1
+        tint = Image.new("RGBA", im.size, (120, 170, 255, 255) if not hostile else (255, 110, 100, 255))
+        tint.putalpha(im.getchannel("A"))
+        sheet.alpha_composite(tint, (10 + i * (W + 10), 10 + j * (H + 10)))
     sheet.resize((sheet.width * 2, sheet.height * 2), Image.NEAREST).save(sys.argv[2])

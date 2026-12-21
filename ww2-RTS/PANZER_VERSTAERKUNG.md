@@ -45,7 +45,7 @@ Diese Notiz ist für den anderen Rechner und für die anderen Agenten gedacht. S
 
 ## Offen
 
-- Die Befehlsleiste und die Truppleiste unten kennen keine Panzer. Panzer werden nur per Maus ausgewählt.
+- Panzer haben jetzt eigene Zeichen (`assets/ui/icons/tank_<typ>_friendly.png` / `_hostile.png`, erzeugt von `tools/icon_gen/make_icons.py`): Jeder eigene Panzer steht mit Zeichen und Kurznamen in der Truppleiste unten links (unter den Trupps, Klick wählt ihn, `TankButton`), und die Befehlsleiste zeigt Zeichen und Namen der ausgewählten Trupps und Panzer. Die Knöpfe der Befehlsleiste befehligen aber weiterhin nur Trupps; Panzer haben keine Zifferntaste.
 - Die KI-Panzer greifen nicht gezielt an und ziehen sich nicht zurück; sie halten vor der Flagge und schießen auf alles in Reichweite.
 - Infanterie kann Panzern noch nichts anhaben, auch Panzerfaust und PTRD-41 nicht (der Anschluss `Tank.receive_shell` ist da, siehe `PANZER_KAMPF.md`). Panzer bekämpfen sich bisher nur gegenseitig.
 - Kein eigener Klang beim Eintreffen eines Panzers.
