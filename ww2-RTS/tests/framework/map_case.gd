@@ -71,10 +71,23 @@ func player_squads() -> Array[Squad]:
 	return SquadRegistry.get_player_squads()
 
 
+## Trupps des Gegners, die die KI führt. Die festen Besatzungen der
+## Feldquartiere (seit 22.12.2026, [method Squad.is_garrison]) zählen nicht
+## dazu: Sie sind auf beiden Seiten nicht vom Spieler gesteuert und stehen in
+## [method garrison_squads].
 func enemy_squads() -> Array[Squad]:
 	var result: Array[Squad] = []
 	for s in SquadRegistry.get_all():
-		if not s.is_player_controlled():
+		if not s.is_player_controlled() and not s.is_garrison():
+			result.append(s)
+	return result
+
+
+## Feste Besatzungen (an den Feldquartieren) beider Seiten.
+func garrison_squads() -> Array[Squad]:
+	var result: Array[Squad] = []
+	for s in SquadRegistry.get_all():
+		if s.is_garrison():
 			result.append(s)
 	return result
 

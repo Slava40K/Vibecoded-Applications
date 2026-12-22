@@ -37,7 +37,8 @@ func test_setup_wires_score_panel_and_fog() -> void:
 	var rules := _setup().get_node_or_null(^"ConquestRules") as ConquestRules
 	assert_not_null(rules, "Spielregeln angelegt")
 	if rules:
-		assert_eq(rules.score_to_win, 1000.0, "1000 Siegpunkte")
+		# Seit 22.12.2026 keine Siegpunkte mehr: Die Runde entscheidet das Feldquartier.
+		assert_true(rules.has_headquarters(), "Spielregeln kennen die Feldquartiere")
 	var panel := scene.get_node_or_null(^"HUD/ReinforcementPanel") as ReinforcementPanel
 	assert_not_null(panel, "Verstärkungsmenü angelegt")
 	if panel:

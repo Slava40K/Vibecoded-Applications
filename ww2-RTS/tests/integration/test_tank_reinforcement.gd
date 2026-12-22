@@ -41,8 +41,7 @@ func _reinforcements(player: Faction.Id = GERMAN) -> ReinforcementManager:
 	sandbox.add_child(_units)
 	_manager = ReinforcementManager.new()
 	_manager.setup(_units, player)
-	_manager.base_points_per_second = 0.0
-	_manager.points_per_flag = 0.0
+	_manager.income_rule = FlagIncomeRule.new(0.0, 0.0)  # kein Ertrag (seit 22.12.2026 über die Ertragsregel)
 	sandbox.add_child(_manager)
 	_manager.set_spawn_points(GERMAN, [[PLAYER_SPAWN, Vector3(0, 0, -1)]])
 	_manager.set_spawn_points(SOVIET, [[ENEMY_SPAWN, Vector3(0, 0, 1)]])
@@ -287,14 +286,16 @@ func test_pending_tank_lets_a_side_recover() -> void:
 	assert_true(manager.can_recover(SOVIET), "Panzer unterwegs")
 
 
-func test_score_to_win_is_doubled_to_1000() -> void:
+## Spezifikation geändert am 22.12.2026 (konzepte/field_hq.md, Entscheidung des
+## Nutzers): Siegpunkte gibt es nicht mehr, also auch kein Ziel von 1000.
+func test_victory_points_are_gone() -> void:
 	var rules := ConquestRules.new()
-	assert_eq(rules.score_to_win, 1000.0, "ConquestRules: 1000 Punkte")
+	assert_false(&"score_to_win" in rules, "ConquestRules kennt kein Punkteziel mehr")
 	rules.free()
 	var setup := GameSetup.new()
-	assert_eq(setup.score_to_win, 1000.0, "GameSetup: 1000 Punkte")
+	assert_false(&"score_to_win" in setup, "GameSetup kennt kein Punkteziel mehr")
 	setup.free()
-	assert_true(HelpPanel.HELP_TEXT.contains("1000 Siegpunkte gewinnen"), "Hilfetext nennt 1000 Punkte")
+	assert_false(HelpPanel.HELP_TEXT.contains("Siegpunkt"), "Hilfetext nennt keine Siegpunkte mehr")
 
 
 # ================================================================ Gegner-KI

@@ -83,8 +83,8 @@ func test_rules_and_hud_are_wired_to_the_flag() -> void:
 	var rules := _setup().get_node_or_null(^"ConquestRules") as ConquestRules
 	assert_not_null(rules, "ConquestRules angelegt")
 	if rules:
-		assert_eq(rules.score_to_win, _setup().score_to_win, "Punkte zum Sieg aus GameSetup")
-		assert_eq(rules.score_to_win, 1000.0, "1000 Punkte (Hilfetext, 21.12.2026 verdoppelt)")
+		# Seit 22.12.2026 keine Siegpunkte mehr: Die Runde entscheidet das Feldquartier.
+		assert_true(rules.has_headquarters(), "Spielregeln kennen die Feldquartiere")
 		assert_false(rules.is_over(), "Runde läuft")
 	var hud := scene.get_node_or_null(^"HUD/ObjectiveHud") as ObjectiveHud
 	assert_not_null(hud, "Anzeige oben in der Mitte")

@@ -1,9 +1,14 @@
 extends "res://tests/framework/integration_case.gd"
 ## Runde 6: Spielmodus "Flagge halten" ohne Karte.
 ## [CapturePoint] (Eroberung, umkämpft, neutralisieren, Zählung echter Soldaten),
-## [ConquestRules] (Punkte, Sieg nach Punkten oder durch Ausschalten) und die
+## [ConquestRules] (Sieg durch Ausschalten, Unentschieden) und die
 ## Anzeige [ObjectiveHud]. Spezifikation: Klassenbeschreibungen in
-## scripts/objectives und HELP_TEXT ("allein im Umkreis von 15 m", seit 21.12.2026 1000 Punkte).
+## scripts/objectives und HELP_TEXT ("allein im Umkreis von 15 m").
+##
+## Spezifikation geändert am 22.12.2026 (konzepte/field_hq.md, Entscheidung des
+## Nutzers): Siegpunkte gibt es nicht mehr. Die Tests zu Punktestand und Sieg
+## nach Punkten sind deshalb entfallen; Feldquartier, Ertrag und die neuen
+## Texte der Ende-Anzeige prüft integration/test_field_hq.gd.
 
 var _point: CapturePoint
 var _rules: ConquestRules
@@ -31,9 +36,8 @@ func _flag(position: Vector3 = Vector3.ZERO, counting: bool = false) -> CaptureP
 	return _point
 
 
-func _rules_node(score_to_win: float = 300.0) -> ConquestRules:
+func _rules_node() -> ConquestRules:
 	_rules = ConquestRules.new()
-	_rules.score_to_win = score_to_win
 	sandbox.add_child(_rules)
 	return _rules
 
@@ -224,51 +228,6 @@ func test_both_factions_inside_contest_the_flag() -> void:
 
 # --- ConquestRules ----------------------------------------------------------------------
 
-func test_score_ends_match_once_at_score_to_win() -> void:
-	var rules := _rules_node(10.0)
-	var ended := watch(rules.match_ended)
-	var global := watch(GameEvents.match_ended)
-	rules.add_score(Faction.Id.SOVIET, 9.5)
-	assert_false(rules.is_over(), "9.5 von 10: läuft")
-	assert_eq(rules.get_winner(), -1, "kein Sieger")
-	rules.add_score(Faction.Id.SOVIET, 3.0)
-	assert_true(rules.is_over(), "Ziel erreicht")
-	assert_eq(rules.get_winner(), Faction.Id.SOVIET, "Sowjets gewinnen")
-	assert_eq(rules.get_score(Faction.Id.SOVIET), 10.0, "Punkte begrenzt auf das Ziel")
-	assert_eq(ended.args, [[Faction.Id.SOVIET, &"score"]], "match_ended mit Grund score")
-	assert_eq(global.count, 1, "GameEvents.match_ended einmal")
-	rules.add_score(Faction.Id.GERMAN, 50.0)
-	assert_eq(rules.get_score(Faction.Id.GERMAN), 0.0, "nach dem Ende keine Punkte mehr")
-	assert_eq(ended.count, 1, "kein zweites Ende")
-
-
-func test_default_score_to_win_is_1000() -> void:
-	# 21.12.2026: auf Wunsch des Nutzers verdoppelt (vorher 500, davor 300).
-	var rules := ConquestRules.new()
-	assert_eq(rules.score_to_win, 1000.0, "1000 Punkte (Hilfetext)")
-	assert_eq(rules.points_per_second, 1.0, "1 Punkt je Sekunde")
-	rules.free()
-
-
-func test_held_flag_earns_one_point_per_second() -> void:
-	var p := _flag()
-	_hold(1, 0, 20.0)
-	var rules := _rules_node()
-	await wait_seconds(3.0)
-	assert_between(rules.get_score(Faction.Id.GERMAN), 2.9, 3.1, "3 s gehalten = 3 Punkte")
-	assert_eq(rules.get_score(Faction.Id.SOVIET), 0.0, "Gegner bekommt nichts")
-	assert_eq(p.get_owner_faction(), Faction.Id.GERMAN, "Vorbedingung: deutsch")
-
-
-func test_neutral_or_half_taken_flag_earns_nothing() -> void:
-	_flag()
-	_hold(0, 1, 15.0)
-	var rules := _rules_node()
-	await wait_seconds(2.0)
-	assert_eq(rules.get_score(Faction.Id.SOVIET), 0.0, "Fortschritt ohne Halten zählt nicht")
-	assert_eq(rules.get_score(Faction.Id.GERMAN), 0.0, "neutral: niemand punktet")
-
-
 func test_elimination_wins_the_match() -> void:
 	var rules := _rules_node()
 	var ended := watch(rules.match_ended)
@@ -330,23 +289,14 @@ func test_hud_shows_flag_state() -> void:
 	assert_eq(hud._control_bar.value, -1.0, "Balken zeigt die Kontrolle")
 
 
-func test_hud_scores_mark_the_player() -> void:
-	var hud := _hud_for(Faction.Id.SOVIET)
-	_rules.add_score(Faction.Id.SOVIET, 42.7)
-	hud._refresh()
-	var own: Label = hud._score_labels[Faction.Id.SOVIET]
-	var other: Label = hud._score_labels[Faction.Id.GERMAN]
-	assert_eq(own.text, "Sowjetisch (du): 42 / 300", "eigener Stand")
-	assert_eq(other.text, "Deutsch: 0 / 300", "Gegner")
-	assert_eq(hud.get_child(1 + 1), own, "eigene Partei steht oben")
-
-
 func test_hud_end_panel_texts() -> void:
+	# Texte nach dem Stand vom 22.12.2026: kein Sieg nach Punkten mehr, dafür
+	# das Feldquartier; die Gründe heißen wie in ObjectiveHud.end_text.
 	var cases := [
-		[Faction.Id.GERMAN, Faction.Id.GERMAN, &"score", "Sieg!", "Punktestand erreicht"],
-		[Faction.Id.GERMAN, Faction.Id.SOVIET, &"score", "Niederlage", "Punktestand erreicht"],
-		[Faction.Id.GERMAN, Faction.Id.GERMAN, &"elimination", "Sieg!", "alle Gegner ausgeschaltet"],
-		[Faction.Id.GERMAN, Faction.Id.SOVIET, &"elimination", "Niederlage", "alle eigenen Soldaten gefallen"],
+		[Faction.Id.GERMAN, Faction.Id.GERMAN, &"hq_captured", "Sieg!", "feindliches Feldquartier eingenommen"],
+		[Faction.Id.GERMAN, Faction.Id.SOVIET, &"hq_captured", "Niederlage", "eigenes Feldquartier verloren"],
+		[Faction.Id.GERMAN, Faction.Id.GERMAN, &"elimination", "Sieg!", "Gegner ausgeschaltet"],
+		[Faction.Id.GERMAN, Faction.Id.SOVIET, &"elimination", "Niederlage", "alle Soldaten gefallen"],
 	]
 	for c: Array in cases:
 		var hud := _hud_for(c[0])
@@ -364,7 +314,7 @@ func test_hud_end_panel_texts() -> void:
 
 func test_hud_reacts_to_real_match_end() -> void:
 	var hud := _hud_for(Faction.Id.GERMAN)
-	_rules.add_score(Faction.Id.GERMAN, 300.0)
+	_rules._end(Faction.Id.GERMAN, ConquestRules.REASON_ELIMINATION)
 	var paused := get_tree().paused
 	get_tree().paused = false
 	assert_true(paused, "Rundenende hält das Spiel an")
@@ -389,16 +339,6 @@ func test_both_sides_wiped_out_at_once_is_a_draw() -> void:
 	assert_eq(ConquestRules.NO_WINNER, -1, "NO_WINNER = −1 (Vertrag mit HUD und Ton)")
 	assert_eq(ended.args, [[ConquestRules.NO_WINNER, &"draw"]], "match_ended(−1, draw), nur einmal")
 	assert_eq(global.count, 1, "GameEvents.match_ended einmal")
-
-
-func test_no_points_after_a_draw() -> void:
-	var rules := _rules_node(10.0)
-	var ended := watch(rules.match_ended)
-	rules._end(ConquestRules.NO_WINNER, &"draw")
-	rules.add_score(Faction.Id.GERMAN, 50.0)
-	assert_eq(rules.get_score(Faction.Id.GERMAN), 0.0, "nach dem Unentschieden keine Punkte")
-	assert_eq(ended.count, 1, "kein zweites Ende durch Punkte")
-	assert_eq(rules.get_winner(), ConquestRules.NO_WINNER, "bleibt unentschieden")
 
 
 func test_hud_shows_draw() -> void:

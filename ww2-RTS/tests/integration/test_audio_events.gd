@@ -371,7 +371,7 @@ func test_flag_and_match_events_from_the_player_view() -> void:
 	GameEvents.flag_captured.emit(CapturePoint.NEUTRAL, Vector3.ZERO)
 	GameEvents.flag_contested.emit(true, Vector3.ZERO)
 	GameEvents.flag_contested.emit(false, Vector3.ZERO)
-	GameEvents.match_ended.emit(Faction.Id.SOVIET, &"score")
+	GameEvents.match_ended.emit(Faction.Id.SOVIET, &"hq_captured")
 	GameEvents.match_ended.emit(Faction.Id.GERMAN, &"elimination")
 	for signal_name: StringName in GameEventSoundMapper._BINDINGS:
 		GameEvents.disconnect(signal_name, Callable(mapper, GameEventSoundMapper._BINDINGS[signal_name]))
