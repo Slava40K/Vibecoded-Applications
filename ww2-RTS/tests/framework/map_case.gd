@@ -3,6 +3,8 @@ extends "res://tests/framework/test_case.gd"
 ## Die Karte wird einmal pro Suite geladen (Wegfindung braucht einige Sekunden).
 
 const MAP_PATH: String = "res://scenes/maps/test_map.tscn"
+## Höchste Wartezeit auf die Wegfindung in Millisekunden Echtzeit.
+const NAV_TIMEOUT_MSEC: int = 120 * 1000
 
 var scene: Node
 var nav_frames: int = -1
@@ -23,8 +25,13 @@ func before_all() -> void:
 	get_tree().current_scene = scene
 	await wait_frames(5)
 	var nav: NavRegion = scene.get_node("Navigation")
+	# In Echtzeit warten, nicht in Bildern: Das Backen läuft in Hintergrund-Threads nach der
+	# Uhr, mit --fixed-fps laufen die Bilder aber schneller als die Uhr. Auf der leeren
+	# Testmap sind es über 1000 Bilder je Sekunde, seit der Bodenbewuchs schneller steht
+	# (Leistungsrunde 22.12.); 7200 Bilder waren dort vor dem Ende des Backens vorbei.
 	var t := 0
-	while not nav.is_nav_ready and t < 60 * 120:
+	var deadline := Time.get_ticks_msec() + NAV_TIMEOUT_MSEC
+	while not nav.is_nav_ready and Time.get_ticks_msec() < deadline:
 		await get_tree().physics_frame
 		t += 1
 	nav_frames = t if nav.is_nav_ready else -1
