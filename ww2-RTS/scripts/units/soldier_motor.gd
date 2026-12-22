@@ -40,6 +40,10 @@ const STALL_TIMEOUT: float = 6.0
 const PROGRESS_STEP: float = 0.5
 ## Bis zu dieser Restentfernung (m) zählt ein Stillstand als Ankunft.
 const STALL_ARRIVE_DISTANCE: float = 3.0
+## Ändert sich das Navigationsnetz (z. B. nach einem umgestürzten Baum),
+## rechnen höchstens so viele Soldaten je Physikschritt ihren Weg neu; die
+## übrigen folgen so lange ihrem bisherigen Weg (siehe [method _may_update_agent]).
+const REPATHS_PER_STEP: int = 4
 
 ## Wegfindungs-Agent des Soldaten (Kindknoten des Soldaten).
 var _agent: NavigationAgent3D
@@ -60,6 +64,14 @@ var _navigation_seen: bool = false
 ## Soldat darin gerade zuläuft (siehe [method _steering_point]).
 var _path: PackedVector3Array = PackedVector3Array()
 var _path_index: int = 0
+## [code]true[/code], wenn der Agent einen neuen Pfad hat, den [member _path]
+## noch nicht kennt (gemeldet über [signal NavigationAgent3D.path_changed]).
+var _path_dirty: bool = true
+## [code]false[/code], solange der Agent keinen Pfad hat (dann geht es direkt zum Ziel).
+var _agent_has_path: bool = false
+## Stand des Navigationsnetzes (Zähler des NavigationServers), den der Agent
+## zuletzt gesehen hat; -1 = neues Ziel, der erste Weg wird sofort gerechnet.
+var _map_iteration: int = -1
 ## Bisherige Befreiungsversuche für das aktuelle Ziel.
 var _recoveries: int = 0
 ## Restzeit (s) des laufenden Zurückweichens.
@@ -68,11 +80,17 @@ var _backoff_time: float = 0.0
 var _best_distance: float = INF
 var _stall_time: float = 0.0
 
+## Physikschritt, für den [member _repaths_left] gilt.
+static var _repath_frame: int = -1
+## In diesem Physikschritt noch erlaubte Neuberechnungen nach einer Netzänderung.
+static var _repaths_left: int = 0
+
 
 ## Erzeugt den Motor für [param body] mit dem Wegfindungs-Agenten [param agent].
 func _init(body: CharacterBody3D, agent: NavigationAgent3D) -> void:
 	_body = body
 	_agent = agent
+	_agent.path_changed.connect(_on_path_changed)
 
 
 ## Setzt ein neues Ziel und beginnt die Fahrt.
@@ -85,6 +103,8 @@ func set_destination(destination: Vector3) -> void:
 	_recoveries = 0
 	_backoff_time = 0.0
 	_path = PackedVector3Array()
+	_path_dirty = true
+	_map_iteration = -1
 	_agent.target_position = destination
 
 
@@ -159,17 +179,58 @@ func compute_velocity(delta: float, max_speed: float) -> Vector3:
 ## hochliegenden Wegpunkt stehen. Ein Wegpunkt gilt als erreicht, wenn er
 ## waagerecht näher als [constant CORNER_REACH] ist oder der Soldat schon über
 ## ihn hinaus ist (gemessen in Richtung des Wegstücks, das zu ihm führt).
+## Der Pfad wird nur vom Agenten geholt, wenn dieser einen neuen gemeldet hat,
+## statt ihn in jedem Physikschritt zu kopieren und Punkt für Punkt zu vergleichen.
 func _steering_point() -> Vector3:
-	_agent.get_next_path_position()  # hält den Pfad des Agenten aktuell
-	var path := _agent.get_current_navigation_path()
-	if path.is_empty():
+	if _may_update_agent():
+		_agent.get_next_path_position()  # hält den Pfad des Agenten aktuell
+	if _path_dirty:
+		_path_dirty = false
+		var path := _agent.get_current_navigation_path()
+		_agent_has_path = not path.is_empty()
+		if _agent_has_path and path != _path:
+			_path = path
+			_path_index = mini(1, path.size() - 1)
+	if not _agent_has_path:
 		return _destination
-	if path != _path:
-		_path = path
-		_path_index = mini(1, path.size() - 1)
 	while _path_index < _path.size() - 1 and _is_waypoint_reached(_path_index):
 		_path_index += 1
 	return _path[_path_index]
+
+
+## Der Agent hat einen neuen Pfad berechnet.
+func _on_path_changed() -> void:
+	_path_dirty = true
+
+
+## Darf der Agent in diesem Physikschritt seinen Pfad auffrischen?
+##
+## Nach jeder Änderung des Navigationsnetzes rechnet ein Agent seinen Weg beim
+## nächsten Auffrischen neu. Auf der großen Karte kostet das rund 2 ms je
+## Soldat; täten es alle Laufenden im selben Schritt, stünde das Bild für
+## über 100 ms. Deshalb kommen nach einer Netzänderung nur
+## [constant REPATHS_PER_STEP] Soldaten je Schritt an die Reihe. Wer wartet,
+## läuft auf seinem bisherigen Weg weiter (höchstens einige Zehntelsekunden).
+## Ein neues Ziel wird immer sofort gerechnet.
+func _may_update_agent() -> bool:
+	var iteration := NavigationServer3D.map_get_iteration_id(_agent.get_navigation_map())
+	if iteration != _map_iteration and _map_iteration != -1 and not _take_repath_slot():
+		return false
+	_map_iteration = iteration
+	return true
+
+
+## Vergibt einen der [constant REPATHS_PER_STEP] Plätze dieses Physikschritts;
+## [code]false[/code], wenn alle vergeben sind.
+static func _take_repath_slot() -> bool:
+	var frame := Engine.get_physics_frames()
+	if frame != _repath_frame:
+		_repath_frame = frame
+		_repaths_left = REPATHS_PER_STEP
+	if _repaths_left <= 0:
+		return false
+	_repaths_left -= 1
+	return true
 
 
 ## Befreiungsversuch: Der Soldat läuft kurz zum vorigen Wegpunkt zurück und

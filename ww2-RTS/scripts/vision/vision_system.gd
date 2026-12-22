@@ -51,8 +51,25 @@ func set_detection_model(model: DetectionModel) -> void:
 ## Liefert [code]true[/code], wenn ein Trupp der Partei [param faction] den
 ## Soldaten [param soldier] gerade sieht (Grundlage für den Nebel des Krieges).
 func is_known_to_faction(soldier: Soldier, faction: Faction.Id) -> bool:
+	return is_known_in(soldier, knowledge_of_faction(faction))
+
+
+## Liefert die Lagebilder aller Trupps der Partei [param faction]. Wer im
+## selben Bild viele Soldaten prüft (Nebel des Krieges, Trupp-Icons), holt sie
+## einmal und fragt dann [method is_known_in], statt die Trupps für jeden
+## Soldaten neu zusammenzusuchen.
+func knowledge_of_faction(faction: Faction.Id) -> Array[SquadKnowledge]:
+	var result: Array[SquadKnowledge] = []
 	for squad in SquadRegistry.get_squads_of(faction):
-		if squad.get_knowledge().is_current(soldier, _now):
+		result.append(squad.get_knowledge())
+	return result
+
+
+## Liefert [code]true[/code], wenn eines der Lagebilder [param knowledge]
+## (aus [method knowledge_of_faction]) den Soldaten [param soldier] gerade sieht.
+func is_known_in(soldier: Soldier, knowledge: Array[SquadKnowledge]) -> bool:
+	for view in knowledge:
+		if view.is_current(soldier, _now):
 			return true
 	return false
 
@@ -91,21 +108,32 @@ func _scan(viewer: Soldier) -> void:
 	var knowledge := squad.get_knowledge()
 	var eye := LineOfSight.eye_of(viewer)
 	var viewer_peek := LineOfSight.peek_radius_of(viewer)
+	var here := viewer.global_position
+	# Weiter als diese Grenze (mal Faktor der Trupptypen) reicht keine Sicht:
+	# Solche Ziele kosten nur einen Entfernungsvergleich.
+	var limit := _model.reach_limit()
+	var viewer_type := viewer.get_squad_type()
 	for other in SquadRegistry.get_all():
 		if other.get_faction() == viewer.get_faction():
 			continue
+		# Alle Soldaten eines Trupps haben denselben Trupptyp, der Faktor gilt
+		# also für den ganzen Trupp.
+		var factor := _type_factor(viewer_type, other.get_squad_type())
+		var cutoff := limit * factor
 		for target in other.alive_soldiers():
-			if _sees(viewer, target, knowledge, eye, viewer_peek) and knowledge.report_seen(target, _now):
+			if here.distance_to(target.global_position) > cutoff:
+				continue
+			if _sees(viewer, target, knowledge, eye, viewer_peek, factor) and knowledge.report_seen(target, _now):
 				GameEvents.enemy_spotted.emit(squad, target, target.global_position)
 
 
 ## Liefert [code]true[/code], wenn [param viewer] das [param target] bei dieser
 ## Prüfung sieht: bereits entdeckte Ziele werden verfolgt, solange die
 ## Sichtlinie besteht; neue Ziele werden ausgewürfelt.
-func _sees(viewer: Soldier, target: Soldier, knowledge: SquadKnowledge, eye: Vector3, viewer_peek: float) -> bool:
+func _sees(viewer: Soldier, target: Soldier, knowledge: SquadKnowledge, eye: Vector3, viewer_peek: float, factor: float) -> bool:
 	# Trupptypen: Späher sehen weiter, Getarnte werden später entdeckt. Beides
 	# wirkt wie eine kürzere bzw. längere Entfernung (auch auf die Obergrenze).
-	var distance := viewer.global_position.distance_to(target.global_position) / _range_factor(viewer, target)
+	var distance := viewer.global_position.distance_to(target.global_position) / factor
 	var tracking := knowledge.is_current(target, _now)
 	var reach := _model.tracking_reach(target) if tracking else _model.max_reach(target)
 	if distance > reach:
@@ -118,14 +146,13 @@ func _sees(viewer: Soldier, target: Soldier, knowledge: SquadKnowledge, eye: Vec
 	return tracking or _rng.randf() < _model.detection_chance(distance, target, visibility)
 
 
-## Liefert den Faktor auf die Sichtweite von [param viewer] auf [param target]
-## aus den Trupptypen ([member SquadType.spotting] × [member SquadType.concealment]).
-static func _range_factor(viewer: Soldier, target: Soldier) -> float:
+## Liefert den Faktor auf die Sichtweite eines Soldaten vom Trupptyp
+## [param viewer_type] auf einen vom Trupptyp [param target_type]
+## ([member SquadType.spotting] × [member SquadType.concealment]; ohne Typ 1).
+static func _type_factor(viewer_type: SquadType, target_type: SquadType) -> float:
 	var factor := 1.0
-	var viewer_type := viewer.get_squad_type()
 	if viewer_type:
 		factor *= viewer_type.spotting
-	var target_type := target.get_squad_type()
 	if target_type:
 		factor *= target_type.concealment
 	return maxf(factor, 0.05)

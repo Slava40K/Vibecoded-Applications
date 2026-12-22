@@ -174,8 +174,9 @@ func _anchor_of(squad: Squad) -> Variant:
 	if squad.is_player_controlled():
 		members = squad.attached_soldiers()  # eigenständige Soldaten zeigen ihren Ring
 	else:
+		var knowledge := VisionService.knowledge_of_faction(viewer)
 		for soldier in squad.alive_soldiers():
-			if VisionService.is_known_to_faction(soldier, viewer):
+			if VisionService.is_known_in(soldier, knowledge):
 				members.append(soldier)
 	if members.is_empty():
 		return null

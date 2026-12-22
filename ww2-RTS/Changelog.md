@@ -2,6 +2,30 @@
 
 Alle Änderungen, die auf GitHub gepusht werden, neueste zuerst.
 
+## 22.12.2026: Leistung
+
+Das Spiel rechnet je Bild etwa halb so lange wie vorher, und die großen Ruckler sind weg. Spielregeln sind unverändert.
+
+Gemessen ohne Fenster mit 104 Soldaten und 4 Panzern, alter und neuer Stand gleichzeitig nebeneinander:
+
+| Lage | vorher | nachher |
+|---|---|---|
+| Rundenbeginn | 11,5 ms je Bild | 3,1 ms |
+| stehende Truppen | 22,5 ms | 6,9 ms |
+| Marsch | 23,8 ms | 11,4 ms |
+| Gefecht | 21,0 ms | 12,0 ms |
+| Gefecht, längstes Bild | 151 ms | 60 ms |
+| umstürzende Bäume, längstes Bild | 253 ms | 77 ms |
+
+- Grafik: Der Grabenausbau (Bretter, Sandsäcke, Draht) wird je 50-m-Kachel gezeichnet statt immer für die ganze Karte. Mit Blick aufs Dorf sind es 3,6 statt 14,0 Mio. Dreiecke je Bild. Das Bild ist dasselbe.
+- Fällt ein Baum oder Zaun, liest die Wegfindung nur noch die Umgebung neu ein statt die ganze Karte, und die Soldaten rechnen ihre Wege danach verteilt über mehrere Bilder neu.
+- Soldaten halten über ein Raster Abstand statt durch Vergleich mit allen anderen. Wer steht, spart den Bewegungsschritt. Wer nicht im Bild ist, wird seltener animiert.
+- Das Sichtsystem überspringt Ziele außer Reichweite, Nebel und Icons holen die Lagebilder einmal je Bild.
+- Die Geländehöhe wird über das Kachelverzeichnis gefunden. Das beschleunigt Bodenbewuchs und Kamera.
+- Das Verstärkungsmenü frischt zehnmal je Sekunde auf statt in jedem Bild. Seine Zahlen laufen deshalb in Zehntelsekunden weiter.
+- Neu: Messlauf `tests/perf/perf_bench.tscn` mit Anleitung in `tests/perf/README.md`, 18 neue Tests.
+- Nicht gemessen ist, wie viele Bilder je Sekunde eine echte Grafikkarte jetzt schafft. Offene Möglichkeiten, vor allem bei den Schatten, stehen in `HANDOFF.md`.
+
 ## 22.12.2026: Clean-up des Repositorys
 
 Am Spiel ändert sich nichts. Entfernt ist nur, was nicht mehr gebraucht wird (568 Dateien aus Sicherungen und Altlasten, dazu alte Tests und Dokumente).

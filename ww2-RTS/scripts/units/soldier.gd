@@ -75,6 +75,18 @@ const MUZZLE_FORWARD: float = 0.7
 ## Er bewegt sich nie wieder, und das Gelände ändert sich nicht. Spart bei
 ## vielen Toten Rechenzeit.
 const CORPSE_REST_TIME: float = 2.0
+## Ruhig stehende Soldaten bewegen ihren Körper nur in jedem so vielten
+## Physikschritt (siehe [method _may_rest]).
+const REST_CHECK_INTERVAL: int = 6
+## Näher als so viele Meter an einem Panzer ruht kein Soldat (der Panzer kann
+## ihn schieben).
+const TANK_WAKE_DISTANCE: float = 12.0
+## Soldaten außerhalb des Bilds werden nur in jedem so vielten Physikschritt
+## animiert (siehe [method _pose_is_due]).
+const UNSEEN_POSE_INTERVAL: int = 4
+## So viele Meter neben dem Bild gilt ein Soldat noch als sichtbar (sein
+## Schatten und ausgestreckte Glieder ragen ins Bild).
+const VIEW_MARGIN: float = 4.0
 
 ## Partei des Soldaten.
 var _faction: Faction.Id = Faction.Id.GERMAN
@@ -123,6 +135,19 @@ var _model: SoldierModel
 var _ring: SelectionRing
 ## Befohlene Blickrichtung (waagerecht, normiert).
 var _ordered_facing: Vector3 = Vector3.FORWARD
+## [code]true[/code], wenn der Körper im letzten ausgeführten Bewegungsschritt
+## ohne eigene Bewegung auf dem Boden stand (Voraussetzung für [method _may_rest]).
+var _at_rest: bool = false
+## Versatz dieses Soldaten für alles, was nur in jedem n-ten Physikschritt
+## läuft, damit nicht alle Soldaten im selben Schritt an der Reihe sind.
+var _frame_slot: int = 0
+## Seit der letzten Animation des Modells vergangene Zeit (s).
+var _pose_delta: float = 0.0
+
+## Physikbild, für das [member _tank_spots] gilt.
+static var _tank_spots_frame: int = -1
+## Orte aller fahrbereiten Panzer in diesem Physikbild.
+static var _tank_spots: PackedVector3Array = PackedVector3Array()
 ## Rennt der Soldat gerade zu seinem Ziel? Gilt bis zur Ankunft.
 var _running: bool = false
 ## Eigener Feuerbefehl, der den des Trupps überstimmt (Einzelbefehl):
@@ -178,6 +203,7 @@ func get_squad_type() -> SquadType:
 func _ready() -> void:
 	assert(_weapon != null, "Soldier wurde nicht über eine FactionFactory erzeugt.")
 	_join_fight()
+	_frame_slot = absi(get_instance_id() % 60)
 
 	_build_collision()
 	_motor = SoldierMotor.new(self, _build_navigation_agent())
@@ -734,7 +760,10 @@ func get_cover_reservation() -> CoverReservation:
 # ================================================================ Ablauf
 
 ## Physikschritt: Zustand fragen, kämpfen, Haltung bestimmen, drehen,
-## bewegen, Modell animieren.
+## bewegen, Modell animieren. Wer ruhig steht, bewegt seinen Körper nur in
+## jedem [constant REST_CHECK_INTERVAL]-ten Schritt ([method _may_rest]); wer
+## nicht im Bild ist, wird nur in jedem [constant UNSEEN_POSE_INTERVAL]-ten
+## Schritt animiert ([method _pose_is_due]).
 func _physics_process(delta: float) -> void:
 	var state := _states.get_current()
 	var desired := state.physics_update(delta)
@@ -760,14 +789,71 @@ func _physics_process(delta: float) -> void:
 	var stance := _posture.resolve(automatic, is_alive() and _combat.is_pinned(), _running and moving)
 
 	_turn_towards(desired if moving else _look_direction(), delta)
-	_apply_velocity(_with_separation(desired), delta)
-	_trample_fences()
+	var planned := _with_separation(desired)
+	if not _may_rest(planned):
+		_apply_velocity(planned, delta)
+		_trample_fences()
+		_at_rest = planned == Vector3.ZERO and is_on_floor()
 	if not is_dead() or not _model.has_method(&"play_death"):
 		_call_model(&"set_running", [_running and moving])
 		_call_model(&"set_aiming", [is_alive() and _combat.get_aim_target() != null])
-		_model.update_pose(stance, horizontal_speed, delta)
+		_pose_delta += delta
+		if _pose_is_due():
+			_model.update_pose(stance, horizontal_speed, _pose_delta)
+			_pose_delta = 0.0
 	if is_dead():
 		_settle_corpse(delta)
+
+
+## Liefert [code]true[/code], wenn der Körper in diesem Physikschritt nicht
+## bewegt werden muss: Der Soldat will mit [param planned] nirgends hin, stand
+## schon im letzten ausgeführten Schritt ruhig auf dem Boden, und er ist nicht
+## an der Reihe für die regelmäßige Nachprüfung.
+##
+## [method CharacterBody3D.move_and_slide] kostet auch im Stand eine
+## Kollisionsprüfung je Soldat und Schritt. Im Stand ändert sie nur dann
+## etwas, wenn sich die Welt um den Soldaten ändert: Der Boden wird unter ihm
+## ausgehoben, eine Stellung entsteht an seinem Platz, oder ein Panzer schiebt
+## ihn. Das fängt die Nachprüfung in jedem [constant REST_CHECK_INTERVAL]-ten
+## Schritt auf (je Soldat versetzt); in der Nähe eines Panzers wird nie geruht.
+func _may_rest(planned: Vector3) -> bool:
+	if not _at_rest or planned != Vector3.ZERO:
+		return false
+	if (Engine.get_physics_frames() + _frame_slot) % REST_CHECK_INTERVAL == 0:
+		return false
+	return not _is_tank_close()
+
+
+## Liefert [code]true[/code], wenn ein fahrbereiter Panzer näher als
+## [constant TANK_WAKE_DISTANCE] ist. Die Orte der Panzer werden einmal je
+## Physikbild für alle Soldaten gesammelt.
+func _is_tank_close() -> bool:
+	var frame := Engine.get_physics_frames()
+	if frame != _tank_spots_frame:
+		_tank_spots_frame = frame
+		_tank_spots.clear()
+		for node in get_tree().get_nodes_in_group(Tank.GROUP):
+			_tank_spots.append((node as Node3D).global_position)
+	var here := global_position
+	for spot in _tank_spots:
+		if here.distance_squared_to(spot) < TANK_WAKE_DISTANCE * TANK_WAKE_DISTANCE:
+			return true
+	return false
+
+
+## Liefert [code]true[/code], wenn das Modell in diesem Physikschritt animiert
+## wird: immer, wenn der Soldat im Bild der Kamera ist (oder knapp daneben,
+## [constant VIEW_MARGIN]) und nicht vom Nebel des Krieges verborgen, und
+## während eines Wurfs (die Granate startet an der Hand des Modells). Sonst
+## nur in jedem [constant UNSEEN_POSE_INTERVAL]-ten Schritt, je Soldat
+## versetzt; die ausgelassene Zeit wird dann nachgeholt, damit Haltung,
+## Nachladen und Zeitgeber des Modells stimmen, wenn die Kamera hinschwenkt.
+func _pose_is_due() -> bool:
+	if (Engine.get_physics_frames() + _frame_slot) % UNSEEN_POSE_INTERVAL == 0:
+		return true
+	if _grenadier.is_throwing():
+		return true
+	return is_visible_in_tree() and CameraView.is_near_view(self, global_position, VIEW_MARGIN)
 
 
 ## Gefallen: Liegt der Körper [constant CORPSE_REST_TIME] s auf dem Boden,

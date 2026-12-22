@@ -34,6 +34,11 @@ func tracking_reach(target: Soldier) -> float:
 	return minf(max_reach(target) * VisionConfig.TRACKING_FACTOR, VisionConfig.MAX_SIGHT_RANGE)
 
 
+## Weiter als [constant VisionConfig.MAX_SIGHT_RANGE] reicht keine Sicht.
+func reach_limit() -> float:
+	return VisionConfig.MAX_SIGHT_RANGE
+
+
 ## Chance je Prüfung für [param distance] bei der Entdeckungsreichweite
 ## [param reach]: 1 bis 30 % der Reichweite, dann linear fallend bis
 ## [constant VisionConfig.EDGE_DETECTION_CHANCE], darüber 0.

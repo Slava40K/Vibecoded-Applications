@@ -23,3 +23,11 @@ extends RefCounted
 ## Liefert die Entfernung, bis zu der ein bereits entdecktes [param target]
 ## weiter verfolgt wird, solange die Sichtlinie besteht.
 @abstract func tracking_reach(target: Soldier) -> float
+
+
+## Liefert eine Obergrenze (m) für [method max_reach] und
+## [method tracking_reach] über alle Ziele. Das [VisionSystem] überspringt
+## damit weiter entfernte Ziele, ohne sie einzeln zu befragen. Vorgabe: keine
+## Grenze (jedes Ziel wird befragt).
+func reach_limit() -> float:
+	return INF

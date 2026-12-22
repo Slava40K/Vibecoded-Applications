@@ -82,6 +82,54 @@ Auf Anweisung des Nutzers wurde alles entfernt, was nicht mehr gebraucht wird. V
 - **Funktionen ohne Aufrufer** sind entfernt: `EnemyCommander.get_objectives`, `TankEngineMonitor.get_voice_count/get_voice/get_stopping_count`, `TankEngineVoice.is_shutting_down/get_idle_player/get_drive_player/get_tracks_player`, `AtGunFireControl.set_seed/get_shot_count`, `HouseMeshBuilder.roof_grid_point`, `PropMeshBuilder.card`, `ArmorKit.tapered_prism`, `TrenchSite.get_stage`, `SoldierGrenadier.get_ordered_target`, `SoldierModel.get_shown_stance`, `TankShell.get_impact_point/get_time_left`, `TankTurret.yaw_error_to`. Bewusst geblieben sind die ungenutzten Erweiterungspunkte `AudioService.set_propagation` und `AntiTankGun.set_target_selector` (Strategy), `AudioService.set_bus_volume` mit `AudioBuses.get_volume_linear` und `TankDrive.get_route` (in `PANZER_FAHREN.md` beschrieben).
 - Das ponytail-Plugin war auf diesem Konto nicht verfügbar und wurde nicht benutzt.
 
+## Leistung (22.12.2026, Cloud-Sitzung)
+Auftrag des Nutzers: Rechenzeit senken und mit Messungen belegen. Spielregeln sind unverändert. Zwei kleine sichtbare Folgen stehen unten bei „Sichtbar“.
+
+**Messen:** `tests/perf/perf_bench.tscn` (Anleitung `tests/perf/README.md`). Lagen `idle`, `battle`, `aftermath`, `march`, `standoff`, `felling`. Wer an der Leistung arbeitet, misst alten und neuen Stand gleichzeitig nebeneinander (je eigene Prozessorkerne), weil einzelne Läufe um bis zu 40 % schwanken.
+
+**Ergebnis** (ohne Fenster, 104 Soldaten und 4 Panzer, Rechenzeit je Bild, alter und neuer Stand gleichzeitig gemessen):
+
+| Lage | vorher | nachher |
+|---|---|---|
+| Rundenbeginn (`idle`, 36 Soldaten) | 11,5 ms | 3,1 ms |
+| stehende Truppen (`standoff`) | 22,5 ms | 6,9 ms |
+| Marsch (`march`) | 23,8 ms | 11,4 ms |
+| Gefecht (`battle`), Mittel | 21,0 ms | 12,0 ms |
+| Gefecht, längstes Bild | 151 ms | 60 ms |
+| Gefecht, Bilder über 33 ms (von 2700) | 63 | 12 |
+| umstürzende Bäume (`felling`), längstes Bild | 253 ms | 77 ms |
+| umstürzende Bäume, Bilder über 33 ms (von 1800) | 312 | 42 |
+
+Grafik (gezählt mit Software-Treiber bei 1920 × 1080, Blick aufs Dorf mit 10 Trupps): 14,0 Mio. Dreiecke je Bild auf 3,6 Mio., Draw-Calls 2537 auf 2602. Herausgezoomt 8,6 Mio. auf 3,2 Mio. Dreiecke, Draw-Calls 1471 auf 1705. Wie viele Bilder je Sekunde das auf einer echten Grafikkarte bringt, ist noch nicht gemessen (der Cloud-Rechner hat keine).
+
+**Was geändert ist** (Einzelheiten in `docs/ARCHITEKTUR.md`, Abschnitt „Leistung“):
+- `Terrain.height_at` sucht die feine Kachel über `_patch_at` statt über alle 239 Kacheln (Datei gehört „Graphics-Modelling“).
+- `SoldierSeparation`: Raster mit 1-m-Zellen statt Vergleich jedes Soldaten mit jedem.
+- `SoldierMotor`: Pfad nur noch holen, wenn der Agent einen neuen meldet. Nach einer Änderung des Navigationsnetzes rechnen höchstens `REPATHS_PER_STEP` (4) Soldaten je Physikschritt ihren Weg neu.
+- `VisionSystem`: Ziele jenseits von `DetectionModel.reach_limit()` werden übersprungen. Neu: `knowledge_of_faction(faction)` und `is_known_in(soldier, knowledge)`; `FogOfWar` und `SquadIconLayer` nutzen sie. `is_known_to_faction` bleibt.
+- `ReinforcementPanel` frischt zehnmal je Sekunde auf und bei `points_changed` und `queue_changed` sofort.
+- `TrenchProps`: ein `MultiMeshInstance3D` je Bauteilart und 50-m-Kachel, Name `Props_<art>_<x>_<z>` (vorher `Props_<art>`). Datei gehört „Graphics-Modelling“. Neu erzeugen muss man nichts, die Aufteilung geschieht beim Laden.
+- `Soldier`: Ruhende lassen `move_and_slide` aus (`_may_rest`, Nachprüfung in jedem 6. Schritt, nie näher als 12 m an einem Panzer). Außerhalb des Bilds wird nur in jedem 4. Schritt animiert (`_pose_is_due`, neue Hilfsklasse `CameraView`).
+- `NavRegion` mit neuer Klasse `NavSourceCache`: Bei einer Änderung wird nur noch die Geometrie im gemeldeten Bereich neu eingelesen, und jede Kachel bekommt beim Backen nur ihre Umgebung. Das Netz ist Kachel für Kachel gleich geblieben (Polygonzahl und Fläche verglichen).
+
+**Vertrag für alle:** Wer Kollisionsgeometrie unter `Navigation` an Ort und Stelle ändert, meldet den Bereich mit `GameEvents.world_geometry_changed_at(area)`. Neue, entfernte, verschobene und abgeschaltete Körper (`collision_layer = 0`) erkennt `NavSourceCache` selbst. Eingelesen werden nur `StaticBody3D`; `NavigationObstacle3D`, `GridMap` und sichtbare Netze nicht.
+
+**Sichtbar:** Die Zahlen im Verstärkungsmenü laufen in Zehntelsekunden statt in jedem Bild weiter. Ein Soldat, der mehr als 4 m neben dem Bild steht, bewegt sich mit 15 statt 60 Schritten je Sekunde; ragt sein Schatten bei tiefer Sonne trotzdem ins Bild, kann der etwas ruckeln.
+
+**Geprüft und verworfen** (kein belegbarer Gewinn, wieder entfernt): `Squad.get_alive_strength` ohne Liste, frühe Antwort in `SquadKnowledge`.
+
+**Tests:** neu `tests/integration/test_nav_source_cache.gd`, `test_soldier_rest.gd`, `test_repath_budget.gd` und `tests/unit/test_performance_helpers.gd` (18 Tests). `tests/framework/map_case.gd` wartet jetzt in Echtzeit auf die Wegfindung statt 7200 Bilder: Auf der leeren Testmap laufen ohne Fenster über 1000 Bilder je Sekunde, die Frist war dort vor dem Ende des Backens vorbei. Gesamtlauf: dieselben 61 roten Tests wie auf `main` vorher (veraltete Tests zu Starttrupps, Hilfe und Kartenmarkern), keine neuen. `test_partial_cover_shots` würfelt und fällt auch auf `main` in etwa jedem zweiten Lauf mit einem Test durch.
+
+**Offen, nach Aufwand und Nutzen** (nicht gemacht, weil es Aussehen oder Regeln ändert oder eine echte Grafikkarte zum Messen braucht):
+1. Schatten der Sonne: 2,7 der 3,6 Mio. Dreiecke und 2004 der 2602 Draw-Calls entstehen in den Schattendurchgängen. Schattenweite 250 m auf 150 m oder zwei statt vier Stufen (`Sun` in `test_map.tscn`) spart viel, ändert aber das Bild. Wenig Aufwand, Entscheidung des Nutzers.
+2. Bodenbewuchs (`GroundScatter`) wirft Schatten: rund 930 Draw-Calls. Schatten nur für hohe Pflanzen wäre eine sichtbare Änderung.
+3. Zielsuche: Soldaten ohne Ziel suchen in jedem Physikschritt neu (`SoldierCombat._select_target`, rund 70 Aufrufe je Bild). Seltener suchen spart rund 1 ms, verzögert aber die Reaktion, ist also eine Regeländerung.
+4. Neue Trupps: Das Aufstellen eines Trupps baut alle Soldatenmodelle in einem Bild (`Squad.add_soldier`, mit Profiler rund 30 ms je Soldat). Über mehrere Bilder verteilen behebt den Ruckler bei Verstärkung, mittlerer Aufwand.
+5. Befehle an viele Trupps im selben Bild rechnen alle Wege sofort (rund 2 ms je Soldat). Verteilen wie nach Netzänderungen ist möglich, verzögert den Abmarsch aber um einige Zehntelsekunden.
+6. Start: Die Wegfindung braucht auf dem Messrechner weiter rund 17 Sekunden (vorher 20). Ein gespeichertes Netz je Karte würde das sparen, mittlerer Aufwand.
+
+Das ponytail-Plugin war auf diesem Konto nicht verfügbar und wurde nicht benutzt.
+
 ## Code-Richtlinien (Vorgabe des Nutzers)
 - Strikt objektorientiert (SOLID, Kapselung, Programmieren gegen Schnittstellen).
 - GoF-Entwurfsmuster („Design Patterns: Elements of Reusable Object-Oriented Software“) wo immer sinnvoll einsetzen.

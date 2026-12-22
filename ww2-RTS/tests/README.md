@@ -28,6 +28,8 @@ Laufzeit: ca. 10 s für Unit + Integration, ca. 45 s mit Systemtests.
 | `integration/` | Zusammenspiel mehrerer Klassen (Sichtlinie, Schüsse, Zielwahl, Tod, Deckung, Befehle) | `framework/sandbox.gd`: ebener Boden 400 × 400 m, einfaches Navigationsnetz |
 | `system/` | echte Karte `test_map.tscn`: Kartenaufbau, Steuerung per Eingabe-Ereignis, 3-Minuten-Gefecht mit Invarianten | echte Karte |
 
+`perf/`: Messlauf für die Leistung (`perf_bench.tscn`, Anleitung in `perf/README.md`). Er gehört nicht zu den Tests und läuft nicht mit `run_tests.tscn`.
+
 `framework/`: `test_case.gd` (Basisklasse mit Zusicherungen, Signal-Beobachtung, Warten), `test_runner.gd`, `qa_error_logger.gd` (jeder Engine-/Skriptfehler während eines Tests zählt als Fehlschlag), `sandbox.gd`, `integration_case.gd`, `map_case.gd`.
 
 ## Neue Tests schreiben

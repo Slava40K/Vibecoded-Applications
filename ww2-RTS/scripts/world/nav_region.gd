@@ -10,18 +10,20 @@ extends NavigationRegion3D
 ##
 ## Ablauf:
 ## 1. Die Kollisionsgeometrie unter diesem Knoten wird eingelesen
-##    ("parsen", Hauptthread).
+##    ("parsen", Hauptthread) und von [NavSourceCache] in Stücken vorgehalten.
 ## 2. Für jede Kachel wird eine Kopie des Vorlage-Netzes
 ##    ([member NavigationRegion3D.navigation_mesh]) mit eigenem
 ##    Begrenzungsquader gerechnet ("backen", Hintergrund-Threads, höchstens
-##    [member _max_parallel_bakes] gleichzeitig).
+##    [member _max_parallel_bakes] gleichzeitig). Jede Kachel bekommt dafür
+##    nur die Geometrie, die ihren Backbereich berührt.
 ## 3. Sind alle Kacheln einmal fertig und vom NavigationServer übernommen
 ##    (nächster Abgleich der Karte), werden [signal nav_ready] und
 ##    [signal GameEvents.navigation_ready] gesendet.
 ##
 ## Änderungen der Karte (Entwurfsmuster [b]Observer[/b]):
 ## - [signal GameEvents.world_geometry_changed_at] (z. B. umgestürzter Baum)
-##   rechnet nur die Kacheln neu, die den gemeldeten Bereich berühren.
+##   rechnet nur die Kacheln neu, die den gemeldeten Bereich berühren, und
+##   liest auch nur deren Geometrie neu ein.
 ## - [signal GameEvents.world_geometry_changed] rechnet alle Kacheln neu.
 ## Mehrere Meldungen kurz hintereinander werden über einen Zeitgeber zu
 ## einer einzigen Neuberechnung zusammengefasst.
@@ -60,8 +62,8 @@ var is_nav_ready: bool:
 var _is_nav_ready: bool = false
 ## Wartet die Meldung gerade auf den Abgleich der Karte?
 var _announcing: bool = false
-## Eingelesene Kollisionsgeometrie der gesamten Karte.
-var _source: NavigationMeshSourceGeometryData3D
+## Eingelesene Kollisionsgeometrie der Karte, in Stücken.
+var _sources: NavSourceCache
 ## Gesamtbereich, über den die Kacheln gelegt werden.
 var _bounds: AABB
 ## Kachelkoordinate -> Kind-Region.
@@ -120,8 +122,9 @@ func get_tile_count() -> int:
 
 ## Liest die Geometrie ein, legt die Kacheln an und stellt alle in die Warteschlange.
 func _initial_bake() -> void:
-	_parse_source()
-	_bounds = bake_bounds if bake_bounds.has_volume() else _source.get_bounds()
+	_sources = NavSourceCache.new(self, navigation_mesh)
+	_sources.refresh_all()
+	_bounds = bake_bounds if bake_bounds.has_volume() else _sources.get_bounds()
 	var first := _tile_of(_bounds.position)
 	var last := _tile_of(_last_point_of(_bounds))
 	for x in range(first.x, last.x + 1):
@@ -135,18 +138,12 @@ func _initial_bake() -> void:
 	_enqueue(_tiles.keys())
 
 
-## Liest die Kollisionsgeometrie unter diesem Knoten (neu) ein.
-func _parse_source() -> void:
-	_source = NavigationMeshSourceGeometryData3D.new()
-	NavigationServer3D.parse_source_geometry_data(navigation_mesh, _source, self)
-
-
 ## Arbeitet die gesammelten Änderungsmeldungen ab.
 func _on_rebake_timer() -> void:
 	if _tiles.is_empty():
 		return  # Erste Berechnung hat noch nicht begonnen; sie sieht die Änderung ohnehin.
-	_parse_source()
 	if _pending_full:
+		_sources.refresh_all()
 		_enqueue(_tiles.keys())
 	else:
 		var coords: Array[Vector2i] = []
@@ -154,6 +151,7 @@ func _on_rebake_timer() -> void:
 			for coord in _tiles_touching(area):
 				if not coords.has(coord):
 					coords.append(coord)
+		_sources.refresh_within(_pending_areas)
 		_enqueue(coords)
 	_pending_full = false
 	_pending_areas.clear()
@@ -176,7 +174,7 @@ func _start_next_bakes() -> void:
 		var mesh := _tile_mesh(coord)
 		_baking[coord] = true
 		NavigationServer3D.bake_from_source_geometry_data_async(
-			mesh, _source, _on_tile_baked.bind(coord, mesh))
+			mesh, _sources.source_for(mesh.filter_baking_aabb), _on_tile_baked.bind(coord, mesh))
 
 
 ## Kopie des Vorlage-Netzes, beschränkt auf eine Kachel.
@@ -184,10 +182,7 @@ func _tile_mesh(coord: Vector2i) -> NavigationMesh:
 	var mesh: NavigationMesh = navigation_mesh.duplicate()
 	# Der Backbereich ist um den Rand größer als die Kachel; border_size schneidet
 	# genau diesen Rand wieder ab, sodass das Ergebnis exakt an der Kachelgrenze endet.
-	var origin := Vector3(coord.x * TILE_SIZE - TILE_BORDER, _bounds.position.y - 1.0,
-		coord.y * TILE_SIZE - TILE_BORDER)
-	var size := Vector3(TILE_SIZE + 2.0 * TILE_BORDER, _bounds.size.y + 2.0, TILE_SIZE + 2.0 * TILE_BORDER)
-	mesh.filter_baking_aabb = AABB(origin, size)
+	mesh.filter_baking_aabb = _tile_box(coord)
 	mesh.border_size = TILE_BORDER
 	# Die Berechnung rundet Radius (auf) und Stufenhöhe (ab) auf das Zellraster
 	# und warnt sonst bei jeder Kachel. Das Runden vorab ändert nichts am
@@ -195,6 +190,14 @@ func _tile_mesh(coord: Vector2i) -> NavigationMesh:
 	mesh.agent_radius = ceilf(mesh.agent_radius / mesh.cell_size - 0.001) * mesh.cell_size
 	mesh.agent_max_climb = floorf(mesh.agent_max_climb / mesh.cell_height + 0.001) * mesh.cell_height
 	return mesh
+
+
+## Backbereich einer Kachel: die Kachel samt Rand, über die ganze Höhe der Karte.
+func _tile_box(coord: Vector2i) -> AABB:
+	var origin := Vector3(coord.x * TILE_SIZE - TILE_BORDER, _bounds.position.y - 1.0,
+		coord.y * TILE_SIZE - TILE_BORDER)
+	var size := Vector3(TILE_SIZE + 2.0 * TILE_BORDER, _bounds.size.y + 2.0, TILE_SIZE + 2.0 * TILE_BORDER)
+	return AABB(origin, size)
 
 
 ## Rückruf (eventuell aus einem Hintergrund-Thread): im Hauptthread weiterarbeiten.
