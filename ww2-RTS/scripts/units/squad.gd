@@ -231,7 +231,11 @@ func execute_rejoin() -> void:
 
 ## Liefert die Anzahl lebender Soldaten (Iststärke).
 func get_alive_strength() -> int:
-	return alive_soldiers().size()
+	var count := 0
+	for soldier in _soldiers:
+		if is_instance_valid(soldier) and soldier.is_alive():
+			count += 1
+	return count
 
 
 ## Liefert den Mittelpunkt der Soldaten, die Truppbefehlen folgen (sind alle
