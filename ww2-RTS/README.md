@@ -49,9 +49,9 @@ Beide Seiten beginnen mit einem Schützentrupp. Punkte gibt es laufend (0,5 je S
 
 ## Ordner
 - `scenes/maps/` Karten (erzeugt vom Kartengenerator, nicht von Hand ändern: Quellen in `maps_src/`, Generator `tools/map_builder/`, Format und Skizzen-Legende `docs/KARTENFORMAT.md`)
-- `assets/` Grafik (Graphics-Modelling): `terrain/test_map_terrain.tres` (Geländehöhen und Farbmasken, erzeugt vom Kartengenerator `tools/map_builder`), `shaders/terrain.gdshader` (Gelände im Pixel-Look), `shaders/grime.gdshader` (Pixel-Look mit Schmutz für alle Modelle), `shaders/pixel_common.gdshaderinc` (Dithering, Rauschen), `shaders/post_grade.gdshader` (Farbkorrektur, Vignette, Filmkorn; Knoten `PostFX`), `environment/world_environment.tres` (Himmel, Dunst). Rauchsäulen: `scenes/environment/smoke_column.tscn`. Nicht mehr benutzt: `shaders/ground.gdshader`, `materials/ground_*.tres`
+- `assets/` Grafik (Graphics-Modelling): `terrain/test_map_terrain.tres` (Geländehöhen und Farbmasken, erzeugt vom Kartengenerator `tools/map_builder`), `shaders/terrain.gdshader` (Gelände im Pixel-Look), `shaders/grime.gdshader` (Pixel-Look mit Schmutz für alle Modelle), `shaders/pixel_common.gdshaderinc` (Dithering, Rauschen), `shaders/post_grade.gdshader` (Farbkorrektur, Vignette, Filmkorn; Knoten `PostFX`), `environment/world_environment.tres` (Himmel, Dunst). Rauchsäulen: `scenes/environment/smoke_column.tscn`
 - `scripts/graphics/` `Terrain` (baut Gelände-Mesh und Kollision, `height_at(x, z)`) und `TerrainData`
-- `scenes/environment/` Bausteine: Haus, Baum, Zaun, Schützengraben, Sandsäcke
+- `scenes/environment/` Bausteine: Haus, Baum, Zaun, Sandsäcke (Schützengräben entstehen im Gelände)
 - `scenes/camera/` RTS-Kamera
 - `scripts/core/` Grundtypen, Autoloads (`InputSetup`, `GameEvents`, `SquadRegistry`), `GameSetup`
 - `scripts/commands/` Befehle (Command-Muster)
@@ -66,7 +66,6 @@ Beide Seiten beginnen mit einem Schützentrupp. Punkte gibt es laufend (0,5 je S
 - `scripts/data/` Waffen-, Granaten- und Trupptypdaten
 - `scripts/debug/` Testwerkzeuge
 - `docs/ARCHITEKTUR.md` Aufbau der Spiellogik und verwendete Entwurfsmuster
-- `_backup_vor_refactoring/` Stand vor dem Refactoring (wird von Godot ignoriert, kann gelöscht werden, sobald alles läuft)
 
 ## Ebenen (Collision Layers)
 - 1 Welt (Boden, Gebäude, Gräben), 2 Soldaten, 3 zerstörbare Objekte (Bäume, Zäune)

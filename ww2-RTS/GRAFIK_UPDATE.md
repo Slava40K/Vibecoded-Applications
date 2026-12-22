@@ -41,17 +41,13 @@ Geändert:
 - `scripts/combat/effects/placeholder_combat_effects.gd` (nur der Einschlags-Teil: `_on_bullet_impact` ruft `ImpactEffects.spawn`, die alten Kugel-Prototypen sind entfernt)
 - `tools/scene_gen/prefabs.py`, `tools/scene_gen/scene.py` (erzeugen die Bausteine jetzt mit `Visual`-Knoten)
 - `HANDOFF.md` (eine Zeile, die auf diese Datei verweist)
-- Zwölf `.wav.import`-Dateien unter `assets/audio/voices/{de,ru}/{rejoin,run,stop}/`. Godot erzeugt sie beim Import für die schon vorhandenen Sprachaufnahmen, in `main` fehlten sie. Sie sind Byte für Byte gleich mit den Dateien, die `gameplay/trupps-verstaerkung` hinzufügt, und führen deshalb zu keinem Konflikt. An den Aufnahmen selbst wurde nichts geändert.
 
-## Beim Zusammenführen mit `gameplay/trupps-verstaerkung` beachten
+## Bei späteren Änderungen beachten
 
-Bewusst **nicht** angefasst wurden die Dateien, die der Gameplay-Zweig ändert: `scenes/maps/test_map.tscn`, `assets/terrain/test_map_terrain.tres`, `project.godot`, `README.md`, `docs/*`, `maps_src/*`, `tools/map_builder/*`, `scripts/graphics/soldier_meshes.gd`, `scripts/units/*`, `scripts/combat/shot_resolver.gd`, `scripts/core/game_events.gd`, Audio-Aufnahmen und Icons. Eine Probe-Zusammenführung mit dem Stand `413a71e` des Gameplay-Zweigs lief ohne Konflikt durch (`HANDOFF.md` führt Git automatisch zusammen). Im zusammengeführten Stand lud das Projekt ohne Skriptfehler, und die Tests für Kampfeffekte (6), Bausteine in der Szene (16) und Modelle (29) liefen grün. Der Gesamtlauf aller Tests wurde im zusammengeführten Stand nicht wiederholt.
-
-Worauf es ankommt:
 1. **Drei Flaggen und neue Kartenobjekte** bekommen das neue Aussehen ohne weitere Arbeit, solange die Karte die Bausteine aus `scenes/environment/` instanziert. Der Bodenbewuchs liest die Gelände-Masken zur Laufzeit und passt sich einer neu erzeugten Karte an.
 2. **Kollision, Deckungspunkte, Gruppen und Skripte der Bausteine sind unverändert.** Ruinen sind nur optisch eingestürzt. Die Kollision eines Hauses bleibt der volle Kasten mit 3 m hohen Wänden, damit Navigation, Deckung und Schusslinien gleich bleiben. Soll eine Ruine begehbar oder durchschießbar werden, ist das eine eigene Aufgabe für Gameplay und Terrain-Builder.
 3. **`tools/scene_gen/prefabs.py` überschreibt die Bausteine.** Die Maße dort (Haus 6 × 8 m, Wandhöhe 3 m) müssen zu den Konstanten in `house_mesh_builder.gd` passen.
-4. **Einschläge brauchen das Signal `bullet_impact` mit Oberflächennamen** (`ground`, `earth`, `wood`, `stone`, `metal`, `water`, `flesh`). Unbekannte Namen fallen auf `ground` zurück. Ändert der Gameplay-Zweig die Signatur von `shot_fired` oder `bullet_impact` in `game_events.gd`, muss `placeholder_combat_effects.gd` angepasst werden.
+4. **Einschläge brauchen das Signal `bullet_impact` mit Oberflächennamen** (`ground`, `earth`, `wood`, `stone`, `metal`, `water`, `flesh`). Unbekannte Namen fallen auf `ground` zurück. Ändert sich die Signatur von `shot_fired` oder `bullet_impact` in `game_events.gd`, muss `placeholder_combat_effects.gd` angepasst werden.
 5. **Ausgebrannte Häuser hängen an der Gruppe `smoke_columns`.** Wer Rauchsäulen auf der Karte versetzt, versetzt damit auch die Brandruinen.
 6. **Neue Truppentypen:** Der Blut-Einschlag ist an die Oberfläche `flesh` gebunden und nicht an eine Soldatenklasse, er gilt also für alle Typen.
 
@@ -71,7 +67,7 @@ Worauf es ankommt:
 ## Bekannte Grenzen und offene Punkte
 
 - Der Kompatibilitäts-Renderer (OpenGL) liest die Zusatzdaten eines MultiMesh nur richtig, wenn auch Farben eingeschaltet sind. `GroundScatter` schreibt deshalb immer Farbe und Zusatzdaten. Außerdem erscheinen Teilchen dort dunkler als in Forward+. Das Spiel nutzt Forward+, dort stimmen die Farben.
-- Schützengräben (`trench.tscn`) sind unverändert.
+- Den Baustein `trench.tscn` gibt es seit dem Clean-up vom 22.12.2026 nicht mehr. Schützengräben entstehen im Gelände (`tools/map_builder`).
 - Einschusslöcher, die auf Wänden oder am Boden zurückbleiben, gibt es noch nicht.
 - Das ponytail-Plugin aus den Projektanweisungen war auf diesem Konto nicht verfügbar und wurde deshalb nicht benutzt.
 

@@ -2,6 +2,18 @@
 
 Alle Änderungen, die auf GitHub gepusht werden, neueste zuerst.
 
+## 22.12.2026: Clean-up des Repositorys
+
+Am Spiel ändert sich nichts. Entfernt ist nur, was nicht mehr gebraucht wird (568 Dateien aus Sicherungen und Altlasten, dazu alte Tests und Dokumente).
+
+- Sicherungs- und Transferordner (`_transfer/`, `_backup_grafik/`, `_backup_vor_refactoring/`, der entfernte Wind-Platzhalter) sind gelöscht und stehen jetzt in `.gitignore`. Das sind rund 84 MB.
+- Tote Dateien entfernt: drei alte Geländekacheln, der alte Boden-Shader mit seinen drei Materialien, drei leere Stummel im alten Szenen-Generator.
+- Der Baustein `trench.tscn` ist entfernt. Schützengräben entstehen schon länger im Gelände.
+- Alte Rauchtests (`tests/smoke_legacy/`) und die QA-Dokumente vom 19. und 20.12. (`tests/BERICHT_SCHRITT3.md`, `docs/QA_AUFTRAG_TESTLUECKEN.md`) sind entfernt.
+- Die Kartenvorschau `vorschau.png` wird nicht mehr eingecheckt, der Kartengenerator schreibt sie weiter lokal.
+- 19 Funktionen ohne Aufrufer sind aus dem Spielcode entfernt (Liste in `HANDOFF.md`).
+- `README.md`, `HANDOFF.md` und `GRAFIK_UPDATE.md` sind von veralteten Stellen befreit.
+
 ## 22.12.2026: Feldquartier als einzige Siegbedingung, faire Lage
 
 - Die Einnahme des gegnerischen Feldquartiers ist jetzt die einzige Siegbedingung. Wer alle Einheiten verliert, ist nicht mehr sofort besiegt, sondern sammelt weiter Punkte und kann Verstärkung anfordern. Nur auf Karten ohne Feldquartier endet die Runde weiter durch Vernichtung.
