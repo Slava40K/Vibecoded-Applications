@@ -1,10 +1,11 @@
 class_name EngineeringCommand
 extends UnitCommand
-## Befehl "Pionierarbeit": Feldstellung bauen ([constant Squad.TASK_BUILD])
-## oder Hindernisse räumen ([constant Squad.TASK_CLEAR]). Wirkt nur auf
+## Befehl "Pionierarbeit": Feldstellung bauen ([constant Squad.TASK_BUILD]),
+## Schützengraben ausheben ([constant Squad.TASK_DIG]) oder Hindernisse räumen
+## ([constant Squad.TASK_CLEAR]). Wirkt nur auf
 ## Trupps mit Pionieren ([method Squad.can_engineer]).
 
-## Aufgabe ([constant Squad.TASK_BUILD] oder [constant Squad.TASK_CLEAR]).
+## Aufgabe ([constant Squad.TASK_BUILD], [constant Squad.TASK_DIG] oder [constant Squad.TASK_CLEAR]).
 var task: StringName:
 	get:
 		return _task
@@ -22,11 +23,16 @@ func execute(receiver: OrderReceiver) -> void:
 	receiver.receive_engineering(_task)
 
 
-## Liefert [code]&"build"[/code] bzw. [code]&"clear"[/code].
+## Liefert [code]&"build"[/code], [code]&"dig"[/code] bzw. [code]&"clear"[/code].
 func get_order_kind() -> StringName:
 	return _task
 
 
-## Liefert "Feldstellung bauen" bzw. "Hindernisse räumen".
+## Liefert "Feldstellung bauen", "Schützengraben ausheben" bzw. "Hindernisse räumen".
 func describe() -> String:
-	return "Feldstellung bauen" if _task == Squad.TASK_BUILD else "Hindernisse räumen"
+	match _task:
+		Squad.TASK_BUILD:
+			return "Feldstellung bauen"
+		Squad.TASK_DIG:
+			return "Schützengraben ausheben"
+	return "Hindernisse räumen"

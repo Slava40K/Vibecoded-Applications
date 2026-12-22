@@ -37,3 +37,8 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Liefert [code]true[/code], wenn der Nebel aktiv ist.
 func is_enabled() -> bool:
 	return _enabled
+
+
+## Schaltet den Nebel ein oder aus (z. B. Testmap: zu Beginn aus).
+func set_enabled(enabled: bool) -> void:
+	_enabled = enabled

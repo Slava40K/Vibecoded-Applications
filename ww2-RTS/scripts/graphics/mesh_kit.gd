@@ -29,6 +29,11 @@ var fine: bool = true
 ## Alle Farben in eine Fläche, Farbe in der Vertex-Farbe (siehe Klassenbeschreibung).
 var vertex_albedo: bool = false
 
+## Muster je Farbe (seit 22.12.2026, z. B. Tarnmuster): Farbe (html) -> Callable(Vector3) -> Color.
+## Jeder Vertex, der mit dieser Farbe gebaut wird, bekommt stattdessen die Farbe, die der
+## Callable für seine Position (im Raum des Teils) liefert. Nur im Vertex-Farbmodus.
+var paint: Dictionary = {}
+
 var _tools: Dictionary = {}   # Farbe (html) -> SurfaceTool
 var _colors: Dictionary = {}  # Farbe (html) -> Color
 var _counts: Dictionary = {}  # Farbe (html) -> Zahl der Vertices
@@ -63,6 +68,15 @@ func _vc(c: Color, t: float) -> Color:
 	if vertex_albedo:
 		return Color(clampf(c.r, 0.0, 1.0), clampf(c.g, 0.0, 1.0), clampf(c.b, 0.0, 1.0), t)
 	return Color(t, t, t)
+
+
+## Vertex-Farbe für Farbe c mit Helligkeit t an der Stelle pos (beachtet [member paint]).
+func _vc_at(c: Color, t: float, pos: Vector3) -> Color:
+	if vertex_albedo and not paint.is_empty():
+		var fn: Variant = paint.get(c.to_html())
+		if fn != null:
+			return _vc((fn as Callable).call(pos), t)
+	return _vc(c, t)
 
 
 ## Fertiges Mesh: eine Fläche je Farbe. Liefert außerdem die Farben in der Reihenfolge der Flächen.
@@ -138,8 +152,9 @@ func grid(c: Color, rings: Array[PackedVector3Array], tones: PackedFloat32Array,
 	for r in rings.size():
 		var t := tones[r] if r < tones.size() else 1.0
 		for p in rings[r]:
-			st.set_color(_vc(c, t))
-			st.add_vertex(xf * p)
+			var v := xf * p
+			st.set_color(_vc_at(c, t, v))
+			st.add_vertex(v)
 	_add_count(c, rings.size() * n)
 	_grid_indices(st, base, rings.size(), n, closed, flip)
 	if cap0:
@@ -157,8 +172,9 @@ func grid_toned(c: Color, rings: Array[PackedVector3Array], tones: Array[PackedF
 	var base := _vertex_count(c)
 	for r in rings.size():
 		for i in n:
-			st.set_color(_vc(c, tones[r][i]))
-			st.add_vertex(xf * rings[r][i])
+			var v := xf * rings[r][i]
+			st.set_color(_vc_at(c, tones[r][i], v))
+			st.add_vertex(v)
 	_add_count(c, rings.size() * n)
 	_grid_indices(st, base, rings.size(), n, closed, flip)
 
@@ -182,9 +198,10 @@ func _cap(c: Color, ring: PackedVector3Array, tone: float, xf: Transform3D, flip
 	for p in ring:
 		center += p
 	center /= float(ring.size())
-	st.set_color(_vc(c, tone))
+	st.set_color(_vc_at(c, tone, xf * center))
 	st.add_vertex(xf * center)
 	for p in ring:
+		st.set_color(_vc_at(c, tone, xf * p))
 		st.add_vertex(xf * p)
 	var n := ring.size()
 	for i in n:

@@ -72,7 +72,7 @@ Grundlage ist die Truppbeschreibung des Nutzers (`ww2_rts_infanterietrupps.md`):
 | Scharfschützentrupp | 150 | Kar98k mit Zielfernrohr, Beobachter Kar98k | Mosin mit PU, Beobachter Mosin | sieht 1,5-mal so weit, Tarnung 0,6, Treffer × 1,1 |
 | Pioniertrupp | 160 | 6 × Kar98k | 6 × Mosin | 2 Granaten, Feldstellung bauen, Hindernisse räumen |
 | Panzerabwehrtrupp | 170 | Panzerfaust, 2 × Kar98k | PTRD-41, 2 × Mosin | gegen Infanterie nur bedingt |
-| Eliteinfanterie | 220 | 3 × FG 42, 3 × MP 40, 2 × Kar98k | 6 × PPSch-41, 2 × Mosin | 2 Granaten, Treffer × 1,2, Niederhaltung × 0,7 |
+| Eliteinfanterie | 220 | 5 × FG 42, 3 × MP 40 | 6 × PPSch-41, 2 × Mosin | 2 Granaten, Treffer × 1,2, Niederhaltung × 0,7 |
 
 - Sicht und Tarnung wirken im `VisionSystem` wie eine kürzere bzw. längere Entfernung (auch auf die Obergrenze von 120 m), Treffer im `RealisticHitChance`, Niederhaltung in `Soldier.add_suppression`, Granatenzahl über `Soldier.set_starting_grenades` (vom `SquadBuilder`).
 - Neue Waffen in `Weapons`: `mg42`, `stg44`, `g43`, `fg42`, `kar98k_scope`, `mosin_scope`, `pps43`, `ptrd41`, `panzerfaust` (Gattungen `assault_rifle` und `launcher` neu). Zielfernrohrgewehre und PTRD schießen nur im Stand. Die Panzerfaust verschießt Sprenggeschosse (`blast` → `Grenades["panzerfaust"]`: Todesradius 1,5 m, Splitter 5 m, Stärke 1,5): `ShotResolver._fire_explosive` lässt sie am Ziel, bei Fehlschuss 2 bis 7 m daneben oder am ersten Hindernis explodieren (`GameEvents.explosion`, Wirkung `GrenadeBlast`). Geschossen wird nur, wenn kein eigener Soldat näher als Splitterradius + 2 m am Ziel steht. Nach jedem Schuss 8 s „nachladen“ (nächste Panzerfaust).

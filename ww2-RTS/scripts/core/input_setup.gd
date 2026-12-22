@@ -23,6 +23,7 @@ const KEY_ACTIONS: Dictionary = {
 	"stance_prone": [KEY_X],
 	"hold_fire": [KEY_H],
 	"toggle_fog_of_war": [KEY_F8],
+	"toggle_sandbox": [KEY_F7],
 	"cancel_order": [KEY_ESCAPE],
 	"rejoin_squad": [KEY_R],
 	"face_order": [KEY_T],
@@ -34,6 +35,7 @@ const KEY_ACTIONS: Dictionary = {
 	"select_squad_5": [KEY_5],
 	"select_squad_6": [KEY_6],
 	"build_fortification": [KEY_B],
+	"dig_trench": [KEY_J],
 	"clear_obstacles": [KEY_N],
 }
 

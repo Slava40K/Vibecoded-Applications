@@ -18,7 +18,7 @@ Beide Seiten beginnen mit einem Schützentrupp. Nachschubpunkte gibt es laufend 
 | Aufklärungstrupp | 4 | 130 | sieht weiter, bleibt länger unentdeckt |
 | MG-Trupp | 4 | 140 | Niederhalten aus der Stellung |
 | Scharfschützentrupp | 2 | 150 | Zielfernrohr, gut getarnt, sehr verwundbar |
-| Pioniertrupp | 6 | 160 | B: Feldstellung bauen, N: Bäume und Zäune räumen |
+| Pioniertrupp | 6 | 160 | B: Feldstellung bauen, J: Schützengraben ausheben, N: Bäume und Zäune räumen |
 | Panzerabwehrtrupp | 3 | 170 | Panzerfaust bzw. PTRD-41, gegen Infanterie nur bedingt |
 | Fallschirmjäger- / Gardesturmtrupp | 8 | 220 | Elite: trifft besser, schwer niederzuhalten |
 
@@ -32,7 +32,7 @@ Beide Seiten beginnen mit einem Schützentrupp. Nachschubpunkte gibt es laufend 
 - Rechtsklick: hingehen; freie Deckungspunkte in ca. 14 m Umkreis werden automatisch besetzt
 - Doppel-Rechtsklick: hinrennen (aufrecht, schneller)
 - Schießen in Bewegung: MGs schießen nur im Stand, MPs auch im Gehen und Rennen (deutlich ungenauer), Gewehre in Bewegung kaum noch und nur bis rund 100 m
-- Befehlsleiste unten rechts: Bewegen, Rennen, Angreifen, Halt, Feuer halten, Stehen/Hocken/Liegen/Auto, Eingliedern, Ausrichten, Handgranate, Stellung und Räumen (Pioniere); Esc bricht einen wartenden Befehl ab
+- Befehlsleiste unten rechts: Bewegen, Rennen, Angreifen, Halt, Feuer halten, Stehen/Hocken/Liegen/Auto, Eingliedern, Ausrichten, Handgranate, Stellung, Graben und Räumen (Pioniere); Esc bricht einen wartenden Befehl ab
 - Icons über den Trupps zeigen den Trupptyp: grau, hervorgehoben bei Auswahl; Raute über entdeckten Feinden
 - Rechte Maustaste ziehen: Blickrichtung festlegen; Alt + Rechtsklick: nur Formation, keine Deckung
 - Strg + Rechtsklick oder T: auf der Stelle zum Punkt ausrichten, ohne zu gehen

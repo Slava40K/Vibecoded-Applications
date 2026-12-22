@@ -31,8 +31,8 @@ extends Node3D
 @export var rotate_speed_deg: float = 90.0
 ## Grad Drehung pro Pixel Mausbewegung (mittlere Maustaste).
 @export var mouse_sensitivity: float = 0.3
-## Flachster Neigungswinkel in Grad.
-@export var min_pitch_deg: float = 25.0
+## Flachster Neigungswinkel in Grad (0 = parallel zum Boden).
+@export var min_pitch_deg: float = 0.0
 ## Steilster Neigungswinkel in Grad.
 @export var max_pitch_deg: float = 80.0
 
@@ -48,6 +48,13 @@ extends Node3D
 
 ## Abstand in Metern, bei dem [member pan_speed] genau gilt.
 const REFERENCE_DISTANCE: float = 60.0
+## Mindestabstand der Kamera über dem Gelände in Metern. Flach geneigt (bis
+## [member min_pitch_deg] = 0) oder nah am Hang wird sie so weit angehoben,
+## dass sie nie im Boden steckt.
+const MIN_GROUND_CLEARANCE: float = 1.5
+## So weit vor der Linse (m, waagerecht) wird das Gelände mitgeprüft, damit
+## am Hang nicht der Boden direkt vor der Kamera das Bild füllt.
+const GROUND_LOOKAHEAD: float = 2.0
 
 ## Kippgelenk der Kamera.
 @onready var _pivot: Node3D = $Pivot
@@ -66,6 +73,8 @@ var _target_distance: float = 60.0
 var _mouse_rotating: bool = false
 ## Verschieben am Bildschirmrand.
 var _edge_scroller: EdgeScroller
+## Gelände der Karte (für die Bodenfreiheit) oder [code]null[/code].
+var _terrain: Terrain
 
 
 ## Übernimmt die Anfangsdrehung aus der Szene und richtet die Kamera aus.
@@ -123,3 +132,26 @@ func _apply_transform() -> void:
 	rotation_degrees = Vector3(0.0, _yaw_deg, 0.0)
 	_pivot.rotation_degrees = Vector3(-_pitch_deg, 0.0, 0.0)
 	_camera.position = Vector3(0.0, 0.0, _distance)
+	_keep_above_ground()
+
+
+## Hebt die Kamera an, wenn sie (flach geneigt oder am Hang) weniger als
+## [constant MIN_GROUND_CLEARANCE] über dem Gelände unter oder kurz vor ihr
+## stünde. Die Blickrichtung bleibt gleich.
+func _keep_above_ground() -> void:
+	if not is_inside_tree():
+		return
+	if not is_instance_valid(_terrain):
+		_terrain = Terrain.find_for(self)
+		if _terrain == null:
+			return
+	var eye := _camera.global_position
+	var ahead := -_camera.global_basis.z
+	ahead.y = 0.0
+	var ground := _terrain.height_at(eye.x, eye.z)
+	if ahead.length_squared() > 0.0001:
+		var front := eye + ahead.normalized() * GROUND_LOOKAHEAD
+		ground = maxf(ground, _terrain.height_at(front.x, front.z))
+	var lift := ground + MIN_GROUND_CLEARANCE - eye.y
+	if lift > 0.0:
+		_camera.global_position = eye + Vector3.UP * lift

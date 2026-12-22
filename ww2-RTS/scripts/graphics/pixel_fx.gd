@@ -3,7 +3,8 @@ extends RefCounted
 ## Hilfen für Pixel-Effekte (Graphics-Modelling): Partikelsysteme mit dem
 ## Shader pixel_particle.gdshader und Bodenflecken (Decals) mit pixeligen,
 ## zur Laufzeit erzeugten Texturen. Alle Effekte entfernen sich selbst; Decals
-## werden auf eine Höchstzahl begrenzt (die ältesten verschwinden).
+## werden auf eine Höchstzahl begrenzt (die ältesten verschwinden), außer den
+## Blutlachen unter Leichen (siehe [method decal], persistent).
 
 const PARTICLE_SHADER: Shader = preload("res://assets/shaders/pixel_particle.gdshader")
 const MAX_DECALS := 140
@@ -104,7 +105,9 @@ static func _particle_material(pixels: float, glow: float, ragged: float) -> Sha
 
 ## Legt einen pixeligen Fleck auf den Boden unter pos (Strahl nach unten, Ebene 1).
 ## kind: &"blood", &"pool", &"scorch". Gibt das Decal zurück (oder null ohne Boden).
-static func decal(world: Node3D, pos: Vector3, size: float, kind: StringName, grow_time := 0.0) -> Decal:
+## [param persistent]: zählt nicht zur Höchstzahl [constant MAX_DECALS] und bleibt
+## liegen (Blutlachen unter Leichen).
+static func decal(world: Node3D, pos: Vector3, size: float, kind: StringName, grow_time := 0.0, persistent := false) -> Decal:
 	if world == null or not world.is_inside_tree():
 		return null
 	var space := world.get_world_3d().direct_space_state
@@ -125,6 +128,8 @@ static func decal(world: Node3D, pos: Vector3, size: float, kind: StringName, gr
 	if grow_time > 0.0:
 		d.scale = Vector3(0.2, 1.0, 0.2)
 		d.create_tween().tween_property(d, "scale", Vector3.ONE, grow_time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if persistent:
+		return d
 	_decals = _decals.filter(is_instance_valid)
 	_decals.append(d)
 	while _decals.size() > MAX_DECALS:

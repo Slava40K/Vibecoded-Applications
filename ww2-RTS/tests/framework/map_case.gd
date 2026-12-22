@@ -12,8 +12,13 @@ func get_timeout_seconds() -> float:
 	return 300.0
 
 
+## Pfad der Karte; Suiten für andere Karten (z. B. die Testmap) überschreiben das.
+func get_map_path() -> String:
+	return MAP_PATH
+
+
 func before_all() -> void:
-	scene = load(MAP_PATH).instantiate()
+	scene = load(get_map_path()).instantiate()
 	get_tree().root.add_child(scene)
 	get_tree().current_scene = scene
 	await wait_frames(5)

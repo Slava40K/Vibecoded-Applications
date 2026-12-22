@@ -63,6 +63,10 @@ const DIVE_DURATION: float = 4.0
 const GRENADE_ALARM_SUPPRESSION: float = 0.6
 ## Abstand der Mündung vor dem Körper, falls das Modell keine Mündung liefert (m).
 const MUZZLE_FORWARD: float = 0.7
+## Liegt ein Gefallener so lange (s) auf dem Boden, endet sein Physikschritt:
+## Er bewegt sich nie wieder, und das Gelände ändert sich nicht. Spart bei
+## vielen Toten Rechenzeit.
+const CORPSE_REST_TIME: float = 2.0
 
 ## Partei des Soldaten.
 var _faction: Faction.Id = Faction.Id.GERMAN
@@ -117,6 +121,8 @@ var _own_focus_tank: WeakRef = null
 ## unabhängig vom Trupp: Truppbefehle lassen ihn aus, bis er wieder
 ## eingegliedert wird ([method Squad.set_member_detached]).
 var _detached: bool = false
+## Gefallen: so lange (s) liegt der Körper schon ruhig auf dem Boden.
+var _corpse_rest: float = 0.0
 
 
 # ================================================================ Erzeugung
@@ -210,7 +216,9 @@ func _build_navigation_agent() -> NavigationAgent3D:
 func _build_model() -> void:
 	_model = SoldierModel.new()
 	add_child(_model)
-	_model.build(_faction, _weapon.id)
+	var type := get_squad_type()
+	# Der Trupptyp bestimmt die Ausstattung (Fallschirmjäger, Sturmtruppen), siehe SoldierModel.style_for
+	_model.build(_faction, _weapon.id, -1, type.id if type else &"")
 
 
 # ================================================================ Befehle
@@ -629,6 +637,16 @@ func _physics_process(delta: float) -> void:
 		_call_model(&"set_running", [_running and moving])
 		_call_model(&"set_aiming", [is_alive() and _combat.get_aim_target() != null])
 		_model.update_pose(stance, horizontal_speed, delta)
+	if not is_alive():
+		_settle_corpse(delta)
+
+
+## Gefallen: Liegt der Körper [constant CORPSE_REST_TIME] s auf dem Boden,
+## braucht er keinen Physikschritt mehr.
+func _settle_corpse(delta: float) -> void:
+	_corpse_rest = _corpse_rest + delta if is_on_floor() else 0.0
+	if _corpse_rest >= CORPSE_REST_TIME:
+		set_physics_process(false)
 
 
 ## Liefert die Blickrichtung im Stand: zum Wurfziel, zum Ziel, sonst die befohlene Richtung.
