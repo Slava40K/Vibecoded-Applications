@@ -18,6 +18,8 @@ const WIDTH: float = 250.0
 const MARGIN: float = 12.0
 ## Schriftgröße der Knöpfe; bestimmt ihre Höhe.
 const BUTTON_FONT_SIZE: int = 13
+## So oft je Sekunde werden Texte und Sperren von selbst aufgefrischt.
+const REFRESH_RATE_HZ: float = 10.0
 
 ## Das Verstärkungssystem.
 var _manager: ReinforcementManager
@@ -33,6 +35,10 @@ var _buttons: Dictionary = {}
 var _tank_count_label: Label = null
 ## Anzeige der Warteschlange.
 var _queue_label: Label
+## Sekunden bis zum nächsten Auffrischen von selbst.
+var _refresh_left: float = 0.0
+## Sperrgrund, für den der Tooltip eines Knopfes gebaut ist: Typ-ID -> Grund.
+var _shown_reason: Dictionary = {}
 
 
 ## Erzeugt die Leiste für [param manager] und die Partei [param faction].
@@ -74,6 +80,9 @@ func _ready() -> void:
 	_queue_label = Label.new()
 	_queue_label.add_theme_font_size_override(&"font_size", 12)
 	box.add_child(_queue_label)
+	if is_instance_valid(_manager):
+		_manager.points_changed.connect(_on_manager_changed.unbind(1))
+		_manager.queue_changed.connect(_on_manager_changed)
 	_refresh()
 
 
@@ -105,15 +114,27 @@ func _add_request_button(box: VBoxContainer, type_id: StringName, text: String) 
 	_buttons[type_id] = button
 
 
-## Aktualisiert Texte und Sperren (Punkte ändern sich laufend).
-func _process(_delta: float) -> void:
-	_refresh()
+## Aktualisiert Texte und Sperren [constant REFRESH_RATE_HZ]-mal je Sekunde
+## (Punkte ändern sich laufend, aber nicht in jedem Bild sichtbar). Änderungen
+## am Punktestand und an der Warteschlange kommen zusätzlich sofort über die
+## Signale des [ReinforcementManager].
+func _process(delta: float) -> void:
+	_refresh_left -= delta
+	if _refresh_left <= 0.0:
+		_refresh()
+
+
+## Punktestand oder Warteschlange einer Partei haben sich geändert.
+func _on_manager_changed(faction: Faction.Id) -> void:
+	if faction == _faction:
+		_refresh()
 
 
 ## Schreibt den aktuellen Stand in die Bedienelemente.
 func _refresh() -> void:
 	if not is_instance_valid(_manager):
 		return
+	_refresh_left = 1.0 / REFRESH_RATE_HZ
 	_points_label.text = "%d Punkte   (+%.1f je s)" % [int(_manager.get_points(_faction)), _manager.get_income(_faction)]
 	_count_label.text = "Trupps: %d / %d" % [_manager.squad_count(_faction), _manager.max_squads]
 	if _tank_count_label:
@@ -122,7 +143,11 @@ func _refresh() -> void:
 		var button: Button = _buttons[type_id]
 		var reason := _manager.check_request(_faction, type_id)
 		button.disabled = reason != ReinforcementManager.OK
-		button.tooltip_text = _tooltip(type_id, reason)
+		# Der Tooltip hängt nur vom Typ und vom Sperrgrund ab: neu bauen nur,
+		# wenn sich der Sperrgrund ändert.
+		if _shown_reason.get(type_id) != reason:
+			_shown_reason[type_id] = reason
+			button.tooltip_text = _tooltip(type_id, reason)
 	var lines: PackedStringArray = []
 	var factory := FactionFactory.for_faction(_faction)
 	for entry in _manager.get_queue(_faction):
