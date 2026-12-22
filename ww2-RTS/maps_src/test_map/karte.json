@@ -26,7 +26,10 @@
 
   "startzonen": [
     {"seite": "spieler", "bereich": [-60, 60, 385, 485], "freihalten_m": 10},
-    {"seite": "gegner",  "bereich": [-60, 60, -485, -385], "freihalten_m": 10}
+    {"seite": "gegner",  "bereich": [-60, 60, -485, -385], "freihalten_m": 10},
+    // Plätze der Feldquartiere (eben, ohne Bäume und Krater), siehe marker.PlayerHQ / EnemyHQ
+    {"seite": "spieler", "bereich": [72, 128, 422, 478],   "freihalten_m": 8},
+    {"seite": "gegner",  "bereich": [72, 128, -478, -422], "freihalten_m": 8}
   ],
 
   "strassen": [
@@ -77,7 +80,11 @@
     [245, -215, 180], [255, -290, 180], [-245, 270, 0], [-255, 190, 0],
     [-10, 4, 0], [10, -4, 180], [4, 10, 0], [-4, -10, 180],              // rund um Flag2 (Dorfkreuzung)
     [-260, 230, 0], [-240, 222, 180], [-246, 236, 0], [-254, 216, 180],  // rund um Flag1 (Weiler Südwest)
-    [240, -250, 0], [260, -258, 180], [254, -244, 0], [246, -264, 180]   // rund um Flag3 (Weiler Nordost)
+    [240, -250, 0], [260, -258, 180], [254, -244, 0], [246, -264, 180],  // rund um Flag3 (Weiler Nordost)
+    // Sandsackring um das Feldquartier des Spielers (Feind im Norden), Lücken als Zugänge
+    [91, 439, 0], [109, 439, 0], [87, 451, 90], [113, 451, -90], [100, 462, 180],
+    // Sandsackring um das Feldquartier der KI (Feind im Süden)
+    [91, -439, 180], [109, -439, 180], [87, -451, 90], [113, -451, -90], [100, -462, 0]
   ],
 
   "graeben": {
@@ -145,7 +152,11 @@
     // Drei Eroberungspunkte
     "Flag1":          {"x": -250, "z": 226},
     "Flag2":          {"x": 0,    "z": 0},
-    "Flag3":          {"x": 250,  "z": -254}
+    "Flag3":          {"x": 250,  "z": -254},
+    // Feldquartiere (konzepte/field_hq.md): seitlich hinter der eigenen Startzone, weit weg von den Flaggen.
+    // Wer das Feldquartier des Gegners einnimmt, gewinnt. Blickrichtung = Richtung zum Feind.
+    "PlayerHQ":       {"x": 100,  "z": 450,  "blick": "nord"},
+    "EnemyHQ":        {"x": 100,  "z": -450, "blick": "sued"}
   },
   "kamera": {"x": 0, "z": 440}
 }

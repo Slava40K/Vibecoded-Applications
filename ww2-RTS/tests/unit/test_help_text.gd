@@ -8,18 +8,25 @@ func _help() -> String:
 	return HelpPanel.HELP_TEXT
 
 
-func test_help_names_flag_radius_and_score() -> void:
+## Spezifikation geändert am 22.12.2026 (konzepte/field_hq.md): Es gewinnt, wer
+## das feindliche Feldquartier einnimmt; Siegpunkte gibt es nicht mehr.
+func test_help_names_flag_radius_and_headquarters() -> void:
 	var point := CapturePoint.new()
 	assert_true(_help().contains("Umkreis von %d m" % int(point.radius)), "Radius %d m" % int(point.radius))
 	point.free()
-	var rules := ConquestRules.new()
-	assert_true(_help().contains("%d Siegpunkte gewinnen" % int(rules.score_to_win)), "%d Punkte" % int(rules.score_to_win))
-	assert_true(_help().contains("Je Flagge und Sekunde %d Siegpunkt" % int(rules.points_per_second)), "Punkte je Sekunde")
-	var setup := GameSetup.new()
-	assert_eq(setup.score_to_win, rules.score_to_win, "GameSetup und Spielregeln nennen dieselbe Punktzahl")
-	assert_eq(setup.score_to_win, 1000.0, "GameSetup: 1000 Punkte (21.12.2026 verdoppelt)")
-	setup.free()
-	rules.free()
+	var hq := FieldHQ.new()
+	assert_true(_help().contains("feindliche Feldquartier einnehmen"), "Spielziel Feldquartier")
+	assert_true(_help().contains("Umkreis von %d m" % int(hq.radius)), "Einnahmebereich %d m" % int(hq.radius))
+	assert_true(_help().contains("%d s mit einem Soldaten" % int(hq.capture_time)), "Einnahmezeit %d s" % int(hq.capture_time))
+	assert_true(_help().contains("bis %d beschleunigen" % FieldHQ.MAX_CAPTURERS), "Höchstzahl der Beschleuniger")
+	hq.free()
+	assert_false(_help().contains("Siegpunkt"), "keine Siegpunkte mehr im Hilfetext")
+
+
+func test_help_names_the_income() -> void:
+	var rule := LeadBrakeIncomeRule.new()
+	assert_true(_help().contains("%s je Sekunde" % String.num(rule.base_per_second, 1).replace(".", ",")), "Grundertrag")
+	assert_true(_help().contains("dazu %d je gehaltener Flagge" % int(rule.per_flag)), "Ertrag je Flagge")
 
 
 func test_help_names_vision_ranges() -> void:

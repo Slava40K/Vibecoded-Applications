@@ -109,10 +109,36 @@ signal flag_captured(faction: int, position: Vector3)
 signal flag_contested(contested: bool, position: Vector3)
 
 ## Die Runde ist entschieden. [param winner]: Partei ([enum Faction.Id]) oder
-## −1 bei Unentschieden. [param reason]: score (Punkte erreicht), elimination
-## (Gegner hat keine Soldaten mehr) oder draw (beide Seiten zugleich ausgelöscht).
+## −1 bei Unentschieden. [param reason]: hq_captured (Feldquartier des Gegners
+## eingenommen), elimination (Gegner hat keine Soldaten mehr), draw (beide
+## Seiten zugleich ausgelöscht) oder hq_draw (beide Feldquartiere zugleich
+## gefallen). Den früheren Grund score (Siegpunkte) gibt es seit 22.12.2026
+## nicht mehr.
 @warning_ignore("unused_signal")
 signal match_ended(winner: int, reason: StringName)
+
+
+# ================================================================ Feldquartier
+# Siehe konzepte/field_hq.md. [param faction] ist immer die Partei, der das
+# Feldquartier gehört (die Verteidiger).
+
+## Das Feldquartier von [param faction] wird angegriffen: Der Fortschritt der
+## Einnahme ist über 0 gestiegen. Kommt erst wieder, nachdem der Fortschritt
+## ganz auf 0 zurückgegangen war. HUD: "Unser Feldquartier wird angegriffen!",
+## Audio: Funkspruch, KI: Trupps zurückschicken.
+@warning_ignore("unused_signal")
+signal hq_attacked(faction: int)
+
+## Die Einnahme des Feldquartiers von [param faction] hat [param progress]
+## erreicht (0.5 und 0.75, siehe [constant FieldHQ.ALERT_THRESHOLDS]): erneute,
+## dringlichere Warnung.
+@warning_ignore("unused_signal")
+signal hq_alert(faction: int, progress: float)
+
+## Das Feldquartier von [param faction] ist eingenommen. Die Runde endet
+## danach über [signal match_ended] mit dem Grund hq_captured.
+@warning_ignore("unused_signal")
+signal hq_captured(faction: int)
 
 
 # ================================================================ Verstärkung

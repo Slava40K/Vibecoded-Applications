@@ -107,8 +107,10 @@ func test_no_starting_squads_score_or_supply() -> void:
 	var manager := _manager()
 	assert_not_null(manager, "Verstärkungssystem zum Absetzen vorhanden")
 	if manager:
-		assert_eq(manager.base_points_per_second, 0.0, "kein Grundnachschub")
-		assert_eq(manager.points_per_flag, 0.0, "kein Nachschub für Flaggen")
+		# Seit 22.12.2026 kommt der Ertrag aus der Ertragsregel (ScoreIncomeRule).
+		assert_eq(manager.income_rule.income_per_second(0, 0.0), 0.0, "kein Grundnachschub")
+		assert_eq(manager.income_rule.income_per_second(3, 0.0), 0.0, "kein Nachschub für Flaggen")
+		assert_eq(get_tree().get_nodes_in_group(FieldHQ.GROUP).size(), 0, "keine Feldquartiere auf der Testmap")
 
 
 func test_fog_off_and_enemy_ai_stopped_at_start() -> void:

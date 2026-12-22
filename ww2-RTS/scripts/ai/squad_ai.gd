@@ -8,9 +8,10 @@ extends RefCounted
 ## [EnemyCommander] stimmt mehrere Trupps ab (Feuer und Bewegung).
 ##
 ## Die KI schummelt nicht: Sie kennt nur, was ihr Trupp sieht oder kürzlich
-## gesehen hat ([SquadKnowledge]), dazu Ort und Halter der Flaggen (beides
-## zeigt das HUD auch dem Spieler). Welche Flagge der Trupp nimmt, bestimmt
-## der [EnemyCommander] ([method set_objective]). Schießen und Granaten werfen die Soldaten
+## gesehen hat ([SquadKnowledge]), dazu Ort und Stand der Flaggen und
+## Feldquartiere (beides zeigt das HUD auch dem Spieler). Welches Ziel der
+## Trupp nimmt (eine Flagge oder ein Feldquartier, beides [ObjectiveZone]),
+## bestimmt der [EnemyCommander] ([method set_objective]). Schießen und Granaten werfen die Soldaten
 ## ohnehin selbst; die KI gibt nur Marsch- und Haltungsbefehle wie ein Spieler.
 
 ## Sekunden zwischen zwei Entscheidungen.
@@ -46,9 +47,9 @@ var _reference_strength: int
 var _last_strength: int
 ## Seitlicher Versatz der eigenen Angriffsbahn (m, rechts positiv).
 var _lane_offset: float = 0.0
-## Eigene Flagge (vom [EnemyCommander]) oder [code]null[/code] = die erste
-## Flagge des Kommandeurs.
-var _objective: CapturePoint = null
+## Eigenes Ziel (vom [EnemyCommander]): eine Flagge oder ein Feldquartier.
+## [code]null[/code] = die erste Flagge des Kommandeurs.
+var _objective: ObjectiveZone = null
 ## Zufallsgenerator.
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -102,16 +103,16 @@ func get_state() -> SquadAIState:
 	return _state
 
 
-## Liefert die eigene Flagge oder [code]null[/code].
-func get_objective() -> CapturePoint:
+## Liefert das eigene Ziel (Flagge oder Feldquartier) oder [code]null[/code].
+func get_objective() -> ObjectiveZone:
 	if is_instance_valid(_objective):
 		return _objective
 	return _commander.get_objective()
 
 
-## Setzt die eigene Flagge (vom [EnemyCommander]). Bei einem Wechsel rückt
-## der Trupp zur neuen Flagge vor (außer er zieht sich gerade zurück).
-func set_objective(objective: CapturePoint) -> void:
+## Setzt das eigene Ziel (vom [EnemyCommander]). Bei einem Wechsel rückt
+## der Trupp zum neuen Ziel vor (außer er zieht sich gerade zurück).
+func set_objective(objective: ObjectiveZone) -> void:
 	if objective == _objective:
 		return
 	var had_one := _objective != null

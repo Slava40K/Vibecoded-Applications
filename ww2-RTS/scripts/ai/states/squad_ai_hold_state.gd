@@ -1,7 +1,8 @@
 class_name SquadAIHoldState
 extends SquadAIState
-## Flagge halten: in Deckung im Radius bleiben und das Feuer erwidern. Geht
-## die Flagge verloren oder wird sie umkämpft, wird sie wieder eingenommen.
+## Ziel halten: in Deckung im Radius bleiben und das Feuer erwidern. Geht
+## die Flagge verloren oder wird sie umkämpft (bzw. wird das eigene
+## Feldquartier bedrängt), wird sie wieder eingenommen.
 ## Pioniere bauen an der ruhigen Flagge eine Feldstellung.
 
 ## Pioniere warten so lange (s) nach dem Einnehmen, bevor sie bauen.
@@ -19,7 +20,7 @@ func decide(ai: SquadAI) -> SquadAIState:
 	if objective == null:
 		return null
 	ai.update_stance()
-	if objective.get_owner_faction() != ai.get_squad().get_faction() or objective.is_contested():
+	if not objective.is_secure_for(ai.get_squad().get_faction()):
 		return SquadAICaptureState.new()
 	_try_fortify(ai)
 	return null

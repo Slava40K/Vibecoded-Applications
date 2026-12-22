@@ -169,6 +169,8 @@ func get_tank_icon(tank: Tank) -> TankIcon:
 func _anchor_of(squad: Squad) -> Variant:
 	var members: Array[Soldier] = []
 	var viewer := Faction.opponent_of(squad.get_faction())
+	if _is_own_garrison(squad):
+		return null  # eigene feste Besatzung: nicht steuerbar, kein Icon
 	if squad.is_player_controlled():
 		members = squad.attached_soldiers()  # eigenständige Soldaten zeigen ihren Ring
 	else:
@@ -181,3 +183,13 @@ func _anchor_of(squad: Squad) -> Variant:
 	for soldier: Soldier in members:
 		sum += soldier.global_position
 	return sum / members.size() + Vector3.UP * ICON_HEIGHT
+
+
+## Liefert [code]true[/code], wenn [param squad] eine feste Besatzung der
+## Partei des Spielers ist (z. B. am eigenen Feldquartier). Sie ist nicht
+## vom Spieler gesteuert, darf aber kein Feind-Icon bekommen.
+static func _is_own_garrison(squad: Squad) -> bool:
+	if not squad.is_garrison() or squad.is_player_controlled():
+		return false
+	var own := SquadRegistry.get_player_squads()
+	return not own.is_empty() and own[0].get_faction() == squad.get_faction()
