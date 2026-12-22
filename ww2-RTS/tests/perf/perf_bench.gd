@@ -8,7 +8,7 @@ extends Node
 ## Mit Fenster (zusätzlich Draw-Calls, Dreiecke und Grafikspeicher):[br]
 ## [code]godot --fixed-fps 60 --path . res://tests/perf/perf_bench.tscn -- --scenario=battle[/code][br][br]
 ## Optionen (nach [code]--[/code]):[br]
-## [code]--scenario=idle|battle|aftermath[/code] Lage (Vorgabe [code]battle[/code]),[br]
+## [code]--scenario=idle|battle|aftermath|march|standoff[/code] Lage (Vorgabe [code]battle[/code]),[br]
 ## [code]--seconds=60[/code] gemessene Spielzeit,[br]
 ## [code]--warmup=5[/code] Spielzeit vor der Messung,[br]
 ## [code]--out=pfad.json[/code] Ergebnis als JSON (sonst nur in der Ausgabe),[br]
@@ -25,7 +25,12 @@ extends Node
 ##   des Spielers rücken ins Dorf vor (104 Soldaten, 4 Panzer).[br]
 ## - [code]aftermath[/code]: wie [code]battle[/code], aber gemessen wird erst
 ##   nach [constant AFTERMATH_DELAY] Sekunden Gefecht (viele Gefallene und
-##   Einschläge liegen schon).
+##   Einschläge liegen schon).[br]
+## - [code]march[/code]: dieselben Einheiten, aber ohne KI und mit "Feuer
+##   halten"; beide Seiten marschieren aneinander vorbei. Kein Würfeln, also
+##   kaum Streuung: misst Bewegung, Wegfindung, Ausweichen und Animation.[br]
+## - [code]standoff[/code]: dieselben Einheiten stehen ohne KI mit "Feuer
+##   halten" in ihren Linien. Misst die Grundlast stehender Soldaten.
 ##
 ## Die Würfel des Spiels sind nicht festgelegt, deshalb schwanken die Läufe.
 ## Vergleiche brauchen mehrere Läufe je Stand (siehe [code]tests/perf/README.md[/code]).
@@ -41,6 +46,10 @@ const LINE_DISTANCE: float = 90.0
 const SQUAD_SPACING: float = 40.0
 ## Sekunden Gefecht vor der Messung in der Lage [code]aftermath[/code].
 const AFTERMATH_DELAY: float = 120.0
+## Lagen ohne Gefecht: keine KI, alle halten das Feuer.
+const QUIET_SCENARIOS: Array[String] = ["march", "standoff"]
+## Länge (m) des Marschs in der Lage [code]march[/code].
+const MARCH_DISTANCE: float = 240.0
 ## Höchste Wartezeit (Bilder) auf die Wegfindung.
 const NAV_TIMEOUT_FRAMES: int = 60 * 180
 
@@ -118,6 +127,8 @@ func _run() -> void:
 		"godot": Engine.get_version_info()["string"]}
 	var load_start := Time.get_ticks_usec()
 	_map = (load(MAP_PATH) as PackedScene).instantiate()
+	if _scenario in QUIET_SCENARIOS:
+		(_map.get_node("GameSetup") as GameSetup).enemy_ai_enabled = false
 	get_tree().root.add_child(_map)
 	get_tree().current_scene = _map
 	await get_tree().process_frame
@@ -179,17 +190,28 @@ func _build_battle() -> void:
 	for i in EXTRA_SQUADS.size():
 		var x := (float(i) - float(EXTRA_SQUADS.size() - 1) * 0.5) * SQUAD_SPACING
 		var own := reinforcements.spawn_now(player, EXTRA_SQUADS[i], Vector3(x, 0.0, LINE_DISTANCE), GameSetup.NORTH)
-		reinforcements.spawn_now(enemy, EXTRA_SQUADS[i], Vector3(x, 0.0, -LINE_DISTANCE), GameSetup.SOUTH)
-		own.execute_move(Vector3(x * 0.6, 0.0, 20.0), GameSetup.NORTH)
+		var other := reinforcements.spawn_now(enemy, EXTRA_SQUADS[i], Vector3(x, 0.0, -LINE_DISTANCE), GameSetup.SOUTH)
+		if _scenario == "march":
+			own.execute_move(Vector3(x, 0.0, LINE_DISTANCE - MARCH_DISTANCE), GameSetup.NORTH, false)
+			other.execute_move(Vector3(x + SQUAD_SPACING * 0.5, 0.0, MARCH_DISTANCE - LINE_DISTANCE), GameSetup.SOUTH, false)
+		elif _scenario not in QUIET_SCENARIOS:
+			own.execute_move(Vector3(x * 0.6, 0.0, 20.0), GameSetup.NORTH)
 	var tanks := TankTypes.all_for(player)
 	var enemy_tanks := TankTypes.all_for(enemy)
 	for i in 2:
 		var x := -70.0 + 140.0 * float(i)
 		var own_tank := reinforcements.spawn_tank_now(player, tanks[i % tanks.size()].id,
 				Vector3(x, 0.0, LINE_DISTANCE + 25.0), GameSetup.NORTH)
-		reinforcements.spawn_tank_now(enemy, enemy_tanks[i % enemy_tanks.size()].id,
+		var other_tank := reinforcements.spawn_tank_now(enemy, enemy_tanks[i % enemy_tanks.size()].id,
 				Vector3(x, 0.0, -LINE_DISTANCE - 25.0), GameSetup.SOUTH)
-		own_tank.order_move(Vector3(x, 0.0, 45.0))
+		if _scenario in QUIET_SCENARIOS:
+			own_tank.set_hold_fire(true)
+			other_tank.set_hold_fire(true)
+		else:
+			own_tank.order_move(Vector3(x, 0.0, 45.0))
+	if _scenario in QUIET_SCENARIOS:
+		for squad in SquadRegistry.get_all():
+			squad.execute_fire_mode(true)
 	# Kamera auf das Dorf, wie ein Spieler, der dem Gefecht zusieht.
 	var camera := _map.get_node_or_null("RTSCamera") as Node3D
 	if camera:
