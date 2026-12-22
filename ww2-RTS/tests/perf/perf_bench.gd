@@ -8,7 +8,7 @@ extends Node
 ## Mit Fenster (zusätzlich Draw-Calls, Dreiecke und Grafikspeicher):[br]
 ## [code]godot --fixed-fps 60 --path . res://tests/perf/perf_bench.tscn -- --scenario=battle[/code][br][br]
 ## Optionen (nach [code]--[/code]):[br]
-## [code]--scenario=idle|battle|aftermath|march|standoff[/code] Lage (Vorgabe [code]battle[/code]),[br]
+## [code]--scenario=idle|battle|aftermath|march|standoff|felling[/code] Lage (Vorgabe [code]battle[/code]),[br]
 ## [code]--seconds=60[/code] gemessene Spielzeit,[br]
 ## [code]--warmup=5[/code] Spielzeit vor der Messung,[br]
 ## [code]--out=pfad.json[/code] Ergebnis als JSON (sonst nur in der Ausgabe),[br]
@@ -30,7 +30,11 @@ extends Node
 ##   halten"; beide Seiten marschieren aneinander vorbei. Kein Würfeln, also
 ##   kaum Streuung: misst Bewegung, Wegfindung, Ausweichen und Animation.[br]
 ## - [code]standoff[/code]: dieselben Einheiten stehen ohne KI mit "Feuer
-##   halten" in ihren Linien. Misst die Grundlast stehender Soldaten.
+##   halten" in ihren Linien. Misst die Grundlast stehender Soldaten.[br]
+## - [code]felling[/code]: wie [code]standoff[/code], dazu fällt alle
+##   [constant FELL_INTERVAL] Sekunden ein Baum oder Zaun nahe der
+##   Dorfkreuzung um. Misst die Ruckler beim Neuberechnen der Wegfindung
+##   (längstes Bild, Bilder über 33 ms).
 ##
 ## Die Würfel des Spiels sind nicht festgelegt, deshalb schwanken die Läufe.
 ## Vergleiche brauchen mehrere Läufe je Stand (siehe [code]tests/perf/README.md[/code]).
@@ -47,7 +51,11 @@ const SQUAD_SPACING: float = 40.0
 ## Sekunden Gefecht vor der Messung in der Lage [code]aftermath[/code].
 const AFTERMATH_DELAY: float = 120.0
 ## Lagen ohne Gefecht: keine KI, alle halten das Feuer.
-const QUIET_SCENARIOS: Array[String] = ["march", "standoff"]
+const QUIET_SCENARIOS: Array[String] = ["march", "standoff", "felling"]
+## Sekunden zwischen zwei umstürzenden Bäumen oder Zäunen in der Lage [code]felling[/code].
+const FELL_INTERVAL: float = 1.5
+## Bilder, die länger rechnen (ms), zählen als Ruckler (weniger als 30 Bilder je Sekunde).
+const HITCH_MS: float = 33.4
 ## Länge (m) des Marschs in der Lage [code]march[/code].
 const MARCH_DISTANCE: float = 240.0
 ## Höchste Wartezeit (Bilder) auf die Wegfindung.
@@ -229,6 +237,8 @@ func _alive_soldiers() -> int:
 ## Misst [member _seconds] Spielzeit lang jedes Bild.
 func _measure() -> void:
 	var frames := int(round(_seconds * Engine.physics_ticks_per_second))
+	var fell_every := int(round(FELL_INTERVAL * Engine.physics_ticks_per_second))
+	var to_fell := _destructibles_by_distance() if _scenario == "felling" else ([] as Array[Destructible])
 	_frame_ms.resize(frames)
 	_counting = true
 	get_tree().physics_frame.connect(_on_physics_frame)
@@ -245,8 +255,22 @@ func _measure() -> void:
 		last = now
 		if i % 15 == 0:
 			_sample_monitors()
+		if i % fell_every == 0 and not to_fell.is_empty():
+			to_fell.pop_front().knock_down(Vector3.RIGHT)
 	_counting = false
 	get_tree().physics_frame.disconnect(_on_physics_frame)
+
+
+## Alle Bäume und Zäune der Karte, die der Dorfkreuzung nächsten zuerst.
+func _destructibles_by_distance() -> Array[Destructible]:
+	var result: Array[Destructible] = []
+	for group: String in ["Trees", "Fences"]:
+		for child in _map.get_node("Navigation/" + group).get_children():
+			if child is Destructible:
+				result.append(child)
+	result.sort_custom(func(a: Destructible, b: Destructible) -> bool:
+		return a.global_position.length_squared() < b.global_position.length_squared())
+	return result
 
 
 ## Merkt sich den Beginn jedes Physikschritts.
@@ -271,8 +295,10 @@ func _summary() -> Dictionary:
 	sorted.sort()
 	var count := sorted.size()
 	var total := 0.0
+	var hitches := 0
 	for value: float in sorted:
 		total += value
+		hitches += int(value > HITCH_MS)
 	var summary: Dictionary = {
 		"frames": count,
 		"frame_ms_mean": total / count,
@@ -280,6 +306,7 @@ func _summary() -> Dictionary:
 		"frame_ms_p95": sorted[mini(count - 1, int(count * 0.95))],
 		"frame_ms_p99": sorted[mini(count - 1, int(count * 0.99))],
 		"frame_ms_max": sorted[count - 1],
+		"frames_over_33ms": hitches,
 		"physics_step_ms_mean": _sum_physics_ms / count,
 		"process_step_ms_mean": _sum_process_ms / count,
 		"events": _events,

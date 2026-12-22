@@ -5,8 +5,8 @@ extends "res://tests/framework/test_case.gd"
 ##   jedes Exemplar muss unverändert in genau einer Kachel landen.
 ## - [CameraView]: Was nicht im Bild ist, wird seltener animiert. Ohne Kamera gilt alles
 ##   als sichtbar.
-## - [SquadKnowledge]: Die Abkürzung für lange zurückliegende Sichtungen darf eine neue
-##   Sichtung nicht verschlucken.
+## - [SquadKnowledge]: Eine neue Sichtung nach langer Pause zählt wieder (bleibt als Schutz
+##   stehen; eine Abkürzung an dieser Stelle brachte nichts und ist wieder entfernt).
 
 var holder: Node3D
 
