@@ -79,6 +79,13 @@ func receive_attack(target: Squad) -> void:
 		squad.execute_attack(target)
 
 
+## Leitet an [method Squad.execute_attack_tank] weiter.
+func receive_attack_tank(target: Tank) -> void:
+	var squad := get_squad()
+	if squad:
+		squad.execute_attack_tank(target)
+
+
 ## Leitet an [method Squad.execute_fire_mode] weiter.
 func receive_fire_mode(hold: bool) -> void:
 	var squad := get_squad()

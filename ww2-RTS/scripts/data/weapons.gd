@@ -37,6 +37,10 @@ extends Object
 ##   überhaupt geschossen wird (weiter lohnt sich kein Schuss aus der Hüfte).
 ## - blast: Sprengkopf (Kennung in [Grenades]); die Waffe verschießt dann
 ##   Geschosse, die am Ziel explodieren (Panzerfaust).
+## - penetration: Durchschlag gegen Panzer in Millimetern (siehe [TankArmor]).
+##   Nur Panzerabwehrwaffen haben ihn; ihre Schützen bekämpfen bevorzugt
+##   Panzer ([method SoldierCombat.update]). Panzerfaust 140 mm (Hohlladung,
+##   T-34 auch von vorn), PTRD-41 35 mm (deutsche Panzer nur an Flanke und Heck).
 ##
 ## Prinzip für alle Waffentypen: Die größte Reichweite ist der historische
 ## Visierbereich, die wirksame Reichweite die Entfernung, auf der ein Soldat
@@ -107,7 +111,7 @@ const _DATA: Dictionary = {
 	&"panzerfaust": {"name": "Panzerfaust", "kind": &"launcher", "length": 1.04,
 		"effective_range": 30.0, "max_range": 60.0, "fire_interval": 1.0, "magazine": 1, "reload_time": 8.0,
 		"accuracy": 0.25, "burst_min": 1, "burst_max": 1, "burst_pause": 0.0,
-		"suppression": 0.3, "tracer_every": 1, "blast": &"panzerfaust"},
+		"suppression": 0.3, "tracer_every": 1, "blast": &"panzerfaust", "penetration": 140.0},
 	&"pps43": {"name": "PPS-43", "kind": &"smg", "length": 0.82,
 		"effective_range": 50.0, "max_range": 120.0, "fire_interval": 0.09, "magazine": 35, "reload_time": 3.0,
 		"accuracy": 0.16, "burst_min": 3, "burst_max": 6, "burst_pause": 0.6,
@@ -115,7 +119,8 @@ const _DATA: Dictionary = {
 	&"ptrd41": {"name": "PTRD-41", "kind": &"rifle", "length": 2.0,
 		"effective_range": 300.0, "max_range": 1000.0, "fire_interval": 4.0, "magazine": 1, "reload_time": 4.0,
 		"accuracy": 0.22, "burst_min": 1, "burst_max": 1, "burst_pause": 0.0,
-		"suppression": 0.25, "tracer_every": 1, "walk_fire": 0.0, "run_fire": 0.0, "moving_reach": 0.0},
+		"suppression": 0.25, "tracer_every": 1, "walk_fire": 0.0, "run_fire": 0.0, "moving_reach": 0.0,
+		"penetration": 35.0},
 	&"mosin_scope": {"name": "Mosin-Nagant mit PU-Zielfernrohr", "kind": &"rifle", "length": 1.23,
 		"effective_range": 350.0, "max_range": 800.0, "fire_interval": 2.4, "magazine": 5, "reload_time": 4.8,
 		"accuracy": 0.42, "burst_min": 1, "burst_max": 1, "burst_pause": 0.0,

@@ -48,6 +48,8 @@ const HELP_TEXT: String = "Ziel\n" \
 	+ "  Sicht höchstens 120 m: Stehende werden ab ca. 85 m entdeckt, Hockende 40 m, Liegende 17 m\n" \
 	+ "  Hügel und Gebäude verdecken, Bäume dämpfen; Schießen verrät die Stellung\n" \
 	+ "  Unentdeckte Gegner sind ausgeblendet (Nebel des Krieges)\n" \
+	+ "  Panzerabwehr (Panzerfaust bis 60 m, PTRD-41) schießt selbst auf feindliche Panzer;\n" \
+	+ "  Rechtsklick auf einen feindlichen Panzer: gezielt bekämpfen\n" \
 	+ "\n" \
 	+ "Handgranaten\n" \
 	+ "  Jeder Soldat hat eine (Sturmtrupp drei, Pioniere und Elite zwei) und wirft sie\n" \

@@ -114,6 +114,16 @@ var is_explosive: bool:
 	get:
 		return _blast_id != &""
 
+## Durchschlag gegen Panzer in Millimetern; 0 = keine Panzerabwehrwaffe.
+var penetration: float:
+	get:
+		return _penetration
+
+## [code]true[/code] bei Panzerabwehrwaffen (Panzerfaust, Panzerbüchse).
+var is_anti_tank: bool:
+	get:
+		return _penetration > 0.0
+
 ## [code]true[/code] bei Waffen mit Feuerstößen (MP, MG).
 var is_automatic: bool:
 	get:
@@ -138,6 +148,7 @@ var _walk_fire: float
 var _run_fire: float
 var _moving_reach: float
 var _blast_id: StringName = &""
+var _penetration: float = 0.0
 
 
 ## Erzeugt einen Waffentyp aus [param p_id] und dem Datensatz [param data]
@@ -162,6 +173,7 @@ func _init(p_id: StringName, data: Dictionary) -> void:
 	_run_fire = data.get("run_fire", 0.0)
 	_moving_reach = data.get("moving_reach", 0.0)
 	_blast_id = data.get("blast", &"")
+	_penetration = data.get("penetration", 0.0)
 
 
 ## Liefert den Genauigkeitsfaktor in Bewegung ([param running] = rennen).

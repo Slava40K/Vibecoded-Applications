@@ -1,10 +1,11 @@
 class_name AttackTankCommand
 extends UnitCommand
-## Befehl "Greife diesen Panzer an" für Panzer.
+## Befehl "Greife diesen Panzer an" für Panzer, Trupps und Soldaten.
 ##
-## Ergänzt [AttackCommand] (Ziel: Trupp). Nur Panzer können Panzer bekämpfen,
-## deshalb wirkt der Befehl nur auf eine [TankOrderGroup] oder einen
-## [TankOrderAdapter]; andere Empfänger ignorieren ihn.
+## Ergänzt [AttackCommand] (Ziel: Trupp). Panzer fahren heran und bekämpfen
+## das Ziel; Trupps und Soldaten nehmen ihn mit ihren Panzerabwehrwaffen ins
+## Ziel ([method Squad.execute_attack_tank]). Empfänger ohne solche Waffen
+## tun nichts ([method OrderReceiver.receive_attack_tank]).
 
 ## Zielpanzer, schwach gehalten.
 var _target_ref: WeakRef
@@ -30,12 +31,8 @@ func is_executable() -> bool:
 ## Gibt dem Empfänger den Zielpanzer vor.
 func execute(receiver: OrderReceiver) -> void:
 	var target := get_target()
-	if target == null:
-		return
-	if receiver is TankOrderGroup:
-		(receiver as TankOrderGroup).receive_attack_tank(target)
-	elif receiver is TankOrderAdapter:
-		(receiver as TankOrderAdapter).receive_attack_tank(target)
+	if target:
+		receiver.receive_attack_tank(target)
 
 
 ## Liefert [code]&"attack"[/code].

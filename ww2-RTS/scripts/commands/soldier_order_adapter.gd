@@ -80,6 +80,14 @@ func receive_attack(target: Squad) -> void:
 		soldier.set_focus_target(target)
 
 
+## Dieser Soldat bekämpft den Panzer [param target] (wenn er eine
+## Panzerabwehrwaffe trägt, siehe [method Soldier.set_focus_tank]).
+func receive_attack_tank(target: Tank) -> void:
+	var soldier := _detached_soldier()
+	if soldier:
+		soldier.set_focus_tank(target)
+
+
 ## Eigener Feuerbefehl für diesen Soldaten.
 func receive_fire_mode(hold: bool) -> void:
 	var soldier := _detached_soldier()

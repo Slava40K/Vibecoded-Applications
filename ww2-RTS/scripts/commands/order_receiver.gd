@@ -64,6 +64,12 @@ func receive_engineering(_task: StringName) -> void:
 	pass
 
 
+## Kampf gegen den Panzer [param target] (siehe [AttackTankCommand]).
+## Nicht abstrakt: Empfänger, die keine Panzer bekämpfen können, tun nichts.
+func receive_attack_tank(_target: Tank) -> void:
+	pass
+
+
 ## Dreht den Empfänger auf der Stelle zum Punkt [param point] ("Ausrichten"),
 ## ohne ihn zu bewegen. Nicht abstrakt: Empfänger, die sich nicht drehen
 ## können, tun nichts.

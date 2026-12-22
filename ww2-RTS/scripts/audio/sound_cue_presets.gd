@@ -25,9 +25,14 @@ const TRACKS_VOLUME_DB: float = 0.0
 ## Ohren weh). Die Ferne bleibt unverändert; näher als etwa 55 m (Leerlauf)
 ## bis 90 m (Volllast) wird der Motor nicht mehr lauter. Vorher lag die
 ## Grenze bei +3 dB je Schicht und der Master-Limiter griff ständig.
-const ENGINE_MAX_DB: float = -6.0
-## Obergrenze des Kettenrasselns in dB, auch direkt unter der Kamera.
-const TRACKS_MAX_DB: float = -8.0
+## Zweite Absenkung (Nutzerwunsch 21.12.2026, abends: immer noch viel zu laut):
+## von −6 auf −12 dB. Zusammen mit −3 dB am Bus [constant AudioBuses.VEHICLES]
+## ist ein naher Motor jetzt etwa 9 dB leiser (rund ein Drittel der Amplitude);
+## ein Panzer in 300 m Entfernung nur 3 dB leiser, bleibt also hörbar.
+const ENGINE_MAX_DB: float = -12.0
+## Obergrenze des Kettenrasselns in dB, auch direkt unter der Kamera
+## (zweite Absenkung vom 21.12.2026: von −8 auf −14 dB).
+const TRACKS_MAX_DB: float = -14.0
 
 
 ## Trägt alle Voreinstellungen in [param builder] ein und liefert ihn zurück.

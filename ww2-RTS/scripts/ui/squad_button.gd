@@ -58,6 +58,7 @@ func _ready() -> void:
 	_squad.roster_changed.connect(_refresh_text)
 	_squad.fire_mode_changed.connect(_refresh_text.unbind(1))
 	_squad.focus_target_changed.connect(_refresh_text.unbind(1))
+	_squad.focus_tank_changed.connect(_refresh_text.unbind(1))
 	_squad.selection_changed.connect(set_pressed_no_signal)
 	pressed.connect(func() -> void: squad_chosen.emit(_squad))
 	_refresh_text()
@@ -105,12 +106,16 @@ func _refresh_text() -> void:
 	var lines: PackedStringArray = ["%s  (Taste %d)" % [_squad.get_display_name(), _hotkey]]
 	_status.clear()
 	var focus := _squad.get_focus_target()
+	var focus_tank := _squad.get_focus_tank()
 	if _squad.is_holding_fire():
 		_status.append(&"hold_fire")
 		lines.append("Feuer halten")
 	elif focus:
 		_status.append(&"attack")
 		lines.append("Ziel: %s" % focus.get_display_name())
+	elif focus_tank:
+		_status.append(&"attack")
+		lines.append("Ziel: %s" % focus_tank.get_blueprint().display_name)
 	var detached := _squad.detached_soldiers().size()
 	if detached > 0:
 		_status.append(&"rejoin")
