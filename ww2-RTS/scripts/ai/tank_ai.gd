@@ -27,8 +27,8 @@ const ARRIVED_SLACK: float = 15.0
 var _tank: Tank
 ## Der Kommandeur der Partei.
 var _commander: EnemyCommander
-## Aktuelle Flagge oder [code]null[/code].
-var _objective: CapturePoint = null
+## Aktuelles Ziel (Flagge oder Feldquartier) oder [code]null[/code].
+var _objective: ObjectiveZone = null
 ## Restzeit bis zur nächsten Entscheidung (s).
 var _decide_left: float = 0.0
 
@@ -44,8 +44,8 @@ func get_tank() -> Tank:
 	return _tank
 
 
-## Liefert die aktuelle Flagge oder [code]null[/code].
-func get_objective() -> CapturePoint:
+## Liefert das aktuelle Ziel (Flagge oder Feldquartier) oder [code]null[/code].
+func get_objective() -> ObjectiveZone:
 	return _objective
 
 

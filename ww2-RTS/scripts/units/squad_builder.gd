@@ -41,6 +41,7 @@ var _position: Vector3 = Vector3.ZERO
 var _formation: FormationStrategy = null
 var _cover_selection: CoverSelectionStrategy = null
 var _type: SquadType = null
+var _garrison: bool = false
 
 
 ## Setzt den Anzeigenamen.
@@ -79,6 +80,14 @@ func of_type(type: SquadType) -> SquadBuilder:
 	return self
 
 
+## Macht den Trupp zur festen Besatzung ([method Squad.is_garrison]). Gesetzt
+## wird das vor dem Einhängen, damit alle, die auf neue Trupps hören
+## ([signal SquadRegistry.squad_registered]), es schon wissen.
+func as_garrison(value: bool = true) -> SquadBuilder:
+	_garrison = value
+	return self
+
+
 ## Setzt den Mittelpunkt der Startaufstellung.
 func at(position: Vector3) -> SquadBuilder:
 	_position = position
@@ -103,6 +112,7 @@ func build(parent: Node) -> Squad:
 	var squad := Squad.new()
 	squad.configure(_name, _faction, _player_controlled, _enemy_direction)
 	squad.set_squad_type(_type)
+	squad.set_garrison(_garrison)
 	if _formation:
 		squad.set_formation(_formation)
 	if _cover_selection:

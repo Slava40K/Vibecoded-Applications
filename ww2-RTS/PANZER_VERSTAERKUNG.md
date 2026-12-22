@@ -20,7 +20,7 @@ Diese Notiz ist für den anderen Rechner und für die anderen Agenten gedacht. S
 - **Spieler:** Der Panzer gehört dem Spieler, die Steuerung (`TankController`) entsteht mit dem ersten eigenen Panzer von selbst: Linksklick oder Rahmen wählen, Rechtsklick fahren oder Gegner angreifen, H Feuer halten.
 - **Gegner-KI:** Der Kaufplan des `EnemyCommander` enthält zwei Panzer (nach MG und nach dem dritten Schützentrupp). Jeder KI-Panzer hat eine `TankAI`: Sie fährt bis 30 m vor die nächste Flagge, die nicht sicher in KI-Hand ist, und bleibt dort stehen. Geschossen wird von selbst (feindliche Panzer zuerst).
 - **Rundenende:** Eine Seite mit fahrbereitem Panzer ist nicht ausgeschaltet, auch wenn alle Soldaten gefallen sind. Ein angeforderter Panzer zählt als Aussicht auf Verstärkung.
-- **Siegpunkte:** 1000 statt 500 (`ConquestRules.score_to_win`, `GameSetup.score_to_win`). Mit einer Flagge dauert das knapp 17 Minuten, mit allen dreien gut 5½ Minuten. Anzeige oben in der Mitte und Hilfe (F1) nennen den neuen Wert.
+- **Siegpunkte** (seit 22.12.2026 überholt: Die Siegpunkte sind entfernt, die Runde entscheidet das Feldquartier, siehe `konzepte/field_hq.md`)**:** 1000 statt 500 (`ConquestRules.score_to_win`, `GameSetup.score_to_win`). Mit einer Flagge dauert das knapp 17 Minuten, mit allen dreien gut 5½ Minuten. Anzeige oben in der Mitte und Hilfe (F1) nennen den neuen Wert.
 - **Nebel des Krieges:** `GameSetup` benutzt jetzt `TankFogOfWar`, damit eigene Panzer Gegner aufdecken.
 
 ## Wie es gebaut ist

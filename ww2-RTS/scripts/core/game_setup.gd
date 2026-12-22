@@ -1,8 +1,8 @@
 class_name GameSetup
 extends Node
 ## Stellt die Testkarte auf: je Seite einen Schützentrupp, die Flaggen, die
-## Spielregeln, das Verstärkungssystem, die Anzeigen und die Gegner-KI, dazu
-## den Nebel des Krieges.
+## Feldquartiere mit ihrer Besatzung, die Spielregeln, das Verstärkungssystem,
+## die Anzeigen und die Gegner-KI, dazu den Nebel des Krieges.
 ##
 ## Entwurfsmuster: [b]Director[/b] im Muster [b]Builder[/b]. GameSetup legt
 ## nur fest, [i]was[/i] gebaut wird (Typen, Parteien, Positionen); [i]wie[/i]
@@ -15,12 +15,16 @@ extends Node
 ## - EnemyPosition1: Grabenplatz der KI (Sammelpunkt beim Rückzug)
 ## - Flag1, Flag2, Flag3 … (Flaggen A, B, C …; ohne sie die alte "Flag")
 ## - PlayerReinforcement1/2 …, EnemyReinforcement1/2 …: Verstärkungspunkte
-## Fehlen sie, gelten die Konstanten unten.
+## - PlayerHQ / EnemyHQ: Feldquartier des Spielers bzw. der KI (optional)
+## Fehlen sie, gelten die Konstanten unten; ohne HQ-Marker baut GameSetup
+## kein Feldquartier (alte Karten bleiben spielbar, die Runde endet dort nur
+## durch Vernichtung).
 ##
-## Spielmodus "Flaggen halten": Jede gehaltene Flagge bringt Siegpunkte
-## ([ConquestRules]) und Nachschubpunkte ([ReinforcementManager]), mit denen
+## Spielmodus "Feldquartier": Wer das Feldquartier ([FieldHQ]) des Gegners
+## einnimmt, gewinnt ([ConquestRules]). Jede gehaltene Flagge bringt Punkte
+## ([ReinforcementManager]), mit denen
 ## Trupps und Panzer angefordert werden ([ReinforcementPanel], die KI kauft
-## selbst). Panzer des Spielers steuert der [TankController], der mit dem
+## selbst). Siegpunkte gibt es nicht mehr. Panzer des Spielers steuert der [TankController], der mit dem
 ## ersten eigenen Panzer von selbst entsteht. Der Nebel des Krieges
 ## ([TankFogOfWar]) zeigt auch, was die eigenen Panzer sehen.
 ## Die KI startet erst, wenn die Wegfindung fertig ist.
@@ -28,7 +32,7 @@ extends Node
 ## Konvention: Spieler im Süden (+Z), Gegner im Norden (-Z).
 ##
 ## Testmap (Sandbox, [member sandbox_mode]): dieselbe Karte ohne Starttrupps,
-## Siegpunkte und Nachschub; deutsche und sowjetische Einheiten setzt man über
+## Feldquartiere, Spielregeln und Nachschub; deutsche und sowjetische Einheiten setzt man über
 ## das [SandboxPanel] per Klick ab ([SandboxSpawner]). Die Szene
 ## [constant SANDBOX_MAP] erbt die Hauptkarte und schaltet nur diesen Schalter
 ## ein, Änderungen an der Karte gelten also für beide. F7 wechselt zwischen
@@ -48,15 +52,15 @@ extends Node
 @export var spawn_points_path: NodePath = ^"../SpawnPoints"
 ## Knoten, unter den die Anzeigen kommen.
 @export var hud_path: NodePath = ^"../HUD"
-## Siegpunkte zum Sieg (1 Punkt je Sekunde und gehaltener Flagge; seit
-## 21.12.2026 1000 statt 500).
-@export var score_to_win: float = 1000.0
+## Trupptyp der festen Besatzung an jedem Feldquartier (Kennung aus
+## [SquadTypes]; leer = keine Besatzung).
+@export var hq_garrison_type: StringName = &"mg"
 ## Gegner von der KI steuern lassen (aus = Gegner bleiben im Graben).
 @export var enemy_ai_enabled: bool = true
 ## Gegner beginnen im Graben statt am eigenen Startpunkt (EnemySquad1).
 ## Mit KI ist der Startpunkt fairer: Beide Seiten haben gleich weit zur Mitte.
 @export var enemy_start_in_trench: bool = false
-## Testmap: keine Starttrupps, keine Siegpunkte, kein Nachschub, Nebel aus;
+## Testmap: keine Starttrupps, keine Feldquartiere, kein Nachschub, Nebel aus;
 ## Einheiten beider Seiten werden über das [SandboxPanel] gesetzt, die
 ## Gegner-KI lässt sich dort zuschalten.
 @export var sandbox_mode: bool = false
@@ -93,15 +97,20 @@ const FLAG_MARKER: String = "Flag"
 const FLAG_FALLBACK: Vector3 = Vector3(0, 0, 0)
 ## Höchstzahl der Flaggenmarker, nach denen gesucht wird.
 const MAX_FLAGS: int = 9
+## Marker der Feldquartiere: des Spielers und der KI (Blickrichtung = lokale
+## −Z, zeigt zum Feind).
+const PLAYER_HQ_MARKER: String = "PlayerHQ"
+const ENEMY_HQ_MARKER: String = "EnemyHQ"
 
 @onready var _units_root: Node3D = get_node(units_root_path)
 @onready var _nav_region: NavRegion = get_node(nav_region_path)
 @onready var _status_label: Label = get_node(status_label_path)
 
 
-## Ablauf: einen Frame warten, Nebel des Krieges anlegen, Flaggen, Regeln,
-## Verstärkung und KI anlegen, Starttrupps aufstellen, auf die Wegfindung
-## warten, dann Anzeigen zeigen und die KI starten.
+## Ablauf: einen Frame warten, Nebel des Krieges anlegen, Flaggen,
+## Feldquartiere, Verstärkung, Regeln und KI anlegen, Starttrupps und
+## Besatzungen aufstellen, auf die Wegfindung warten, dann Anzeigen zeigen
+## und die KI starten.
 func _ready() -> void:
 	# Einen Frame warten, bis die ganze Szene fertig aufgebaut ist.
 	await get_tree().process_frame
@@ -110,16 +119,20 @@ func _ready() -> void:
 		return
 	add_child(TankFogOfWar.new(player_faction))
 	var flags := _build_flags()
+	var headquarters := _build_headquarters()
 	var reinforcements := _build_reinforcements()
-	var rules := _build_rules(reinforcements)
-	var commander := _build_commander(flags, reinforcements)
+	var rules := _build_rules(reinforcements, headquarters)
+	var commander := _build_commander(flags, reinforcements, headquarters)
 	_build_player_start(reinforcements)
 	_build_enemy_start(reinforcements)
+	_build_hq_defenses(headquarters)
 	await _wait_for_navigation()
 	var hud := get_node(hud_path)
-	hud.add_child(ObjectiveHud.new(flags, rules, player_faction))
+	hud.add_child(ObjectiveHud.new(flags, rules, player_faction, headquarters))
 	hud.add_child(ReinforcementPanel.new(reinforcements, player_faction))
 	hud.add_child(ReinforcementNotice.new(player_faction))
+	if not headquarters.is_empty():
+		hud.add_child(HQNotice.new(player_faction))
 	if commander:
 		commander.start()
 
@@ -146,8 +159,7 @@ func _build_sandbox() -> void:
 	var flags := _build_flags()
 	var reinforcements := _build_reinforcements()
 	# Kein Nachschub: Die KI soll keine eigenen Trupps kaufen.
-	reinforcements.base_points_per_second = 0.0
-	reinforcements.points_per_flag = 0.0
+	reinforcements.income_rule = FlagIncomeRule.new(0.0, 0.0)
 	var commander := _build_commander(flags, reinforcements)
 	if commander:
 		commander.start_delay = 0.0
@@ -181,6 +193,39 @@ func _build_flags() -> Array[CapturePoint]:
 	return flags
 
 
+## Stellt die Feldquartiere an den Markern [constant PLAYER_HQ_MARKER] und
+## [constant ENEMY_HQ_MARKER] auf (jeweils nur, wenn es den Marker gibt) und
+## dreht sie in die Blickrichtung des Markers.
+func _build_headquarters() -> Array[FieldHQ]:
+	var result: Array[FieldHQ] = []
+	var sides := [
+		[PLAYER_HQ_MARKER, player_faction, NORTH],
+		[ENEMY_HQ_MARKER, Faction.opponent_of(player_faction), SOUTH],
+	]
+	for side: Array in sides:
+		var marker := _marker(side[0])
+		if marker == null:
+			continue
+		var hq := FieldHQ.new()
+		hq.name = "Field%s" % side[0]  # FieldPlayerHQ, FieldEnemyHQ
+		hq.faction = side[1]
+		_units_root.get_parent().add_child(hq)
+		hq.global_position = marker.global_position
+		hq.look_at(hq.global_position + _facing_of(marker, side[2]), Vector3.UP)
+		result.append(hq)
+	return result
+
+
+## Stellt an jedem Feldquartier die feste Besatzung auf ([HQDefenseBuilder],
+## Trupptyp [member hq_garrison_type]); sie schaut in Blickrichtung des
+## Feldquartiers.
+func _build_hq_defenses(headquarters: Array[FieldHQ]) -> void:
+	for hq in headquarters:
+		var forward := -hq.global_basis.z
+		HQDefenseBuilder.new().for_headquarters(hq).facing(forward) \
+			.with_garrison(hq_garrison_type).build(_units_root)
+
+
 ## Legt das Verstärkungssystem mit den Verstärkungspunkten beider Seiten an.
 func _build_reinforcements() -> ReinforcementManager:
 	var manager := ReinforcementManager.new()
@@ -208,25 +253,35 @@ func _spawn_points(prefix: String, start_marker: String, fallback: Vector3, faci
 	return result
 
 
-## Legt die Spielregeln (Siegpunkte) an.
-func _build_rules(reinforcements: ReinforcementManager) -> ConquestRules:
+## Legt die Spielregeln an: Sieg durch Einnahme eines der
+## [param headquarters] oder durch Vernichtung.
+func _build_rules(reinforcements: ReinforcementManager, headquarters: Array[FieldHQ]) -> ConquestRules:
 	var rules := ConquestRules.new()
 	rules.name = "ConquestRules"
-	rules.score_to_win = score_to_win
 	rules.reinforcements = reinforcements
+	for hq in headquarters:
+		rules.add_headquarters(hq)
 	add_child(rules)
 	return rules
 
 
-## Legt die Gegner-KI an: Ziele sind die Flaggen, sie kauft Verstärkung und
-## übernimmt alle Trupps ihrer Partei, die eintreffen (auch den Starttrupp).
-## Sammelpunkt für den Rückzug ist der Grabenplatz.
-func _build_commander(flags: Array[CapturePoint], reinforcements: ReinforcementManager) -> EnemyCommander:
+## Legt die Gegner-KI an: Ziele sind die Flaggen und die
+## [param headquarters] (eigenes verteidigen, feindliches angreifen), sie
+## kauft Verstärkung und übernimmt alle Trupps ihrer Partei, die eintreffen
+## (auch den Starttrupp). Sammelpunkt für den Rückzug ist der Grabenplatz.
+func _build_commander(flags: Array[CapturePoint], reinforcements: ReinforcementManager,
+		headquarters: Array[FieldHQ] = []) -> EnemyCommander:
 	if not enemy_ai_enabled:
 		return null
 	var commander := EnemyCommander.new()
 	commander.name = "EnemyCommander"
 	commander.set_objectives(flags)
+	var enemy_faction := Faction.opponent_of(player_faction)
+	for hq in headquarters:
+		if hq.faction == enemy_faction:
+			commander.set_own_headquarters(hq)
+		else:
+			commander.set_enemy_headquarters(hq)
 	commander.set_default_rally(_enemy_trench())
 	add_child(commander)
 	commander.set_reinforcements(reinforcements, Faction.opponent_of(player_faction))

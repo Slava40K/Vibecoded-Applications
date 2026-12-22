@@ -40,8 +40,7 @@ func _setup() -> void:
 	sandbox.add_child(_units)
 	_manager = ReinforcementManager.new()
 	_manager.setup(_units, GERMAN)
-	_manager.base_points_per_second = 0.0
-	_manager.points_per_flag = 0.0
+	_manager.income_rule = FlagIncomeRule.new(0.0, 0.0)  # kein Ertrag (seit 22.12.2026 über die Ertragsregel)
 	sandbox.add_child(_manager)
 	_manager.set_spawn_points(GERMAN, [[PLAYER_SPAWN, Vector3(0, 0, -1)]])
 	_manager.set_spawn_points(SOVIET, [[ENEMY_SPAWN, Vector3(0, 0, 1)]])

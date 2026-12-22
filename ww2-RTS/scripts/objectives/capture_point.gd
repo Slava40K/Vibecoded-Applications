@@ -1,5 +1,5 @@
 class_name CapturePoint
-extends Node3D
+extends ObjectiveZone
 ## Eine Flagge, die durch Anwesenheit erobert wird.
 ##
 ## Regeln (geprüft [constant TICK_RATE_HZ]-mal je Sekunde):
@@ -17,6 +17,8 @@ extends Node3D
 ##
 ## Entwurfsmuster: [b]Observer[/b]. Wer sich interessiert (Punktezähler, HUD,
 ## KI, Ton), hört auf die Signale und auf [signal GameEvents.flag_captured].
+## Die Zählung der Anwesenden übernimmt der [CaptureCounter] der Basisklasse
+## [ObjectiveZone] (gemeinsam mit dem Feldquartier [FieldHQ]).
 ## Die Optik kommt von "Graphics-Modelling" ([constant VISUAL_SCENE]), sonst
 ## ein Platzhalter (Mast und Tuch in der Farbe des Halters).
 
@@ -34,18 +36,14 @@ const MAX_CAPTURERS: int = 4
 ## Zusätzliche Geschwindigkeit je weiterem Soldaten (Anteil).
 const EXTRA_CAPTURER_SPEED: float = 0.25
 ## Größter Höhenunterschied (m) zur Flagge, um mitzuzählen.
-const MAX_HEIGHT_DIFFERENCE: float = 6.0
+const MAX_HEIGHT_DIFFERENCE: float = CaptureCounter.MAX_HEIGHT_DIFFERENCE
 ## Optik von "Graphics-Modelling": set_owner_faction(int), set_progress(float).
 const VISUAL_SCENE: String = "res://scenes/objectives/flag.tscn"
 ## Farben des Platzhalter-Tuchs.
 const COLORS: Dictionary = { NEUTRAL: Color(0.85, 0.85, 0.85), Faction.Id.GERMAN: Color(0.35, 0.38, 0.3), Faction.Id.SOVIET: Color(0.7, 0.1, 0.08) }
 
-## Eroberungsradius in Metern.
-@export var radius: float = 15.0
 ## Sekunden von neutral bis ganz erobert mit einem Soldaten.
 @export var capture_time: float = 20.0
-## Anzeigename (HUD).
-@export var display_name: String = "Flagge"
 
 ## Kontrolle von −1 (sowjetisch) bis +1 (deutsch).
 var _control: float = 0.0
@@ -53,14 +51,18 @@ var _control: float = 0.0
 var _owner: int = NEUTRAL
 ## Umkämpft?
 var _contested: bool = false
-## Anwesende je Partei bei der letzten Prüfung.
-var _present: Dictionary = { Faction.Id.GERMAN: 0, Faction.Id.SOVIET: 0 }
 ## Zeit bis zur nächsten Prüfung (s).
 var _tick_left: float = 0.0
 ## Optik (Szene von "Graphics-Modelling" oder Platzhalter).
 var _visual: Node3D
 ## Tuch des Platzhalters (nur ohne eigene Optik).
 var _cloth: MeshInstance3D
+
+
+## Setzt die Vorgaben der Flagge: Eroberungsradius 15 m und Anzeigename.
+func _init() -> void:
+	radius = 15.0
+	display_name = "Flagge"
 
 
 ## Baut die Optik und meldet die Flagge in der Gruppe "capture_points" an.
@@ -85,8 +87,8 @@ func _physics_process(delta: float) -> void:
 ## Verschiebt die Kontrolle um [param seconds] Sekunden nach der zuletzt
 ## gezählten Anwesenheit (siehe Klassenbeschreibung).
 func advance(seconds: float) -> void:
-	var germans: int = _present[Faction.Id.GERMAN]
-	var soviets: int = _present[Faction.Id.SOVIET]
+	var germans := get_present(Faction.Id.GERMAN)
+	var soviets := get_present(Faction.Id.SOVIET)
 	_set_contested(germans > 0 and soviets > 0)
 	if _contested or (germans == 0 and soviets == 0):
 		return
@@ -100,8 +102,7 @@ func advance(seconds: float) -> void:
 
 ## Setzt die Anwesenden je Partei (für Tests und eigene Zählungen).
 func set_present(germans: int, soviets: int) -> void:
-	_present[Faction.Id.GERMAN] = germans
-	_present[Faction.Id.SOVIET] = soviets
+	_counter.set_present(germans, soviets)
 
 
 ## Liefert den Halter ([constant NEUTRAL] = niemand).
@@ -119,29 +120,10 @@ func is_contested() -> bool:
 	return _contested
 
 
-## Liefert die Zahl der Anwesenden von [param faction].
-func get_present(faction: Faction.Id) -> int:
-	return _present[faction]
-
-
-## Liefert [code]true[/code], wenn [param point] im Eroberungsradius liegt.
-func contains(point: Vector3) -> bool:
-	var offset := point - global_position
-	return Vector2(offset.x, offset.z).length() <= radius and absf(offset.y) <= MAX_HEIGHT_DIFFERENCE
-
-
-## Zählt die lebenden Soldaten je Partei im Radius.
-func _count_present() -> void:
-	var germans := 0
-	var soviets := 0
-	for node in get_tree().get_nodes_in_group(&"soldiers"):
-		var soldier := node as Soldier
-		if soldier and soldier.is_alive() and contains(soldier.global_position):
-			if soldier.get_faction() == Faction.Id.GERMAN:
-				germans += 1
-			else:
-				soviets += 1
-	set_present(germans, soviets)
+## Liefert [code]true[/code], wenn [param faction] die Flagge hält und sie
+## nicht umkämpft ist.
+func is_secure_for(faction: Faction.Id) -> bool:
+	return _owner == faction and not _contested
 
 
 ## Bestimmt den Halter aus der Kontrolle und meldet Wechsel.

@@ -6,10 +6,10 @@ Echtzeitstrategie im 2. Weltkrieg, Low-Poly-3D, Godot 4.8, GDScript.
 Projekt in Godot öffnen und F5 drücken (Hauptszene: `scenes/maps/test_map.tscn`).
 
 ## Spielziel
-Drei Flaggen (A im Südwesten, B an der Dorfkreuzung, C im Nordosten) einnehmen und halten: Wer allein im Umkreis von 15 m steht, erobert eine Flagge (umkämpft, solange beide Seiten dort sind). Jede gehaltene Flagge bringt 1 Siegpunkt je Sekunde, 1000 Siegpunkte gewinnen. Verloren hat auch, wer keine Soldaten und keinen Panzer mehr hat und keinen Trupp mehr anfordern kann. Über das Verstärkungsmenü lassen sich auch Panzer anfordern (deutsch Panzer III und IV, sowjetisch T-34, höchstens 3 je Seite), siehe `PANZER_VERSTAERKUNG.md`. Anzeige oben in der Mitte. Die Gegner steuert eine KI: Sie verteilt ihre Trupps auf die Flaggen, rückt von Deckung zu Deckung vor, gibt sich Feuerschutz, hält eingenommene Flaggen, zieht sich nach hohen Verlusten in ihren Graben zurück und kauft selbst Verstärkung. Sie kennt nur, was ihre Soldaten sehen.
+Das Feldquartier des Gegners einnehmen (Zelt mit Fahnenmast hinter seiner Startzone, bewacht von einem MG-Trupp in Sandsäcken): Wer allein im Umkreis von 20 m steht, nimmt es ein. Mit einem Soldaten dauert das 90 s, bis zu vier beschleunigen (51 s). Sind auch Verteidiger dort, steht die Einnahme still; sind nur Verteidiger da, geht sie doppelt so schnell zurück. Das eigene Feldquartier muss man ebenso schützen. Drei Flaggen (A im Südwesten, B an der Dorfkreuzung, C im Nordosten) gewinnen die Runde nicht mehr, bringen aber die Punkte für Verstärkung: Wer allein im Umkreis von 15 m steht, erobert eine Flagge (umkämpft, solange beide Seiten dort sind). Siegpunkte gibt es nicht mehr. Verloren hat auch, wer keine Soldaten und keinen Panzer mehr hat und keinen Trupp mehr anfordern kann. Über das Verstärkungsmenü lassen sich auch Panzer anfordern (deutsch Panzer III und IV, sowjetisch T-34, höchstens 3 je Seite), siehe `PANZER_VERSTAERKUNG.md`. Anzeige oben in der Mitte. Die Gegner steuert eine KI: Sie verteilt ihre Trupps auf die Flaggen, rückt von Deckung zu Deckung vor, gibt sich Feuerschutz, hält eingenommene Flaggen, zieht sich nach hohen Verlusten in ihren Graben zurück und kauft selbst Verstärkung. Wird ihr Feldquartier angegriffen, schickt sie zwei Trupps zurück; hält sie die Mehrheit der Flaggen und hat Trupps übrig, greift sie das Feldquartier des Spielers an. Sie kennt nur, was ihre Soldaten sehen.
 
 ## Trupps und Verstärkung
-Beide Seiten beginnen mit einem Schützentrupp. Nachschubpunkte gibt es laufend (0,5 je Sekunde) und für jede gehaltene Flagge (1,25 je Sekunde). Im Menü oben rechts fordert man Trupps an; sie treffen nach 15 s am eigenen Kartenrand ein (höchstens 6 Trupps zugleich, Tooltip mit Rolle und Bewaffnung):
+Beide Seiten beginnen mit einem Schützentrupp. Punkte gibt es laufend (0,5 je Sekunde) und für jede gehaltene Flagge (1 je Sekunde; wer seit Rundenbeginn mehr als 150 Punkte mehr verdient hat als der Gegner, bekommt für Flaggen schrittweise weniger, ab 400 Punkten Vorsprung nur noch die Hälfte). Im Menü oben rechts fordert man Trupps an; sie treffen nach 15 s am eigenen Kartenrand ein (höchstens 6 Trupps zugleich, Tooltip mit Rolle und Bewaffnung):
 
 | Trupp | Mann | Kosten | Stärke |
 |---|---|---|---|
@@ -58,8 +58,8 @@ Beide Seiten beginnen mit einem Schützentrupp. Nachschubpunkte gibt es laufend 
 - `scripts/combat/` Kampf: Trefferchance, Zielwahl, Sichtlinie, Schüsse; Handgranaten (`grenades/`); Platzhalter-Effekte
 - `scripts/units/` `Soldier` mit Zuständen, `Squad`, `SquadBuilder`, Strategien, Fabriken der Parteien, Pionierarbeit (`engineering/`), `SoldierModel` (Platzhalter-Modell)
 - `scripts/player/` `PlayerController` (Auswahl und Befehle)
-- `scripts/ui/` Auswahlrahmen, Trupp-Leiste, Hilfe, Flaggen- und Punkteanzeige, Verstärkungsmenü
-- `scripts/objectives/` Flaggen (`CapturePoint`), Spielregeln (`ConquestRules`) und Verstärkung (`ReinforcementManager`)
+- `scripts/ui/` Auswahlrahmen, Trupp-Leiste, Hilfe, Anzeige der Flaggen und Feldquartiere, Meldungen, Verstärkungsmenü
+- `scripts/objectives/` Flaggen (`CapturePoint`), Feldquartiere (`FieldHQ`, Besatzung über `HQDefenseBuilder`), Spielregeln (`ConquestRules`), Verstärkung und Punkte (`ReinforcementManager`, `ScoreIncomeRule`)
 - `scripts/ai/` Gegner-KI (`EnemyCommander`, `SquadAI` mit Zuständen)
 - `scripts/world/` `CoverPoint` (Deckungsplätze), `Destructible` (umwerfbare Objekte), `NavRegion` (Wegfindung)
 - `scripts/data/` Waffen-, Granaten- und Trupptypdaten

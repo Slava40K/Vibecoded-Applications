@@ -32,6 +32,10 @@ var _display_name: String = ""
 var _faction: Faction.Id = Faction.Id.GERMAN
 ## [code]true[/code], wenn der Spieler den Trupp steuert.
 var _player_controlled: bool = false
+## Feste Besatzung (z. B. am Feldquartier): bleibt an ihrem Platz, zählt nicht
+## zur Höchstzahl der Trupps und wird weder vom Spieler noch von der
+## Gegner-KI geführt.
+var _garrison: bool = false
 ## Grobe Richtung zum Feind (waagerecht, normiert). Wird später durch echte
 ## Feindkenntnis ersetzt.
 var _enemy_direction: Vector3 = Vector3.FORWARD
@@ -158,6 +162,19 @@ func get_faction() -> Faction.Id:
 ## Liefert [code]true[/code], wenn der Spieler den Trupp steuert.
 func is_player_controlled() -> bool:
 	return _player_controlled
+
+
+## Macht den Trupp zur festen Besatzung (oder hebt das auf), siehe
+## [method is_garrison].
+func set_garrison(value: bool) -> void:
+	_garrison = value
+
+
+## Liefert [code]true[/code], wenn der Trupp eine feste Besatzung ist: Er
+## bleibt an seinem Platz (z. B. am Feldquartier), zählt nicht zur Höchstzahl
+## der Trupps und wird weder vom Spieler noch von der Gegner-KI geführt.
+func is_garrison() -> bool:
+	return _garrison
 
 
 ## Liefert die grobe Richtung zum Feind.
