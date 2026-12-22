@@ -2,7 +2,9 @@
 
 Alle Änderungen, die auf GitHub gepusht werden, neueste zuerst.
 
-## Noch nicht gepusht
+## 22.12.2026: Explosionen, Verwundete, Sanitätstrupp, Icon-Farben
+
+Setzt auf dem Stand mit dem Feldquartier als Siegbedingung auf. Schwer Verwundete zählen dort weder als Angreifer noch als Verteidiger.
 
 ### Icon-Farben nach Seite (22.12.2026)
 
@@ -27,4 +29,11 @@ Alle Änderungen, die auf GitHub gepusht werden, neueste zuerst.
 - Sie zählen nicht zur Truppstärke, nehmen keine Befehle an und werden nicht beschossen. Explosionen und Panzergranaten können sie töten.
 - Leichte Wunden (langsamer, ungenauer) bleiben wie bisher.
 - Anschluss für Sanitäter: `Soldier.treat()`, Gruppe `downed_soldiers`, Signal `GameEvents.soldier_downed`.
-- Tests: neue Suiten `test_wounded_soldiers` und `test_wounded_pose`, `test_soldier_health` erweitert.
+- Tests: neue Suiten `test_wounded_soldiers` und `test_wounded_pose`, `test_soldier_health` und `test_field_hq` erweitert (Verwundete am Feldquartier).
+
+### Explosionen zerreißen Soldaten (22.12.2026)
+
+- Eine Explosion bis 1 m vom Körper tötet immer und reißt ein bis drei Körperteile ab, mindestens einen Arm oder ein Bein. Die Blutlache ist doppelt so breit wie sonst.
+- Trifft eine Panzergranate einen Soldaten direkt, zerreißt der Körper in Kopf, Arme, Beine, Rumpf und Becken. Sprenggranaten explodieren am Körper, panzerbrechende fliegen weiter. Eigene Soldaten in der Schussbahn werden nicht getroffen.
+- Artillerie gibt es noch nicht; die Regel gilt für spätere Artilleriegeschosse mit.
+- Tests: neue Suite `test_dismemberment`, beide Suiten `test_grenades` angepasst.
