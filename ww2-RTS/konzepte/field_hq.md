@@ -1,6 +1,6 @@
 # Konzept: Field HQ (Feldquartier) als neue Siegbedingung
 
-Stand: 22.12.2026, erste Fassung. Status: **Entwurf zur Abstimmung**. Dieses Dokument enthält keinen Spielcode und ändert nichts am Spiel. Codeausschnitte sind Vorschläge für Schnittstellen.
+Stand: 22.12.2026, erste Fassung. Status: **Entwurf, erste Stufe umgesetzt** (siehe „Stand der Umsetzung“). Dieses Dokument enthält keinen Spielcode. Codeausschnitte sind Vorschläge für Schnittstellen.
 
 Grundlage ist der Stand auf `main` vom 22.12.2026 (nach PR #18): `scripts/objectives/conquest_rules.gd`, `scripts/objectives/capture_point.gd`, `scripts/objectives/reinforcement_manager.gd`, `scripts/core/game_setup.gd`, `scripts/ui/objective_hud.gd` sowie `docs/KARTENFORMAT.md` und `tools/map_builder`.
 
@@ -10,6 +10,16 @@ Kennzeichnung im Text:
 - **Offen:** muss vor oder während der Umsetzung geklärt werden (Abschnitt 9).
 
 Alle Zahlen sind Platzhalter für das spätere Balancing.
+
+## Stand der Umsetzung (22.12.2026)
+
+Die erste spielbare Fassung ist umgesetzt: Schritte 1 bis 5 der Reihenfolge in Abschnitt 8.4, mit Platzhalter-Optik. Der Rest dieses Dokuments beschreibt weiter den Entwurf; wo die Umsetzung davon abweicht, steht es hier.
+
+- **Entscheidung des Nutzers (22.12.2026): Die Siegpunkte sind komplett entfernt** (Frage 1). Es gibt nur noch die Punkte für Verstärkung. Das gilt für alle Karten, auch ohne Feldquartier; dort endet die Runde nur durch Vernichtung. Die Aussagen in den Abschnitten 3 und 8.3, alte Karten behielten den Punktesieg, gelten damit nicht mehr.
+- Umgesetzt: Einnahme durch Anwesenheit (Abschnitt 4), ein Punktestand mit Grundertrag und Vorsprungsbremse (Abschnitte 3 und 7), Besatzung und Sandsäcke als erste Stufe der Verteidigung (Abschnitt 5.2), Platzhalter-Optik mit dem Vertrag aus Abschnitt 8.2, Anzeige und Meldungen (Abschnitt 5.4), Marker `PlayerHQ` und `EnemyHQ` auf der Testkarte, Gegner-KI (Abschnitt 6).
+- Als Vorgabe übernommen, vom Nutzer noch zu bestätigen: alle Werte der Fragen 2, 3 und 7, die Besatzung als MG-Trupp, den der Spieler nicht steuern kann (Frage 5), gleichzeitiger Fall beider Feldquartiere als Unentschieden (Frage 4), Feldquartier immer angreifbar (Frage 6).
+- Noch nicht umgesetzt: Grafik (Schritt 6), feste Waffen MG-Nest und Pak (Schritt 7), Stacheldraht und Panzersperren, Marke am Bildschirmrand, Klänge, Zeitlimit (Frage 4), Balancing nach Testrunden (Schritt 8), Strategiekarte (Frage 8).
+- Klassen, Verträge und Tests: `HANDOFF.md`, Abschnitt „Feldquartier als Siegbedingung“, und `docs/ARCHITEKTUR.md`.
 
 ## Inhalt
 
