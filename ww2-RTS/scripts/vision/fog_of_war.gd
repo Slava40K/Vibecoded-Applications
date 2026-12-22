@@ -22,9 +22,10 @@ func _init(viewer_faction: Faction.Id) -> void:
 
 ## Aktualisiert die Sichtbarkeit aller lebenden Gegner.
 func _process(_delta: float) -> void:
+	var knowledge := VisionService.knowledge_of_faction(_viewer_faction)
 	for squad in SquadRegistry.get_squads_of(Faction.opponent_of(_viewer_faction)):
 		for soldier in squad.alive_soldiers():
-			soldier.visible = not _enabled or VisionService.is_known_to_faction(soldier, _viewer_faction)
+			soldier.visible = not _enabled or VisionService.is_known_in(soldier, knowledge)
 
 
 ## F8 (nur Debug-Build): Nebel umschalten.
