@@ -191,11 +191,6 @@ func get_objective() -> CapturePoint:
 	return null
 
 
-## Liefert alle Flaggen.
-func get_objectives() -> Array[CapturePoint]:
-	return _objectives
-
-
 ## Liefert die KIs der Trupps.
 func get_squad_ais() -> Array[SquadAI]:
 	return _ais

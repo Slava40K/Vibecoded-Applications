@@ -94,20 +94,6 @@ static func slab(b: PropMeshBuilder, key: StringName, points: PackedVector3Array
 	loft(b, key, [back, points], true, true, PackedFloat32Array([tone_back, tone]))
 
 
-## Senkrechter Körper aus einem Grundriss: Punkte (x, z) auf der Höhe
-## [param y0], oben auf [param y1] um [param inset] zur Mitte eingezogen
-## (schräge Wände) und um [param shift] verschoben.
-static func tapered_prism(b: PropMeshBuilder, key: StringName, outline: PackedVector2Array, y0: float, y1: float,
-		inset: Vector2 = Vector2.ONE, shift: Vector2 = Vector2.ZERO, cap_bottom: bool = false,
-		tone_bottom: float = 0.85) -> void:
-	var lower := PackedVector3Array()
-	var upper := PackedVector3Array()
-	for p in outline:
-		lower.append(Vector3(p.x, y0, p.y))
-		upper.append(Vector3(p.x * inset.x + shift.x, y1, p.y * inset.y + shift.y))
-	loft(b, key, [lower, upper], cap_bottom, true, PackedFloat32Array([tone_bottom, 1.0]))
-
-
 ## Spiegelt einen halben Grundriss (Punkte mit x ≥ 0, von vorn nach hinten) zu
 ## einem geschlossenen Umriss.
 static func symmetric_outline(half: PackedVector2Array) -> PackedVector2Array:

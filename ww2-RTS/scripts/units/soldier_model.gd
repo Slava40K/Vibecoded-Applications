@@ -652,11 +652,6 @@ func _delayed_stance(stance: int, delta: float) -> int:
 	return _shown_stance
 
 
-## Haltung, die das Modell gerade zeigt (mit Reaktionsverzögerung, −1 vor dem ersten Bild).
-func get_shown_stance() -> int:
-	return _shown_stance
-
-
 ## Waffe zwischen den Haltungen überblenden, dazu Nachladen und Rückstoß.
 func _update_weapon(delta: float, ph: float, gait: float, w: float, throw_w := 0.0, breath := 0.0) -> void:
 	var pos: Vector3

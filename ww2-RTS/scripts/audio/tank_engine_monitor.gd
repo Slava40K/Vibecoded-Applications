@@ -94,21 +94,6 @@ func release_all() -> void:
 	_last_yaw.clear()
 
 
-## Anzahl der laufenden (nicht auslaufenden) Motoren.
-func get_voice_count() -> int:
-	return _voices.size()
-
-
-## Liefert den laufenden Motor von [param tank] oder [code]null[/code].
-func get_voice(tank: Tank) -> TankEngineVoice:
-	return _voices.get(tank.get_instance_id(), null)
-
-
-## Anzahl der auslaufenden Motoren.
-func get_stopping_count() -> int:
-	return _stopping.size()
-
-
 ## [code]true[/code], solange [method silence] für die aktuelle Szene gilt.
 func _is_silenced() -> bool:
 	if _silenced_scene == 0:

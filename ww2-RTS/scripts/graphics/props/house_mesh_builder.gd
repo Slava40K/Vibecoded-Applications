@@ -152,15 +152,6 @@ func get_roof_cells_z() -> int:
 	return _roof_cells_z
 
 
-## Liefert die Ecke [param i], [param j] des Dachrasters der Seite
-## [param side] ohne Durchhang (i = 0 an der Traufe, j entlang des Firsts).
-func roof_grid_point(side: int, i: int, j: int) -> Vector3:
-	var half_w := WIDTH * 0.5 + ROOF_OVERHANG
-	var half_d := _depth * 0.5 + ROOF_OVERHANG
-	var x := float(side) * half_w * (1.0 - float(i) / float(ROOF_CELLS_X))
-	return Vector3(x, roof_height_at(x), -half_d + 2.0 * half_d * float(j) / float(_roof_cells_z))
-
-
 ## Baut das ganze Haus und liefert den Geometrie-Sammler
 ## (Mesh daraus: [code]commit(PropMaterials.get_material)[/code]).
 func build() -> PropMeshBuilder:

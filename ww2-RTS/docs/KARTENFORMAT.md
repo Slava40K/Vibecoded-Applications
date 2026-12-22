@@ -46,7 +46,7 @@ maps_src/                 (.gdignore: Godot importiert hier nichts)
     karte.json            Beschreibung (Quelle der Wahrheit)
     relief.png            Höhenbild (optional)
     skizze.*              Skizze des Nutzers (optional, nur zur Erinnerung)
-    vorschau.png          vom Generator erzeugt
+    vorschau.png          vom Generator erzeugt (nur lokal, steht in .gitignore)
 tools/map_builder/        Generator (Python 3.10+, numpy, Pillow)
 ```
 

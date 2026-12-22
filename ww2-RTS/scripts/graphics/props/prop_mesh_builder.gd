@@ -175,23 +175,6 @@ func quad(key: StringName, a: Vector3, b: Vector3, c: Vector3, d: Vector3, tone:
 	s.indices.append_array([base, base + 2, base + 1, base, base + 3, base + 2])
 
 
-## Beidseitig sichtbares Viereck (für Laub und Halme mit pixel_foliage.gdshader):
-## dieselbe Fläche, nur einmal angelegt, weil das Laub-Material beide Seiten zeichnet.
-## Die Spitze (d–c) bekommt das aktuelle Windgewicht, der Fuß (a–b) [param sway_base].
-func card(key: StringName, a: Vector3, b: Vector3, c: Vector3, d: Vector3, tone: float = 1.0,
-		tone_top: float = -1.0, sway_base: float = 0.0, fray_base: float = 0.0) -> void:
-	var s := _surface(key)
-	var first := s.vertices.size()
-	quad(key, a, b, c, d, tone, Vector2.ZERO, tone_top)
-	if s.vertices.size() == first:
-		return
-	for i in 2:
-		var col := s.colors[first + i]
-		col.b = sway_base
-		col.a = fray_base
-		s.colors[first + i] = col
-
-
 ## Kasten mit ebenen Flächen. [param xf] dreht und verschiebt ihn, [param skip]
 ## lässt Flächen weg ([constant FACE_TOP], [constant FACE_BOTTOM], [constant FACE_SIDES]).
 ## [param tone_bottom] dunkelt die Unterkante der Seiten ab (−1 = wie [param tone]).

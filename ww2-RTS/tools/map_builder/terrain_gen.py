@@ -7,7 +7,7 @@ geändert werden (scripts/graphics/terrain.gd, terrain_data.gd, Gelände-Shader)
 
 Gerechnet wird im 1-m-Raster. Gespeichert wird ein grobes 2-m-Raster für die ganze
 Karte (mit Löchern) und feine 0,5-m-Kacheln (20 m) für Bereiche mit Gräben, als
-TerrainData-Ressourcen. Die Gräben selbst gräbt tools/scene_gen/trenches.py in die
+TerrainData-Ressourcen. Die Gräben selbst gräbt tools/map_builder/trenches.py in die
 feinen Kacheln. scripts/graphics/terrain.gd baut daraus Meshes und Kollision.
 """
 import math
@@ -121,7 +121,7 @@ class Terrain:
 
     # ------------------------------------------------------------ Gräben
     def carve_trench(self, cx, cz, rot_deg):
-        """Ein 10-m-Segment wie scenes/environment/trench.tscn (vorne = lokal -Z).
+        """Ein 10-m-Grabensegment (vorne = lokal -Z).
         cx, cz müssen ganzzahlig sein, damit Rasterpunkte auf Wand- und Rampenkanten liegen."""
         t = math.radians(rot_deg)
         c, s = math.cos(t), math.sin(t)
