@@ -9,6 +9,7 @@ extends RefCounted
 ## explodieren am Einschlag: am ersten Hindernis, am Ziel oder bei einem
 ## Fehlschuss einige Meter daneben; die Wirkung rechnet [GrenadeBlast].
 ## Zerstörbare Objekte zwischen Schütze und Ziel können die Kugel abfangen.
+## Panzerabwehrwaffen schießen auch auf Panzer ([method fire_at_tank]).
 ##
 ## Zusammenarbeit: [HitChanceModel] (Strategy) liefert die Trefferchance,
 ## [LineOfSight] die Strahltests, [Surface] die Oberflächenart.
@@ -76,6 +77,74 @@ func fire(shooter: Soldier, target: Soldier, shot_index: int) -> void:
 	# kann bereits in oder hinter einer Wand stecken, an der der Schütze steht.
 	_fly_bullet(weapon, muzzle, LineOfSight.eye_of(shooter), LineOfSight.peek_radius_of(shooter),
 			target, hits, shot_index, shooter.get_faction())
+
+
+## Feuert einen Schuss einer Panzerabwehrwaffe von [param shooter] auf den
+## Panzer [param target]. Trifft er ([method HitChanceModel.chance_against_tank])
+## und steht nichts im Weg, entscheidet die Panzerung
+## ([method Tank.receive_shell] mit [member WeaponData.penetration]). Ein
+## Sprenggeschoss (Panzerfaust) explodiert am Einschlag; trifft es den Panzer,
+## geht die Hohlladung in die Panzerung und streut keine Splitter, schlägt es
+## daneben oder an einem Hindernis ein, wirkt es wie gegen Infanterie
+## ([GrenadeBlast]). Ein Fehlschuss fliegt seitlich am Panzer vorbei.
+## [param shot_index] zählt die Schüsse des Schützen (für Leuchtspuren).
+func fire_at_tank(shooter: Soldier, target: Tank, shot_index: int) -> void:
+	var weapon := shooter.get_weapon()
+	var muzzle := shooter.get_muzzle_position()
+	var aim := target.get_aim_point()
+	var direction := (aim - muzzle).normalized()
+	GameEvents.shot_fired.emit(weapon.id, muzzle, direction, shooter.get_faction())
+	var origin := LineOfSight.eye_of(shooter)
+	var hits := _rng.randf() < _hit_chance.chance_against_tank(shooter, target)
+	var end_point := aim if hits else _tank_miss_point(origin, target, weapon.is_explosive)
+	var impact := _los.trace_between(origin, end_point, LineOfSight.peek_radius_of(shooter),
+			target.get_bounding_radius() if hits else 0.0)
+	var point := end_point
+	var on_tank := false
+	if impact.is_hit and impact.collider == target.get_body():
+		on_tank = true  # ein knapper Fehlschuss streift den Panzer doch
+		point = impact.position
+	elif impact.is_hit:
+		point = impact.position
+		if not weapon.is_explosive:
+			_hit_obstacle(impact, direction)
+	elif hits:
+		on_tank = true
+		point = _hull_point(origin, aim, target)
+	if on_tank:
+		target.receive_shell(weapon.penetration, direction, point)
+	var tracer := weapon.is_explosive or shot_index % weapon.tracer_every == 0
+	GameEvents.bullet_path.emit(muzzle, point, weapon.id, tracer)
+	if not weapon.is_explosive:
+		return
+	var data := Grenades.get_data(weapon.blast_id)
+	GameEvents.explosion.emit(point, data.power)
+	if not on_tank:
+		GrenadeBlast.new(shooter.get_world_3d().direct_space_state, _rng).apply(point, data, shooter.get_tree())
+
+
+## Liefert den Punkt, an dem ein Schuss von [param origin] auf [param aim] die
+## Wanne von [param target] trifft (ersatzweise [param aim]).
+func _hull_point(origin: Vector3, aim: Vector3, target: Tank) -> Vector3:
+	var hit := _los.trace(origin, aim)
+	return hit.position if hit.is_hit and hit.collider == target.get_body() else aim
+
+
+## Liefert das Ende eines Fehlschusses auf [param target] von [param origin]
+## aus: seitlich neben dem Panzer (außerhalb seines Umrisses); ein
+## Sprenggeschoss ([param explosive]) schlägt dort knapp über dem Boden ein,
+## eine Kugel fliegt [constant OVERSHOOT] Meter weiter.
+func _tank_miss_point(origin: Vector3, target: Tank, explosive: bool) -> Vector3:
+	var aim := target.get_aim_point()
+	var forward := aim - origin
+	forward.y = 0.0
+	var side := forward.normalized().cross(Vector3.UP) if forward.length_squared() > 0.0001 else Vector3.RIGHT
+	var side_sign := 1.0 if _rng.randf() < 0.5 else -1.0
+	var radius := target.get_bounding_radius()
+	var passing := aim + side * side_sign * _rng.randf_range(radius, radius + 3.0)
+	if explosive:
+		return Vector3(passing.x, target.global_position.y + 0.2, passing.z)
+	return _extend_past(origin, passing)
 
 
 ## Lässt eine Kugel von [param origin] (Strahlstart, Hindernisse näher als

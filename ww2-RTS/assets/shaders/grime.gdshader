@@ -22,6 +22,10 @@ uniform bool local_pattern = false;
 uniform float self_light : hint_range(0.0, 1.0) = 0.0;
 // Abdunkeln nach Vertex-Farbe (Rot-Kanal, 1 = hell): Falten, Nähte, Ritzen der Soldatenmodelle.
 uniform float vertex_tone : hint_range(0.0, 1.0) = 0.0;
+// true = Grundfarbe aus der Vertex-Farbe (RGB, sRGB) statt aus albedo, Helligkeit für
+// vertex_tone dann im Alpha-Kanal. So braucht ein Modell mit vielen Farben nur eine
+// Fläche und einen Draw-Call (Soldaten und Waffen, MeshKit.vertex_albedo).
+uniform bool vertex_albedo = false;
 
 group_uniforms Pixel;
 uniform float texel_density = 8.0;          // Pixel pro Meter
@@ -82,9 +86,15 @@ vec3 grime_level(vec2 uv, float dens, vec3 an, vec3 base, float vtone, out float
 void fragment() {
 	// Grundfarbe entsättigen und abdunkeln
 	vec3 base = albedo;
+	float vertex_light = COLOR.r;
+	if (vertex_albedo) {
+		vec3 c = COLOR.rgb;
+		base = mix(pow((c + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), c * (1.0 / 12.92), lessThan(c, vec3(0.04045)));
+		vertex_light = COLOR.a;
+	}
 	float l = dot(base, vec3(0.299, 0.587, 0.114));
 	base = mix(vec3(l), base, saturation) * brightness;
-	float vtone = (1.0 - COLOR.r) * vertex_tone;
+	float vtone = (1.0 - vertex_light) * vertex_tone;
 
 	// Ebene für die Pixel-Textur nach der stärksten Normalenachse wählen
 	vec3 an = abs(pn);

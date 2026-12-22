@@ -23,6 +23,8 @@ signal selection_changed(selected: bool)
 signal fire_mode_changed(holding_fire: bool)
 ## Der befohlene Zieltrupp hat sich geändert ([code]null[/code] = freie Zielwahl).
 signal focus_target_changed(target: Squad)
+## Der befohlene Zielpanzer hat sich geändert ([code]null[/code] = keiner).
+signal focus_tank_changed(target: Tank)
 
 ## Anzeigename, z. B. "1. Trupp".
 var _display_name: String = ""
@@ -45,6 +47,8 @@ var _order_adapter: SquadOrderAdapter
 var _holding_fire: bool = false
 ## Befohlener Zieltrupp (schwach gehalten) oder [code]null[/code].
 var _focus_ref: WeakRef = null
+## Befohlener Zielpanzer (schwach gehalten) oder [code]null[/code].
+var _focus_tank_ref: WeakRef = null
 ## Gemeinsames Lagebild: welche Gegner der Trupp gerade sieht.
 var _knowledge: SquadKnowledge = SquadKnowledge.new()
 ## Spielzeit, ab der wieder ein Soldat des Trupps eine Granate werfen darf.
@@ -232,6 +236,17 @@ func get_focus_target() -> Squad:
 	return target
 
 
+## Liefert den befohlenen Zielpanzer oder [code]null[/code] (auch wenn er
+## zerstört ist).
+func get_focus_tank() -> Tank:
+	if _focus_tank_ref == null:
+		return null
+	var target: Tank = _focus_tank_ref.get_ref()
+	if target == null or not target.is_alive():
+		return null
+	return target
+
+
 ## Fragt an, ob ein Soldat jetzt eine Granate werfen darf (höchstens ein Wurf
 ## je [constant GRENADE_INTERVAL] Sekunden). Liefert [code]true[/code] und
 ## sperrt den Trupp bis dahin, wenn ja. [param now] = Spielzeit in Sekunden.
@@ -296,7 +311,29 @@ func execute_attack(target: Squad) -> void:
 			soldier.clear_own_fire_orders()
 	if target:
 		execute_fire_mode(false)
+	if _focus_tank_ref:
+		_focus_tank_ref = null
+		focus_tank_changed.emit(null)
 	focus_target_changed.emit(target)
+
+
+## Befiehlt den Kampf gegen den Panzer [param target]: Die
+## Panzerabwehrschützen nehmen ihn bevorzugt ins Ziel, sobald er in Reichweite
+## und Sicht ist ([method SoldierCombat.update]); alle anderen kämpfen weiter
+## gegen Soldaten. Hebt "Feuer halten" und einen Zieltrupp auf. Eigene Panzer
+## werden ignoriert.
+func execute_attack_tank(target: Tank) -> void:
+	if target == null or not is_instance_valid(target) or target.get_faction() == _faction:
+		return
+	_focus_tank_ref = weakref(target)
+	for soldier in _soldiers:
+		if is_instance_valid(soldier) and not soldier.is_detached():
+			soldier.clear_own_fire_orders()
+	execute_fire_mode(false)
+	if _focus_ref:
+		_focus_ref = null
+		focus_target_changed.emit(null)
+	focus_tank_changed.emit(target)
 
 
 ## Gibt allen Soldaten, die Truppbefehlen folgen, die Haltung [param stance]
@@ -400,14 +437,17 @@ func _assign_formation(assignment: SlotAssignment, target: Vector3, facing: Vect
 func execute_engineering(task: StringName) -> bool:
 	if not can_engineer() or get_alive_strength() == 0:
 		return false
+	if task not in [TASK_BUILD, TASK_CLEAR]:
+		return false
+	# Ein abgelehnter Bauauftrag (Höchstzahl erreicht) bricht die laufende Arbeit nicht ab.
+	if task == TASK_BUILD and _fortifications_started >= MAX_FORTIFICATIONS:
+		return false
 	if is_instance_valid(_work):
 		_work.cancel()
 	var center := get_center()
 	var facing := _enemy_direction
 	match task:
 		TASK_BUILD:
-			if _fortifications_started >= MAX_FORTIFICATIONS:
-				return false
 			var spot := center + facing * FORTIFICATION_AHEAD
 			_work = FortificationSite.new(self, facing)
 			_work.position = spot

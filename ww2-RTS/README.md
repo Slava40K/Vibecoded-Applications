@@ -28,6 +28,7 @@ Beide Seiten beginnen mit einem Schützentrupp. Nachschubpunkte gibt es laufend 
 - Mausrad: zoomen
 - Linksklick auf Soldat oder Rahmen ziehen: Trupp wählen (Shift = hinzufügen), 1 bis 6 wählt Trupp direkt
 - Doppelklick oder Alt + Klick auf Soldat: nur diesen Soldaten wählen und einzeln befehligen (Shift = dazu/weg). Einzeln befehligte Soldaten werden eigenständig (hellblauer Ring) und folgen Truppbefehlen nicht mehr, bis sie mit R oder „Eingliedern“ zurückkehren. Über jedem eigenständigen Soldaten hängt ein kleines hellblaues Icon mit der Truppnummer; Klick darauf wählt ihn (Shift = dazu/weg). Mehrere einzeln gewählte Soldaten behalten beim Bewegen ihre Aufstellung zueinander (weit verstreute werden in einer Reihe aufgefächert)
+- Trupp auf mehrere Häuser verteilt: Über jedem Haus, in dem Soldaten des Trupps stecken, hängt ein kleines Haus-Zeichen mit Truppnummer und Anzahl der Soldaten darin; Klick wählt genau diese Soldaten (Shift = dazu/weg). Die Befehlsleiste zeigt unter der Auswahl eine Zeile je Haus, z. B. „Haus Nordost bei B: 3“ (Richtung von der nächsten Flagge aus) und „Im Freien: 2“
 - Rechtsklick: hingehen; freie Deckungspunkte in ca. 14 m Umkreis werden automatisch besetzt
 - Doppel-Rechtsklick: hinrennen (aufrecht, schneller)
 - Schießen in Bewegung: MGs schießen nur im Stand, MPs auch im Gehen und Rennen (deutlich ungenauer), Gewehre in Bewegung kaum noch und nur bis rund 100 m

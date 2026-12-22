@@ -3,7 +3,8 @@ extends Control
 ## Ebene im HUD, die über jedem eigenen Trupp und über jedem entdeckten
 ## feindlichen Trupp ein [SquadIcon] anzeigt, dazu über jedem eigenständigen
 ## eigenen Soldaten ein kleines [SoldierIcon] (liegt über den Trupp-Icons,
-## damit es klickbar bleibt).
+## damit es klickbar bleibt). Über jedem Panzer, eigen wie feindlich, steht
+## ein [TankIcon].
 ##
 ## Entwurfsmuster: [b]Observer[/b]. Icons entstehen und verschwinden über
 ## [signal SquadRegistry.squad_registered] / [signal SquadRegistry.squad_unregistered];
@@ -12,12 +13,15 @@ extends Control
 ##
 ## Nebel des Krieges: Ein Feind-Icon erscheint nur, solange ein eigener Trupp
 ## mindestens einen Soldaten dieses Trupps sieht, und steht über der Mitte der
-## gesehenen Soldaten (verrät also keine unentdeckten Positionen).
+## gesehenen Soldaten (verrät also keine unentdeckten Positionen). Ein
+## Panzer-Icon folgt der Sichtbarkeit seines Panzers.
 
 ## Höhe des Icons über der Truppmitte in Metern.
 const ICON_HEIGHT: float = 3.2
 ## Höhe des Icons über einem eigenständigen Soldaten in Metern.
 const SOLDIER_ICON_HEIGHT: float = 2.4
+## Höhe des Icons über dem Ursprung eines Panzers in Metern (über dem Turm).
+const TANK_ICON_HEIGHT: float = 4.2
 
 ## Spielersteuerung (Auswahl, Befehle).
 var _controller: PlayerController
@@ -25,6 +29,8 @@ var _controller: PlayerController
 var _icons: Dictionary = {}
 ## Eigenständiger Soldat -> Icon.
 var _soldier_icons: Dictionary = {}
+## Panzer -> Icon.
+var _tank_icons: Dictionary = {}
 
 
 ## Erzeugt die Ebene für [param controller].
@@ -92,6 +98,7 @@ func _process(_delta: float) -> void:
 		icon.visible = true
 		icon.place_at(camera.unproject_position(anchor as Vector3))
 	_update_soldier_icons(camera)
+	_update_tank_icons(camera)
 
 
 ## Legt Icons für neu eigenständige Soldaten an, entfernt die von
@@ -122,6 +129,39 @@ func _update_soldier_icons(camera: Camera3D) -> void:
 			continue
 		icon.visible = true
 		icon.place_at(camera.unproject_position(point))
+
+
+## Legt Icons für neue Panzer an (Panzer sind keine Trupps und stehen nicht
+## im [SquadRegistry], sondern in der Gruppe [constant Tank.GROUP]), entfernt
+## die von zerstörten und setzt alle über ihren Panzer.
+func _update_tank_icons(camera: Camera3D) -> void:
+	var tanks: Array[Tank] = []
+	for node in get_tree().get_nodes_in_group(Tank.GROUP):
+		var tank := node as Tank
+		if tank and tank.is_alive():
+			tanks.append(tank)
+	for tank: Variant in _tank_icons.keys():
+		if not is_instance_valid(tank) or not tanks.has(tank):
+			(_tank_icons[tank] as TankIcon).queue_free()
+			_tank_icons.erase(tank)
+	for tank in tanks:
+		var icon: TankIcon = _tank_icons.get(tank)
+		if icon == null:
+			icon = TankIcon.new(tank, not tank.is_player_controlled(), _controller)
+			add_child(icon)
+			_tank_icons[tank] = icon
+		icon.set_selected(tank.is_player_controlled() and tank.is_selected())
+		var point := tank.global_position + Vector3.UP * TANK_ICON_HEIGHT
+		if camera == null or not tank.is_visible_in_tree() or camera.is_position_behind(point):
+			icon.visible = false
+			continue
+		icon.visible = true
+		icon.place_at(camera.unproject_position(point))
+
+
+## Liefert das Icon über [param tank] oder [code]null[/code].
+func get_tank_icon(tank: Tank) -> TankIcon:
+	return _tank_icons.get(tank)
 
 
 ## Liefert den Weltpunkt für das Icon von [param squad] oder [code]null[/code],

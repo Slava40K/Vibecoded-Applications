@@ -8,7 +8,7 @@ extends Object
 ## Aufbau: [code]Master[/code] (Limiter) ← Waffen (Kompressor), Stimmen
 ## (Hochpass), Umgebung, Musik, Oberflaeche, Innenhall (nur Hall, für
 ## [Area3D]-Hallzonen in Häusern), Fahrzeuge (Motoren und Ketten; Tiefpass
-## 2,2 kHz, Kompressor, Limiter bei −6 dB);
+## 2,2 kHz, Kompressor, Limiter bei −9 dB, Regler −3 dB);
 ## Gedaempft (Tiefpass) ← Klänge hinter Wänden, weiter an Waffen.
 ##
 ## Die Namen sind ASCII, damit sie in Dateien und Skripten eindeutig bleiben.
@@ -31,7 +31,8 @@ const INTERIOR: StringName = &"Innenhall"
 const MUFFLED: StringName = &"Gedaempft"
 ## Motoren und Ketten der Panzer (Dauerschleifen, eigener Regler). Der Tiefpass
 ## nimmt die schrillen Höhen heraus, Kompressor und Limiter begrenzen die
-## Spitzen, auch wenn mehrere Panzer nah beieinander fahren.
+## Spitzen, auch wenn mehrere Panzer nah beieinander fahren. Der Regler steht
+## auf −3 dB (Nutzerwunsch 21.12.2026: Motoren insgesamt leiser).
 const VEHICLES: StringName = &"Fahrzeuge"
 
 

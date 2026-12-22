@@ -111,6 +111,8 @@ var _running: bool = false
 var _own_hold_fire: int = -1
 ## Eigener Zieltrupp (Einzelbefehl, schwach gehalten) oder [code]null[/code].
 var _own_focus: WeakRef = null
+## Eigener Zielpanzer (Einzelbefehl, schwach gehalten) oder [code]null[/code].
+var _own_focus_tank: WeakRef = null
 ## Eigenständig (abgesetzt)? Ein einzeln befehligter Soldat handelt
 ## unabhängig vom Trupp: Truppbefehle lassen ihn aus, bis er wieder
 ## eingegliedert wird ([method Squad.set_member_detached]).
@@ -309,6 +311,7 @@ func set_hold_fire(hold: bool) -> void:
 func clear_own_fire_orders() -> void:
 	_own_hold_fire = -1
 	_own_focus = null
+	_own_focus_tank = null
 
 
 ## Konzentriert das eigene Feuer auf [param target] ([code]null[/code] = wie
@@ -318,6 +321,19 @@ func set_focus_target(target: Squad) -> void:
 		return
 	_own_focus = weakref(target) if target else null
 	if target:
+		_own_focus_tank = null
+		set_hold_fire(false)
+
+
+## Befiehlt den Kampf gegen den Panzer [param target] ([code]null[/code] = wie
+## der Trupp). Nur Panzerabwehrschützen schießen auf Panzer; der Befehl gibt
+## aber für alle das Feuer frei. Eigene Panzer werden ignoriert.
+func set_focus_tank(target: Tank) -> void:
+	if target and target.get_faction() == _faction:
+		return
+	_own_focus_tank = weakref(target) if target else null
+	if target:
+		_own_focus = null
 		set_hold_fire(false)
 
 
@@ -506,6 +522,18 @@ func get_focus_target() -> Squad:
 	return _squad.get_focus_target() if _squad else null
 
 
+## Liefert den befohlenen Zielpanzer: eigener Einzelbefehl, sonst der des
+## Trupps (ein eigenständiger Soldat folgt dem Trupp nicht).
+func get_focus_tank() -> Tank:
+	if _own_focus_tank:
+		var own: Tank = _own_focus_tank.get_ref()
+		if own and own.is_alive():
+			return own
+	if _detached:
+		return null
+	return _squad.get_focus_tank() if _squad else null
+
+
 ## Liefert die Mündungsposition der Waffe in Weltkoordinaten. Nutzt
 ## [code]SoldierModel.get_muzzle_position()[/code], sobald das Modell sie anbietet.
 func get_muzzle_position() -> Vector3:
@@ -599,7 +627,7 @@ func _physics_process(delta: float) -> void:
 	_trample_fences()
 	if is_alive() or not _model.has_method(&"play_death"):
 		_call_model(&"set_running", [_running and moving])
-		_call_model(&"set_aiming", [is_alive() and _combat.get_target() != null])
+		_call_model(&"set_aiming", [is_alive() and _combat.get_aim_target() != null])
 		_model.update_pose(stance, horizontal_speed, delta)
 
 
@@ -609,7 +637,7 @@ func _look_direction() -> Vector3:
 		var to_throw := _grenadier.get_throw_target() - global_position
 		to_throw.y = 0.0
 		return to_throw
-	var target := _combat.get_target()
+	var target := _combat.get_aim_target()
 	if target and is_alive():
 		var to_target := target.global_position - global_position
 		to_target.y = 0.0

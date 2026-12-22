@@ -32,6 +32,12 @@ const MAX_CHANCE: float = 0.95
 const FACTOR_AT_EFFECTIVE: float = 0.5
 ## Distanzfaktor an der größten Reichweite.
 const FACTOR_AT_MAX: float = 0.04
+## Größe eines Panzers als Ziel im Vergleich zu einem stehenden Soldaten
+## (die Grundgenauigkeit der Waffen gilt für Menschen). Panzerfaust aus
+## nächster Nähe etwa 75 %, an ihrer wirksamen Reichweite (30 m) etwa 38 %.
+const TANK_TARGET_SIZE: float = 3.0
+## Faktor, wenn der Zielpanzer fährt.
+const TANK_MOVING: float = 0.7
 
 
 ## Berechnet die Trefferchance (siehe Klassenbeschreibung).
@@ -42,6 +48,19 @@ func chance(shooter: Soldier, target: Soldier) -> float:
 	result *= _shooter_factor(shooter)
 	result *= _target_factor(target)
 	result *= _cover_factor(shooter, target)
+	return clampf(result, 0.0, MAX_CHANCE)
+
+
+## Trefferchance gegen einen Panzer: Grundgenauigkeit × Distanzfaktor ×
+## Schützenfaktor × Größe des Panzers ([constant TANK_TARGET_SIZE]), fährt er,
+## zusätzlich × [constant TANK_MOVING]. Deckung schützt einen Panzer nicht.
+func chance_against_tank(shooter: Soldier, target: Tank) -> float:
+	var weapon := shooter.get_weapon()
+	var distance := shooter.global_position.distance_to(target.global_position)
+	var result := weapon.accuracy * distance_factor(distance, weapon) * TANK_TARGET_SIZE
+	result *= _shooter_factor(shooter)
+	if target.get_drive().is_moving():
+		result *= TANK_MOVING
 	return clampf(result, 0.0, MAX_CHANCE)
 
 

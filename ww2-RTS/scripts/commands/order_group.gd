@@ -124,6 +124,12 @@ func receive_attack(target: Squad) -> void:
 		member.receive_attack(target)
 
 
+## Alle Mitglieder bekämpfen den Panzer [param target].
+func receive_attack_tank(target: Tank) -> void:
+	for member in _members:
+		member.receive_attack_tank(target)
+
+
 ## Schaltet "Feuer halten" für alle Mitglieder.
 func receive_fire_mode(hold: bool) -> void:
 	for member in _members:

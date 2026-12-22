@@ -27,6 +27,8 @@ const SPACING: int = 4
 const COLUMNS: int = 5
 ## Abstand zum Bildschirmrand in Pixeln.
 const MARGIN: float = 12.0
+## Sekunden zwischen zwei Aktualisierungen der Häuserzeilen in der Auswahl.
+const LOCATION_INTERVAL: float = 0.5
 ## Größe der Zeichen der Auswahl in Pixeln (Seitenverhältnis 10:7 wie in
 ## der Trupp-Leiste, kleiner, damit sie neben den Text passen).
 const SELECTION_ICON_SIZE: Vector2 = Vector2(30, 21)
@@ -66,6 +68,8 @@ var _all_buttons: Array[Button] = []
 var _engineering_buttons: Array[Button] = []
 ## Knöpfe nach Kennung (Kennung des Piktogramms -> Knopf).
 var _buttons_by_id: Dictionary = {}
+## Sekunden seit der letzten Aktualisierung der Häuserzeilen.
+var _since_locations: float = 0.0
 
 
 ## Erzeugt die Leiste für [param controller].
@@ -89,14 +93,22 @@ func _ready() -> void:
 
 
 ## Hält den Knopf "Feuer halten" aktuell (der Zustand kann sich auch über
-## die Taste H oder die Trupp-Leiste ändern) und zeigt die Panzer-Auswahl
+## die Taste H oder die Trupp-Leiste ändern), zeigt die Panzer-Auswahl
 ## neu, wenn sie sich geändert hat (der [TankController] entsteht erst mit
-## dem ersten Panzer, und zerstörte Panzer fallen ohne Signal heraus).
-func _process(_delta: float) -> void:
+## dem ersten Panzer, und zerstörte Panzer fallen ohne Signal heraus), und
+## frischt die Häuserzeilen der Auswahl alle [constant LOCATION_INTERVAL]
+## Sekunden auf.
+func _process(delta: float) -> void:
 	var selection := _controller.get_selection()
 	_hold_fire_button.set_pressed_no_signal(not selection.is_empty() and selection.as_order_receiver().is_holding_fire())
 	if _selected_tanks() != _shown_tanks:
 		_refresh()
+	_since_locations += delta
+	if _since_locations >= LOCATION_INTERVAL:
+		_since_locations = 0.0
+		var text := _info_text()
+		if text != _info.text:
+			_info.text = text
 
 
 ## Baut Zeilen und Knöpfe auf. Jeder Knopf zeigt nur sein Piktogramm
@@ -193,7 +205,7 @@ func _refresh() -> void:
 	var pending := _controller.get_pending_order()
 	var tanks := _selected_tanks()
 	_shown_tanks = tanks
-	_info.text = PENDING_HINTS.get(pending, "Auswahl: " + _describe(selection, tanks))
+	_info.text = _info_text()
 	_show_selection_icons(selection, tanks)
 	for button in _all_buttons:
 		button.disabled = selection.is_empty()
@@ -205,6 +217,25 @@ func _refresh() -> void:
 		button.disabled = not has_pioneers
 	for kind: StringName in _pending_buttons:
 		(_pending_buttons[kind] as Button).set_pressed_no_signal(kind == pending)
+
+
+## Liefert den Text über den Knöpfen: Hinweis zum wartenden Befehl oder die
+## Auswahl (Trupps, Soldaten und Panzer), darunter eine Zeile je Haus, in dem ausgewählte Soldaten stecken
+## (z. B. „Haus Nord bei B: 3“, siehe [method BuildingLocator.location_lines]).
+func _info_text() -> String:
+	var selection := _controller.get_selection()
+	var pending := _controller.get_pending_order()
+	if PENDING_HINTS.has(pending):
+		return PENDING_HINTS[pending]
+	var soldiers: Array[Soldier] = []
+	for squad in selection.get_squads():
+		soldiers.append_array(squad.attached_soldiers())
+	for soldier in selection.get_soldiers():
+		if not soldiers.has(soldier):
+			soldiers.append(soldier)
+	var lines := PackedStringArray(["Auswahl: " + _describe(selection, _selected_tanks())])
+	lines.append_array(BuildingLocator.location_lines(soldiers))
+	return "\n".join(lines)
 
 
 ## Liefert die ausgewählten Panzer des Spielers (leer, solange es keinen

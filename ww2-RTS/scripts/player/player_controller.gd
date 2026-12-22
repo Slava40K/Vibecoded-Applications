@@ -28,6 +28,7 @@ extends Node
 ##   Strg + Rechtsklick: auf der Stelle zum Punkt ausrichten (auch Taste T)
 ##   G, dann Linksklick: Handgranate auf den Punkt werfen
 ##   Rechtsklick auf Gegner: Feuer auf diesen Trupp konzentrieren
+##   Rechtsklick auf feindlichen Panzer: Panzerabwehrschützen bekämpfen ihn
 ##   H: Feuer halten ein/aus      Esc: Befehl aus der Leiste abbrechen
 ##   R: ausgewählte eigenständige Soldaten wieder eingliedern
 ##   V / C / X: stehen / hocken / liegen     1-4: Trupp wählen
@@ -63,6 +64,8 @@ var _right_gesture: DragGesture = DragGesture.new()
 var _right_start_world: Vector3
 ## Suche nach Trupps und Soldaten unter dem Mauszeiger.
 var _picker: UnitPicker
+## Suche nach feindlichen Panzern unter dem Mauszeiger.
+var _tank_picker: TankPicker
 ## Strahltests auf den Boden.
 var _raycaster: ScreenRaycaster
 ## Vorlage für Zielmarkierungen (Prototype). Lebt so lange wie der
@@ -88,6 +91,7 @@ var _stance_commands: Dictionary = {
 ## und legt die Ansichten im HUD an.
 func _ready() -> void:
 	_picker = UnitPicker.new(get_viewport())
+	_tank_picker = TankPicker.new(get_viewport())
 	_raycaster = ScreenRaycaster.new(get_viewport())
 	_selection.changed.connect(selection_changed.emit)
 	_install_views.call_deferred()
@@ -99,6 +103,9 @@ func _install_views() -> void:
 	var icons := SquadIconLayer.new(self)
 	hud.add_child(icons)
 	hud.move_child(icons, 0)  # unter allen anderen Bedienelementen
+	var houses := HouseMarkerLayer.new(self)
+	hud.add_child(houses)
+	hud.move_child(houses, 1)  # über den Trupp-Icons (klickbar), unter den Bedienelementen
 	hud.add_child(CommandBar.new(self))
 
 
@@ -351,6 +358,10 @@ func _on_right_button(event: InputEventMouseButton) -> void:
 		_issue(FaceCommand.new(_right_start_world))
 		return
 	if not _right_gesture.is_drag(event.position):
+		var enemy_tank := _enemy_tank_at(event.position)
+		if enemy_tank:
+			_issue(AttackTankCommand.new(enemy_tank))
+			return
 		var enemy := _picker.enemy_squad_at(event.position)
 		if enemy:
 			_issue(AttackCommand.new(enemy))
@@ -370,10 +381,14 @@ func _execute_pending_order(screen_pos: Vector2) -> void:
 		cancel_pending_order()
 		return
 	if _pending_order == &"attack":
-		var enemy := _picker.enemy_squad_at(screen_pos)
-		if enemy == null:
+		var enemy_tank := _enemy_tank_at(screen_pos)
+		var enemy := _picker.enemy_squad_at(screen_pos) if enemy_tank == null else null
+		if enemy_tank:
+			_issue(AttackTankCommand.new(enemy_tank))
+		elif enemy:
+			_issue(AttackCommand.new(enemy))
+		else:
 			return
-		_issue(AttackCommand.new(enemy))
 	else:
 		var hit := _raycaster.cast(screen_pos, PhysicsLayers.GROUND_PICK)
 		if not hit.is_hit:
@@ -386,6 +401,12 @@ func _execute_pending_order(screen_pos: Vector2) -> void:
 			_:
 				_issue_move(MoveCommand.new(hit.position, Vector3.ZERO, true, _pending_order == &"run"))
 	cancel_pending_order()
+
+
+## Liefert den feindlichen Panzer (aus Sicht der Auswahl) unter
+## [param screen_pos] oder [code]null[/code].
+func _enemy_tank_at(screen_pos: Vector2) -> Tank:
+	return _tank_picker.enemy_tank_at(screen_pos, _selection.as_order_receiver().get_faction())
 
 
 ## Führt den Bewegungsbefehl [param command] aus, merkt ihn für einen

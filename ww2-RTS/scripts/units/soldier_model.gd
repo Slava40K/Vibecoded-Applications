@@ -16,6 +16,11 @@ extends Node3D
 ## Granaten und Gore: play_throw(target), get_hand_position(), THROW_RELEASE,
 ## dismember(part, direction), play_hit(direction).
 ##
+## Eigenheiten: Jeder Soldat bekommt beim Bauen eine eigene Ausprägung (Schrittphase,
+## Schritttakt, Atem- und Wipprhythmus, Haltung, Reaktionszeit beim Haltungswechsel),
+## damit die Soldaten eines Trupps nicht synchron wie Roboter laufen. Für Tests
+## macht build(..., variation_seed) die Ausprägung reproduzierbar.
+##
 ## Achsen: Das Modell schaut nach -Z. Positive X-Drehung eines Beins schwingt
 ## es nach vorne, negative X-Drehung des Oberkörpers beugt ihn nach vorne.
 
@@ -67,6 +72,9 @@ const THROW_FOLLOW := Vector3(-0.06, 0.3, -0.36)
 ## Höchstzahl abgerissener Körperteile in der Welt; die ältesten verschwinden.
 const MAX_GIBS := 40
 const AIM_HOLD_TIME: float = 2.5
+## Spannweite der Eigenheiten je Soldat (siehe _roll_variation).
+const CADENCE_RANGE := Vector2(0.9, 1.1)        # Schritttakt (× Schritte pro Meter)
+const STANCE_DELAY_RANGE := Vector2(0.04, 0.32) # Reaktionszeit beim Haltungswechsel (s)
 
 ## Untypisiert: nach einem Weltwechsel können hier freigegebene Knoten liegen.
 static var _gibs: Array = []
@@ -107,13 +115,35 @@ var _throw_t: float = -1.0
 var _hand_grenade: MeshInstance3D
 var _lost: Dictionary = {}
 
+# Eigenheiten dieses Soldaten (einmal je Soldat gewürfelt, siehe _roll_variation)
+var _rng := RandomNumberGenerator.new()
+var _cadence: float = 1.0       # Schritttakt
+var _swing: float = 1.0         # Ausschlag der Beine und des Oberkörpers
+var _breath_rate: float = 1.7   # Atemzüge (rad/s)
+var _sway_rate: float = 0.45    # Gewicht verlagern (rad/s)
+var _sway_phase: float = 0.0
+var _sway_amp: float = 1.0
+var _lean: float = 0.0          # Grundneigung des Oberkörpers nach vorne/hinten
+var _tilt: float = 0.0          # Kopf leicht schräg
+var _look_range: float = 0.7    # wie weit er sich umsieht
+var _blend: float = 12.0        # wie schnell er in eine neue Pose geht
+var _hold_offset: Vector3 = Vector3.ZERO
+var _prone_splay: Array[float] = [0.25, 0.25]
+var _kneel_lean: float = 0.0
+# Haltungswechsel kommen mit einer kleinen, je Soldat eigenen Verzögerung im Bild an.
+var _shown_stance: int = -1
+var _wanted_stance: int = -1
+var _stance_wait: float = 0.0
+
 
 # ---------------------------------------------------------------- Aufbau
 
-func build(faction: int, weapon_id: StringName) -> void:
+## [param variation_seed] ≥ 0 macht die Eigenheiten des Soldaten reproduzierbar (Tests),
+## sonst werden sie zufällig gewürfelt.
+func build(faction: int, weapon_id: StringName, variation_seed: int = -1) -> void:
 	var u: Dictionary = UNIFORMS[faction]
 	_faction = faction
-	_time = randf() * 10.0
+	_roll_variation(variation_seed)
 	_body = _pivot(self, Vector3.ZERO)
 	_hips = _pivot(_body, Vector3(0.0, STAND_HIP, 0.0))
 	_part(_hips, &"hips", u)
@@ -135,7 +165,7 @@ func build(faction: int, weapon_id: StringName) -> void:
 		var upper := _pivot(_torso, SHOULDERS[i])
 		_part(upper, &"upper_arm", u)
 		var fore := _pivot(upper, Vector3(0.0, -UPPER_ARM, 0.0))
-		_part(fore, &"forearm", u)
+		_part(fore, &"forearm_l" if i == 0 else &"forearm_r", u)
 		_upper_arms.append(upper)
 		_forearms.append(fore)
 
@@ -154,6 +184,32 @@ func build(faction: int, weapon_id: StringName) -> void:
 	_grips[1] = Vector3(0.0, -0.04, 0.02)                        # rechte Hand am Griff
 	_grips[0] = Vector3(0.0, -0.03, -minf(0.42, length * 0.4))   # linke Hand vorne am Schaft
 	_last_yaw = global_rotation.y if is_inside_tree() else 0.0
+
+
+## Würfelt die Eigenheiten: Phasen und Rhythmen streuen so weit, dass Soldaten
+## im Gleichschritt nach wenigen Schritten auseinanderlaufen, Posen nur so wenig,
+## dass Zielen, Deckung und Mündungsposition unverändert funktionieren.
+func _roll_variation(variation_seed: int) -> void:
+	if variation_seed >= 0:
+		_rng.seed = variation_seed
+	else:
+		_rng.randomize()
+	_time = _rng.randf() * 100.0
+	_walk_phase = _rng.randf() * TAU
+	_cadence = _rng.randf_range(CADENCE_RANGE.x, CADENCE_RANGE.y)
+	_swing = _rng.randf_range(0.88, 1.12)
+	_breath_rate = _rng.randf_range(1.4, 2.0)
+	_sway_rate = _rng.randf_range(0.32, 0.62)
+	_sway_phase = _rng.randf() * TAU
+	_sway_amp = _rng.randf_range(0.6, 1.4)
+	_lean = _rng.randf_range(-0.035, 0.035)
+	_tilt = _rng.randf_range(-0.06, 0.06)
+	_look_range = _rng.randf_range(0.45, 0.85)
+	_next_look = _rng.randf_range(0.3, 5.0)
+	_blend = _rng.randf_range(9.0, 15.0)
+	_hold_offset = Vector3(_rng.randf_range(-0.015, 0.015), _rng.randf_range(-0.02, 0.02), _rng.randf_range(-0.015, 0.015))
+	_prone_splay = [_rng.randf_range(0.17, 0.33), _rng.randf_range(0.17, 0.33)]
+	_kneel_lean = _rng.randf_range(-0.06, 0.06)
 
 
 ## Länge der Waffe in Metern: aus den Spieldaten, sonst aus der Tabelle der Modelle.
@@ -189,6 +245,7 @@ func update_pose(stance: int, speed: float, delta: float) -> void:
 	if _dead or _body == null or delta <= 0.0:
 		return
 	_time += delta
+	stance = _delayed_stance(stance, delta)
 	var moving := speed > 0.1
 
 	# Drehen auf der Stelle erkennen: dann kleine Trippelschritte
@@ -230,20 +287,22 @@ func update_pose(stance: int, speed: float, delta: float) -> void:
 			stride = 0.5
 		2:
 			stride = 0.32
+	stride /= _cadence
 	if moving:
 		_walk_phase += delta * speed * PI / stride
 	elif shuffle:
 		_walk_phase += delta * minf(turn_rate, 6.0) * 2.5
 	var ph := _walk_phase
-	var gait := 1.0 if moving else (0.35 if shuffle else 0.0)
-	var breath := sin(_time * 1.7)
+	var gait := (1.0 if moving else (0.35 if shuffle else 0.0)) * _swing
+	var breath := sin(_time * _breath_rate)
+	var sway := sin(_time * _sway_rate + _sway_phase) * _sway_amp
 
 	# Umsehen im Stand
 	if not moving and _aim < 0.1:
 		_next_look -= delta
 		if _next_look <= 0.0:
-			_next_look = randf_range(2.0, 6.0)
-			_look_target = randf_range(-0.7, 0.7) if randf() < 0.6 else 0.0
+			_next_look = _rng.randf_range(2.0, 6.0)
+			_look_target = _rng.randf_range(-_look_range, _look_range) if _rng.randf() < 0.6 else 0.0
 	else:
 		_look_target = 0.0
 	_look_yaw = lerpf(_look_yaw, _look_target, 1.0 - exp(-3.0 * delta))
@@ -255,7 +314,7 @@ func update_pose(stance: int, speed: float, delta: float) -> void:
 	var thigh_z := [-0.04, 0.04]
 	var shin := [0.0, 0.0]
 	var torso := Vector3.ZERO
-	var head := Vector3(0.0, _look_yaw, 0.0)
+	var head := Vector3(0.0, _look_yaw, _tilt)
 	var lie := 0.0
 
 	match stance:
@@ -268,11 +327,11 @@ func update_pose(stance: int, speed: float, delta: float) -> void:
 				shin[i] = -0.12 * gait - knee * maxf(0.0, cos(p))
 			hip_y = STAND_HIP - lerpf(0.02, 0.07, _run) * gait - lerpf(0.02, 0.05, _run) * absf(sin(ph)) * gait
 			hip_yaw = -lerpf(0.06, 0.12, _run) * sin(ph) * gait
-			torso.x = lerpf(-0.05, -0.32, _run) * gait - 0.03 + 0.015 * breath
+			torso.x = lerpf(-0.05, -0.32, _run) * gait - 0.03 + _lean + 0.015 * breath
 			torso.y = lerpf(0.08, 0.16, _run) * sin(ph) * gait
 			if not moving:
-				hip_x = 0.025 * sin(_time * 0.45)   # Gewicht verlagern
-				torso.z = -0.02 * sin(_time * 0.45)
+				hip_x = 0.025 * sway   # Gewicht verlagern
+				torso.z = -0.02 * sway
 		1:
 			if moving:
 				for i in 2:
@@ -280,19 +339,20 @@ func update_pose(stance: int, speed: float, delta: float) -> void:
 					thigh[i] = 0.65 + 0.4 * sin(p)
 					shin[i] = -1.05 - 0.4 * maxf(0.0, cos(p))
 				hip_y = 0.7 - 0.03 * absf(sin(ph))
-				torso.x = -0.45
+				torso.x = -0.45 + _lean
 				torso.y = 0.06 * sin(ph)
 			else:
 				thigh = [1.4, -0.09]     # links Knie oben, rechts kniet
 				shin = [-1.75, -1.48]
 				hip_y = 0.53
-				torso.x = -0.18 + 0.02 * breath
+				torso.x = -0.18 + _kneel_lean + 0.02 * breath
+				torso.z = 0.015 * sway
 		2:
 			lie = 1.0
 			for i in 2:
 				var p := ph + PI * float(i)
 				thigh[i] = 0.1 + 0.25 * sin(p) * gait
-				thigh_z[i] = (0.25 + 0.3 * maxf(0.0, sin(p)) * gait) * (-1.0 if i == 0 else 1.0)
+				thigh_z[i] = (_prone_splay[i] + 0.3 * maxf(0.0, sin(p)) * gait) * (-1.0 if i == 0 else 1.0)
 				shin[i] = -0.25 - 0.9 * maxf(0.0, sin(p)) * gait
 			torso.z = 0.08 * sin(ph) * gait
 			torso.x = 0.01 * breath
@@ -303,7 +363,7 @@ func update_pose(stance: int, speed: float, delta: float) -> void:
 	head.y = lerpf(head.y, 0.08, _aim)
 	head.z = 0.1 * _aim * (1.0 - lie)
 
-	var w := 1.0 - exp(-12.0 * delta)
+	var w := 1.0 - exp(-_blend * delta)
 	_hips.position.y = lerpf(_hips.position.y, hip_y, w)
 	_hips.position.x = lerpf(_hips.position.x, hip_x, w)
 	_hips.rotation.y = lerpf(_hips.rotation.y, hip_yaw, w)
@@ -333,12 +393,35 @@ func update_pose(stance: int, speed: float, delta: float) -> void:
 	_body.rotation = Vector3(-PI / 2.0 * _lie, 0.0, 0.0)
 	_body.position = Vector3(0.0, 0.13 * _lie, 0.85 * _lie)
 
-	_update_weapon(delta, ph, gait, w, throw_w)
+	_update_weapon(delta, ph, gait, w, throw_w, breath)
 	_solve_arms(throw_w, throw_k)
 
 
+## Haltungswechsel (Hinlegen, Aufstehen) erreichen jeden Soldaten mit eigener
+## kurzer Verzögerung, so fällt ein Trupp nicht im selben Bild zu Boden.
+## Die erste Haltung gilt sofort.
+func _delayed_stance(stance: int, delta: float) -> int:
+	if _shown_stance < 0:
+		_shown_stance = stance
+		_wanted_stance = stance
+		return stance
+	if stance != _wanted_stance:
+		_wanted_stance = stance
+		_stance_wait = _rng.randf_range(STANCE_DELAY_RANGE.x, STANCE_DELAY_RANGE.y)
+	if _wanted_stance != _shown_stance:
+		_stance_wait -= delta
+		if _stance_wait <= 0.0:
+			_shown_stance = _wanted_stance
+	return _shown_stance
+
+
+## Haltung, die das Modell gerade zeigt (mit Reaktionsverzögerung, −1 vor dem ersten Bild).
+func get_shown_stance() -> int:
+	return _shown_stance
+
+
 ## Waffe zwischen den Haltungen überblenden, dazu Nachladen und Rückstoß.
-func _update_weapon(delta: float, ph: float, gait: float, w: float, throw_w := 0.0) -> void:
+func _update_weapon(delta: float, ph: float, gait: float, w: float, throw_w := 0.0, breath := 0.0) -> void:
 	var pos: Vector3
 	var quat: Quaternion
 	var standing := 1.0 - _lie
@@ -348,6 +431,9 @@ func _update_weapon(delta: float, ph: float, gait: float, w: float, throw_w := 0
 	var prone_q := Quaternion.from_euler(HOLD_PRONE[1]).slerp(Quaternion.from_euler(HOLD_PRONE_AIM[1]), _aim)
 	pos = prone_pos.lerp(low_pos, standing)
 	quat = prone_q.slerp(low_q, standing)
+	# Eigene Haltung der Waffe; im Anschlag liegt sie bei allen gleich an der Schulter.
+	pos += _hold_offset * (1.0 - _aim)
+	pos.y += 0.005 * breath * (1.0 - _aim)
 
 	# Schritt-Wippen der Waffe
 	pos.y += 0.015 * sin(ph * 2.0) * gait * standing

@@ -101,6 +101,7 @@ func _ready() -> void:
 	var hud := get_node(hud_path)
 	hud.add_child(ObjectiveHud.new(flags, rules, player_faction))
 	hud.add_child(ReinforcementPanel.new(reinforcements, player_faction))
+	hud.add_child(ReinforcementNotice.new(player_faction))
 	if commander:
 		commander.start()
 

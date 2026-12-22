@@ -7,12 +7,19 @@ extends RefCounted
 ## Zustand ([method SoldierState.can_engage]); ob der Trupp Feuer hält und
 ## welchen Zieltrupp er bevorzugt, sagt der [Squad].
 ##
+## Panzerabwehrschützen ([member WeaponData.is_anti_tank]: Panzerfaust,
+## Panzerbüchse) nehmen bevorzugt feindliche Panzer ins Ziel, zuerst den
+## befohlenen Zielpanzer ([method Soldier.get_focus_tank]); ohne Panzer in
+## Reichweite kämpfen sie wie alle anderen gegen Soldaten. Alle anderen
+## Waffen schießen nie auf Panzer.
+##
 ## Zusammenarbeit: [TargetSelector] (Strategy) wählt Ziele, [WeaponHandler]
 ## verwaltet die Waffe, [ShotResolver] führt Schüsse aus, [Suppression]
 ## hält den Soldaten nieder.
 
-## Das Ziel hat gewechselt ([code]null[/code] = kein Ziel).
-signal target_changed(target: Soldier)
+## Das Ziel hat gewechselt: ein [Soldier], ein [Tank] oder
+## [code]null[/code] (kein Ziel).
+signal target_changed(target: Node3D)
 ## Ein Schuss wurde abgegeben (für Animation).
 signal fired
 
@@ -71,14 +78,17 @@ func update(delta: float, may_engage: bool) -> void:
 	_scan_left -= delta
 	if _scan_left <= 0.0 or not _is_valid_target(_target):
 		_scan_left = SCAN_INTERVAL
-		_set_target(_selector.select(_soldier, _soldier.get_focus_target()))
+		_set_target(_select_target())
 	if _target == null or _suppression.is_pinned():
 		return
 	_aim_left -= delta
-	if _aim_left <= 0.0 and _weapon.can_fire() and _explosive_is_safe(_target as Soldier):
+	if _aim_left <= 0.0 and _weapon.can_fire() and _explosive_is_safe(_target as Node3D):
 		var shot_index := _weapon.consume_round()
 		_since_fired = 0.0
-		_resolver.fire(_soldier, _target as Soldier, shot_index)
+		if _target is Tank:
+			_resolver.fire_at_tank(_soldier, _target as Tank, shot_index)
+		else:
+			_resolver.fire(_soldier, _target as Soldier, shot_index)
 		fired.emit()
 
 
@@ -107,9 +117,21 @@ func get_suppression_state() -> Suppression:
 	return _suppression
 
 
-## Liefert das aktuelle Ziel oder [code]null[/code].
+## Liefert den Soldaten, der gerade beschossen wird, oder [code]null[/code]
+## (auch, wenn das Ziel ein Panzer ist, siehe [method get_aim_target]).
 func get_target() -> Soldier:
 	return _target as Soldier if _is_valid_target(_target) else null
+
+
+## Liefert den Panzer, der gerade bekämpft wird, oder [code]null[/code].
+func get_tank_target() -> Tank:
+	return _target as Tank if _is_valid_target(_target) else null
+
+
+## Liefert das aktuelle Ziel, Soldat oder Panzer, oder [code]null[/code]
+## (für Blickrichtung und Anschlag).
+func get_aim_target() -> Node3D:
+	return _target as Node3D if _is_valid_target(_target) else null
 
 
 ## Liefert die Sekunden seit dem letzten eigenen Schuss.
@@ -128,14 +150,31 @@ func stop() -> void:
 	_suppression.reset()
 
 
+## Wählt das nächste Ziel: Panzerabwehrschützen zuerst einen Panzer
+## ([method TargetSelector.select_tank]), sonst und alle anderen einen Soldaten.
+func _select_target() -> Node3D:
+	if _soldier.get_weapon().is_anti_tank:
+		var tank := _selector.select_tank(_soldier, _soldier.get_focus_tank())
+		if tank:
+			return tank
+	return _selector.select(_soldier, _soldier.get_focus_target())
+
+
 ## Sprenggeschosse (Panzerfaust) nur, wenn weder der Schütze noch Kameraden
-## im Splitterradius um das Ziel stehen; andere Waffen immer.
-func _explosive_is_safe(target: Soldier) -> bool:
+## im Splitterradius um das Ziel stehen; andere Waffen immer. Gegen einen
+## Panzer zählt der Einschlagpunkt an der Wanne, und es genügt der
+## Todesradius plus Sicherheitsabstand: Die Hohlladung geht in die Panzerung
+## (siehe [method ShotResolver.fire_at_tank]), nur ein Fehlschuss streut.
+func _explosive_is_safe(target: Node3D) -> bool:
 	var weapon := _soldier.get_weapon()
 	if not weapon.is_explosive:
 		return true
-	var radius := Grenades.get_data(weapon.blast_id).wound_radius + EXPLOSIVE_SAFETY_MARGIN
+	var data := Grenades.get_data(weapon.blast_id)
+	var radius := data.wound_radius + EXPLOSIVE_SAFETY_MARGIN
 	var spot := target.global_position
+	if target is Tank:
+		spot = _hull_spot(target as Tank)
+		radius = data.kill_radius + EXPLOSIVE_SAFETY_MARGIN
 	for squad in SquadRegistry.get_squads_of(_soldier.get_faction()):
 		for friend in squad.alive_soldiers():
 			if friend.global_position.distance_to(spot) < radius:
@@ -143,18 +182,27 @@ func _explosive_is_safe(target: Soldier) -> bool:
 	return true
 
 
-## Liefert [code]true[/code], wenn [param target] noch beschossen werden kann.
-## Absichtlich untypisiert: Ein bereits gelöschtes Objekt darf erst nach
-## [method @GlobalScope.is_instance_valid] als [Soldier] behandelt werden.
+## Liefert ungefähr den Punkt, an dem ein Schuss auf [param tank] die Wanne
+## trifft: die Seite, die zum Schützen zeigt.
+func _hull_spot(tank: Tank) -> Vector3:
+	var spot := tank.global_position
+	var to_shooter := _soldier.global_position - spot
+	to_shooter.y = 0.0
+	if to_shooter.length_squared() < 0.0001:
+		return spot
+	var reach := minf(to_shooter.length(), tank.get_blueprint().hull_width * 0.5)
+	return spot + to_shooter.normalized() * reach
+
+
+## Liefert [code]true[/code], wenn [param target] (Soldat oder Panzer) noch
+## beschossen werden kann. Absichtlich untypisiert: Ein bereits gelöschtes
+## Objekt darf erst nach [method @GlobalScope.is_instance_valid] angesprochen werden.
 func _is_valid_target(target: Variant) -> bool:
-	if target == null or not is_instance_valid(target):
-		return false
-	var soldier := target as Soldier
-	return soldier != null and soldier.is_alive()
+	return CombatTarget.is_alive(target)
 
 
 ## Setzt ein neues Ziel; bei einem Wechsel wird neu angevisiert.
-func _set_target(target: Soldier) -> void:
+func _set_target(target: Node3D) -> void:
 	if _is_valid_target(_target) and target == _target:
 		return
 	if target == null and _target == null:
