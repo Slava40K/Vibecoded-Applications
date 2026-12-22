@@ -29,7 +29,7 @@
     {"seite": "gegner",  "bereich": [-60, 60, -485, -385], "freihalten_m": 10},
     // Plätze der Feldquartiere (eben, ohne Bäume und Krater), siehe marker.PlayerHQ / EnemyHQ
     {"seite": "spieler", "bereich": [72, 128, 422, 478],   "freihalten_m": 8},
-    {"seite": "gegner",  "bereich": [72, 128, -478, -422], "freihalten_m": 8}
+    {"seite": "gegner",  "bereich": [-128, -72, -478, -422], "freihalten_m": 8}
   ],
 
   "strassen": [
@@ -151,9 +151,10 @@
     "Flag2":          {"x": 0,    "z": 0},
     "Flag3":          {"x": 250,  "z": -254},
     // Feldquartiere (konzepte/field_hq.md): seitlich hinter der eigenen Startzone, weit weg von den Flaggen.
+    // Punktsymmetrisch zur Kartenmitte wie Flag1 und Flag3, damit beide Seiten gleich weite Wege haben.
     // Wer das Feldquartier des Gegners einnimmt, gewinnt. Blickrichtung = Richtung zum Feind.
     "PlayerHQ":       {"x": 100,  "z": 450,  "blick": "nord"},
-    "EnemyHQ":        {"x": 100,  "z": -450, "blick": "sued"}
+    "EnemyHQ":        {"x": -100, "z": -450, "blick": "sued"}
   },
   "kamera": {"x": 0, "z": 440}
 }

@@ -3,7 +3,8 @@ extends VBoxContainer
 ## Anzeige oben in der Mitte: je Flagge ein Kästchen mit Halter, Kontrolle
 ## und Soldaten im Umkreis, darunter je Feldquartier eine Zeile mit dem Stand
 ## der Einnahme (damit man ihn auch sieht, wenn das Feldquartier nicht im
-## Bild ist) und am Ende der Runde Sieg oder Niederlage mit "Neu starten".
+## Bild ist; der Balken dazu erscheint nur, solange die Einnahme läuft oder
+## zurückgeht) und am Ende der Runde Sieg oder Niederlage mit "Neu starten".
 ## Siegpunkte zeigt sie nicht mehr: Die gibt es seit dem Feldquartier nicht
 ## mehr, den Punktestand für Verstärkung zeigt das [ReinforcementPanel].
 ##
@@ -124,6 +125,8 @@ func _refresh() -> void:
 		hq_label.text = hq_text(hq, _player_faction)
 		hq_label.modulate = _color_of(hq.faction)
 		hq_bar.value = hq.get_progress()
+		# In Ruhe kein leerer Balken: Er sähe aus wie die frühere Punkteleiste.
+		hq_bar.visible = hq.get_progress() > 0.0
 		# Die Füllung hat die Farbe des Angreifers.
 		hq_bar.modulate = _color_of(hq.get_attacker_faction())
 

@@ -474,8 +474,12 @@ func test_flags_alone_never_win() -> void:
 	assert_false(rules.is_over(), "Punkte entscheiden die Runde nicht")
 
 
-func test_elimination_still_ends_the_match_with_headquarters() -> void:
-	var rules := _rules_for([_hq(GERMAN, Vector3(0, 0, 100)), _hq(SOVIET, Vector3(0, 0, -100))])
+## Auftrag vom 22.12.2026: Die Einnahme des Feldquartiers ist die einzige
+## Siegbedingung. Vernichtung zählt nur noch auf Karten ohne Feldquartier
+## (integration/test_conquest.gd).
+func test_losing_all_units_does_not_end_the_match_with_headquarters() -> void:
+	var enemy_hq := _hq(SOVIET, Vector3(0, 0, -100))
+	var rules := _rules_for([_hq(GERMAN, Vector3(0, 0, 100)), enemy_hq])
 	var ended := watch(rules.match_ended)
 	sandbox.spawn_squad("Deutsch", GERMAN, Vector3(0, 0, 150), Vector3.FORWARD, 8)
 	var reds := sandbox.spawn_squad("Rot", SOVIET, Vector3(0, 0, -150), Vector3.BACK, 8)
@@ -483,7 +487,10 @@ func test_elimination_still_ends_the_match_with_headquarters() -> void:
 	for s in reds.alive_soldiers():
 		kill(s)
 	await wait_frames(5)
-	assert_eq(ended.args, [[GERMAN, &"elimination"]], "Vernichtung bleibt wie bisher")
+	assert_eq(ended.count, 0, "alle Soldaten gefallen: Die Runde läuft weiter")
+	_hold(enemy_hq, 0, 4, 500.0)
+	await wait_frames(2)
+	assert_eq(ended.args, [[GERMAN, &"hq_captured"]], "erst die Einnahme entscheidet")
 
 
 # --- Ein Punktestand: ReinforcementManager mit Ertragsregel (Abschnitte 3.1 und 6) --------
@@ -609,19 +616,6 @@ func test_garrison_does_not_count_towards_the_squad_limit() -> void:
 	assert_eq(SquadRegistry.get_player_squads().size(), 1, "die Besatzung steht nicht in der Truppleiste")
 
 
-func test_garrison_keeps_a_side_alive() -> void:
-	var hq := _hq(SOVIET, Vector3(0, 0, -100))
-	var rules := _rules_for([hq])
-	HQDefenseBuilder.new().for_headquarters(hq).build(sandbox)
-	sandbox.spawn_squad("Deutsch", GERMAN, Vector3(0, 0, 150), Vector3.FORWARD, 8)
-	var reds := sandbox.spawn_squad("Rot", SOVIET, Vector3(0, 0, -160), Vector3.BACK, 8)
-	await wait_frames(5)
-	for s in reds.alive_soldiers():
-		kill(s)
-	await wait_frames(5)
-	assert_false(rules.is_over(), "solange die Besatzung lebt, ist die Seite nicht vernichtet")
-
-
 func test_treated_garrison_stays_a_garrison() -> void:
 	var manager := _reinforcements()
 	var hq := _hq(GERMAN, Vector3.ZERO, true)
@@ -659,6 +653,10 @@ func test_hud_lists_own_headquarters_first() -> void:
 	assert_eq((hud._hq_rows[1]["label"] as Label).text, "Feindliches Feldquartier: sicher  0:0", "feindliches HQ in Ruhe")
 	assert_false(hud.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text.contains("Siegpunkt")),
 		"keine Siegpunkte mehr in der Anzeige")
+	assert_false(hud.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text.contains("1000")),
+		"kein Stand „x / 1000“ mehr")
+	assert_false(hud.find_children("*", "ProgressBar", true, false).any(func(b: ProgressBar) -> bool: return b.visible),
+		"in Ruhe kein Balken, auch keine Punkteleiste")
 
 
 func test_hud_shows_capture_progress() -> void:
@@ -670,12 +668,17 @@ func test_hud_shows_capture_progress() -> void:
 	var bar: ProgressBar = hud._hq_rows[0]["bar"]
 	assert_eq(label.text, "Eigenes Feldquartier: wird eingenommen 50 %  0:3", "Text: %s" % label.text)
 	assert_almost(bar.value, 0.5, 0.0001, "Balken zeigt den Fortschritt")
+	assert_true(bar.visible, "Balken sichtbar, solange die Einnahme läuft")
 	_hold(own, 2, 3, 5.0)
 	hud._refresh()
 	assert_eq(label.text, "Eigenes Feldquartier: umkämpft! 50 %  2:3", "Text: %s" % label.text)
 	_hold(own, 2, 0, 4.5)
 	hud._refresh()
 	assert_true(label.text.begins_with("Eigenes Feldquartier: erholt sich"), "Text: %s" % label.text)
+	assert_true(bar.visible, "Balken sichtbar, solange der Fortschritt zurückgeht")
+	_hold(own, 2, 0, 200.0)
+	hud._refresh()
+	assert_false(bar.visible, "Angriff abgewehrt: Balken wieder weg")
 	_hold(own, 0, 4, 500.0)
 	hud._refresh()
 	assert_true(label.text.contains("gefallen"), "Text: %s" % label.text)

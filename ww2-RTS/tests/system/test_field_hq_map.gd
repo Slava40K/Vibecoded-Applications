@@ -11,7 +11,9 @@ const GERMAN := Faction.Id.GERMAN
 const SOVIET := Faction.Id.SOVIET
 ## Sollwerte aus karte.json (marker.PlayerHQ / marker.EnemyHQ).
 const PLAYER_HQ_SPOT := Vector2(100, 450)
-const ENEMY_HQ_SPOT := Vector2(100, -450)
+const ENEMY_HQ_SPOT := Vector2(-100, -450)
+## So weit dürfen sich entsprechende Wege beider Seiten unterscheiden (Anteil).
+const FAIR_PATH_TOLERANCE := 0.1
 
 
 func _setup() -> GameSetup:
@@ -114,6 +116,48 @@ func test_headquarters_lie_behind_the_start_points_far_from_the_flags() -> void:
 		var other := _marker("%s%d" % [GameSetup.ENEMY_REINFORCEMENT, i])
 		if other:
 			assert_false(_enemy_hq().contains(other.global_position), "EnemyReinforcement%d außerhalb des Radius" % i)
+
+
+## Länge des Laufwegs von [param from] nach [param to] (m), −1 ohne Weg. Lange
+## Wege brauchen eine höhere Suchgrenze als die Vorgabe des Servers.
+func _walk(from: Vector3, to: Vector3) -> float:
+	var query := NavigationPathQueryParameters3D.new()
+	query.map = scene.get_viewport().world_3d.navigation_map
+	query.start_position = from
+	query.target_position = to
+	query.path_search_max_polygons = 200000
+	var result := NavigationPathQueryResult3D.new()
+	NavigationServer3D.query_path(query, result)
+	var path := result.path
+	if path.is_empty() or _flat(path[path.size() - 1], to) > 3.0:
+		return -1.0
+	var length := 0.0
+	for i in range(1, path.size()):
+		length += path[i - 1].distance_to(path[i])
+	return length
+
+
+## Faire Lage (22.12.2026): Jeder Weg des Spielers hat beim Gegner ein
+## Gegenstück von etwa gleicher Länge. Flagge A liegt auf der Seite des
+## Spielers, Flagge C auf der des Gegners, B in der Mitte.
+func test_both_sides_have_equally_long_ways_to_the_headquarters() -> void:
+	var player := _player_hq().global_position
+	var enemy := _enemy_hq().global_position
+	var a := _marker("Flag1").global_position
+	var b := _marker("Flag2").global_position
+	var c := _marker("Flag3").global_position
+	var pairs := [
+		["Angriff vom Startpunkt", _marker("PlayerSquad1").global_position, enemy, _marker("EnemySquad1").global_position, player],
+		["Angriff von der Flagge vor dem Feldquartier", c, enemy, a, player],
+		["Angriff von der eigenen Flagge", a, enemy, c, player],
+		["Angriff von der Dorfkreuzung", b, enemy, b, player],
+	]
+	for pair: Array in pairs:
+		var own := _walk(pair[1], pair[2])
+		var other := _walk(pair[3], pair[4])
+		assert_true(own > 0.0 and other > 0.0, "%s: beide Wege vorhanden (%.0f m, %.0f m)" % [pair[0], own, other])
+		assert_true(absf(own - other) <= maxf(own, other) * FAIR_PATH_TOLERANCE,
+			"%s: Spieler %.0f m, Gegner %.0f m" % [pair[0], own, other])
 
 
 func test_each_headquarters_has_a_garrison_inside_its_radius() -> void:
@@ -234,16 +278,26 @@ func test_help_explains_the_new_goal() -> void:
 	assert_false(HelpPanel.HELP_TEXT.contains("Siegpunkte"), "Hilfe nennt keine Siegpunkte mehr")
 
 
+## Einnahme mit echten Soldaten: Fällt die Besatzung und steht ein Trupp des
+## Spielers im Hof, ist die Runde gewonnen.
 ## Muss der letzte Test bleiben: Danach ist die Runde vorbei.
 func test_capturing_the_enemy_headquarters_ends_the_match() -> void:
 	var rules := _setup().get_node(^"ConquestRules") as ConquestRules
 	var hq := _enemy_hq()
 	var ended := watch(GameEvents.match_ended)
-	hq.set_physics_process(false)  # von Hand takten, die echte Besatzung zählt dann nicht mit
-	hq.set_present(0, 4) if hq.faction == SOVIET else hq.set_present(4, 0)
-	hq.advance(hq.capture_time)
+	hq.capture_time = 4.0  # sonst dauert der Test fast eine Minute
+	for squad in SquadRegistry.get_all().duplicate():
+		if squad.get_faction() == hq.faction:
+			for soldier in squad.alive_soldiers():
+				soldier.receive_blast(Vector3.FORWARD, true)
+	await wait_frames(5)
+	assert_false(rules.is_over(), "alle Gegner gefallen: Die Runde läuft weiter, bis das Feldquartier fällt")
+	var manager := _setup().get_node(^"Reinforcements") as ReinforcementManager
+	manager.spawn_now(_setup().player_faction, &"rifle", hq.to_global(Vector3(0.0, 0.0, 14.0)), -hq.global_basis.z)
+	var deadline := Time.get_ticks_msec() + 30000
+	while not rules.is_over() and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
 	assert_true(hq.is_captured(), "Feldquartier gefallen")
-	rules._resolve_hq_captures()
 	var paused := get_tree().paused
 	get_tree().paused = false
 	assert_true(rules.is_over(), "Runde beendet")

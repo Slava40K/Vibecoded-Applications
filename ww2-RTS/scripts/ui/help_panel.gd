@@ -14,7 +14,7 @@ const HELP_TEXT: String = "Ziel\n" \
 	+ "  Jedes Feldquartier hat eine feste Besatzung, die man nicht wegschicken kann\n" \
 	+ "  Drei Flaggen A, B, C einnehmen und halten (allein im Umkreis von 15 m):\n" \
 	+ "    Sie bringen Punkte für Verstärkung, entscheiden die Runde aber nicht; Anzeige oben in der Mitte\n" \
-	+ "  Verloren hat auch, wer keine Soldaten und Panzer mehr hat und keinen Trupp mehr bezahlen kann\n" \
+	+ "  Wer alle Einheiten verliert, ist noch nicht besiegt: Punkte sammeln und Verstärkung anfordern\n" \
 	+ "  Die Gegner steuert eine KI, die nur weiß, was ihre Soldaten sehen\n" \
 	+ "\n" \
 	+ "Verstärkung (oben rechts)\n" \

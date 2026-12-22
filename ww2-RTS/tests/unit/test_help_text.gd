@@ -16,6 +16,7 @@ func test_help_names_flag_radius_and_headquarters() -> void:
 	point.free()
 	var hq := FieldHQ.new()
 	assert_true(_help().contains("feindliche Feldquartier einnehmen"), "Spielziel Feldquartier")
+	assert_false(_help().contains("Verloren hat auch"), "keine zweite Siegbedingung neben dem Feldquartier")
 	assert_true(_help().contains("Umkreis von %d m" % int(hq.radius)), "Einnahmebereich %d m" % int(hq.radius))
 	assert_true(_help().contains("%d s mit einem Soldaten" % int(hq.capture_time)), "Einnahmezeit %d s" % int(hq.capture_time))
 	assert_true(_help().contains("bis %d beschleunigen" % FieldHQ.MAX_CAPTURERS), "Höchstzahl der Beschleuniger")
