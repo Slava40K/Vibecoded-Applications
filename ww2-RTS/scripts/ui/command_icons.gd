@@ -48,6 +48,9 @@ const SHAPES: Dictionary = {
 		+ "<rect x='12.5' y='12' width='6' height='4' rx='2'/><rect x='9' y='8' width='6' height='4' rx='2'/>",
 	# Räumen: Axt (schräger Stiel, keilförmiges Blatt nach links oben).
 	&"clear": "<path d='M3 21L18 6'/><path d='M16.5 7.5L12 1Q8 2 6.5 6L13.5 10.5z' fill='#ffffff'/>",
+	# Graben ausheben: Spaten, der in eine Grube sticht (Erdhaufen daneben).
+	&"dig": "<path d='M2 20h6l2-4h4l2 4h6'/><path d='M12 15V4M9 4h6'/>"
+		+ "<path d='M10 15h4l-2 4z' fill='#ffffff'/>",
 	# Ausrichten: Figur von oben mit Blickpfeil, darum ein Drehpfeil.
 	&"face": "<circle cx='9' cy='15' r='3'/><path d='M11 13l7-7M13 6h5v5'/>"
 		+ "<path d='M3 10a8 8 0 0 1 4-6'/>",

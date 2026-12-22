@@ -25,6 +25,21 @@ var _built: Array[Node] = []
 var _patch_size: float = 0.0
 var _patch_index: Dictionary = {}   # Vector2i -> TerrainData (gleich große, am Raster ausgerichtete Kacheln)
 
+## Kantenlänge (m) der feinen Kacheln, die beim Ausheben im Spiel entstehen
+## (wenn die Karte keine eigenen hat), und ihr Rasterabstand.
+const DUG_PATCH_SIZE: float = 20.0
+const DUG_PATCH_STEP: float = 0.5
+## Knoten (Mesh, Kollision) je Kachel des groben Rasters (Vector2i Startpunkt) und je feiner Kachel.
+var _coarse_nodes: Dictionary = {}
+var _patch_nodes: Dictionary = {}   # TerrainData -> Array[Node]
+## Feine Kacheln, die erst im Spiel ausgehoben wurden (TerrainData -> true). Auf
+## ihnen bestimmen die Masken, wo nichts wächst, nicht die ganze Kachel.
+var _dug_patches: Dictionary = {}
+## Laufende und fertige Aushebungen: Schlüssel -> Bereich (Rect2, lokal x/z).
+var _excavations: Dictionary = {}
+## Höhen und Masken vor einer Aushebung: Schlüssel -> {TerrainData: [Höhen, Masken]}.
+var _excavation_base: Dictionary = {}
+
 
 ## Meldet das Gelände schon beim Betreten der Szene in der Gruppe [code]terrain[/code]
 ## an, damit Bausteine es finden, auch wenn sie in der Szene vor ihm stehen.
@@ -70,9 +85,189 @@ func mask_at(x: float, z: float) -> Color:
 
 ## Liefert [code]true[/code], wenn an der Weltposition (x, z) eine feine Kachel
 ## liegt (Grabenbereich). Dort wächst nichts und es liegt kein Streugut.
+## Im Spiel ausgehobene Kacheln zählen nicht: Dort bestimmen die Masken das Bild.
 func has_fine_patch_at(x: float, z: float) -> bool:
 	var local := to_local(Vector3(x, 0.0, z))
-	return _patch_at(local.x, local.z) != null
+	var patch := _patch_at(local.x, local.z)
+	return patch != null and not _dug_patches.has(patch)
+
+
+# ---------------------------------------------------------------- Ausheben im Spiel
+
+## Darf im Bereich [param area] (Welt x/z) gegraben werden? Nur auf dem groben
+## Gelände: nicht in Gräben und Stellungen der Karte (feine Kacheln), nicht über
+## einer anderen Aushebung und nicht am Kartenrand.
+func can_excavate(area: Rect2) -> bool:
+	if data == null or Engine.is_editor_hint():
+		return false
+	var local := _local_rect(area)
+	var half := data.size * 0.5 - 2.0
+	if local.position.x - data.origin.x < -half or local.end.x - data.origin.x > half \
+			or local.position.y - data.origin.y < -half or local.end.y - data.origin.y > half:
+		return false
+	for key in _excavations:
+		if (_excavations[key] as Rect2).intersects(local):
+			return false
+	for cell in _cells_of(local):
+		var patch := _patch_for_cell(cell)
+		if patch and not _dug_patches.has(patch):
+			return false
+	return true
+
+
+## Hebt im Bereich [param area] (Welt x/z) Erde aus. [param profile] bekommt
+## (x, z, Bodenhöhe vorher) in Weltkoordinaten und liefert
+## [code]Vector3(neue Höhe, ausgehoben 0/1, Grabenwand 0/1)[/code]. Wiederholte
+## Aufrufe mit demselben [param key] (z. B. tiefer werdender Graben) rechnen
+## immer vom Gelände vor dem ersten Aufruf. Baut Mesh und Kollision der
+## betroffenen Kacheln neu; die Wegfindung meldet der Aufrufer.
+func excavate(key: int, area: Rect2, profile: Callable) -> void:
+	var local := _local_rect(area)
+	if not _excavations.has(key):
+		_excavations[key] = local
+		_excavation_base[key] = {}
+	var bases: Dictionary = _excavation_base[key]
+	for cell in _cells_of(local):
+		var patch := _patch_for_cell(cell)
+		if patch == null:
+			patch = _create_dug_patch(cell)
+		if not bases.has(patch):
+			bases[patch] = [patch.heights.duplicate(), patch.masks.duplicate()]
+		_carve_patch(patch, local, bases[patch][0], bases[patch][1], profile)
+		_rebuild_patch(patch)
+	var scatter := get_node_or_null(^"GroundScatter") as GroundScatter
+	if scatter:
+		scatter.refresh_area(area)
+
+
+## Rechteck in Weltkoordinaten (x/z) -> lokal zum Gelände.
+func _local_rect(area: Rect2) -> Rect2:
+	var a := to_local(Vector3(area.position.x, 0.0, area.position.y))
+	var b := to_local(Vector3(area.end.x, 0.0, area.end.y))
+	return Rect2(Vector2(minf(a.x, b.x), minf(a.z, b.z)), (Vector2(a.x, a.z) - Vector2(b.x, b.z)).abs())
+
+
+## Kantenlänge der feinen Kacheln (die der Karte, sonst [constant DUG_PATCH_SIZE]).
+func _cell_size() -> float:
+	return _patch_size if _patch_size > 0.0 else DUG_PATCH_SIZE
+
+
+## Rasterzellen der feinen Kacheln, die [param local] berührt.
+func _cells_of(local: Rect2) -> Array[Vector2i]:
+	var size := _cell_size()
+	var result: Array[Vector2i] = []
+	for j in range(floori(local.position.y / size), floori(local.end.y / size) + 1):
+		for i in range(floori(local.position.x / size), floori(local.end.x / size) + 1):
+			result.append(Vector2i(i, j))
+	return result
+
+
+## Feine Kachel einer Rasterzelle oder [code]null[/code].
+func _patch_for_cell(cell: Vector2i) -> TerrainData:
+	var size := _cell_size()
+	if _patch_size > 0.0:
+		return _patch_index.get(cell)
+	return _patch_at((cell.x + 0.5) * size, (cell.y + 0.5) * size)
+
+
+## Legt eine feine Kachel über die Rasterzelle [param cell]: Höhen und Masken
+## vom groben Gelände, das dort ausgespart und neu gebaut wird.
+func _create_dug_patch(cell: Vector2i) -> TerrainData:
+	var size := _cell_size()
+	var patch := TerrainData.new()
+	patch.size = size
+	patch.resolution = int(round(size / DUG_PATCH_STEP)) + 1
+	patch.origin = Vector2((cell.x + 0.5) * size, (cell.y + 0.5) * size)
+	var n := patch.resolution
+	var step := patch.get_step()
+	var heights := PackedFloat32Array()
+	var masks := PackedByteArray()
+	heights.resize(n * n)
+	masks.resize(n * n * 4)
+	for j in n:
+		for i in n:
+			var x := patch.origin.x - size * 0.5 + i * step
+			var z := patch.origin.y - size * 0.5 + j * step
+			var k := j * n + i
+			heights[k] = data.height_at(x, z)
+			var m := data.mask_at(x, z)
+			masks[k * 4] = int(round(m.r * 255.0))
+			masks[k * 4 + 1] = int(round(m.g * 255.0))
+			masks[k * 4 + 2] = int(round(m.b * 255.0))
+			masks[k * 4 + 3] = 0
+	patch.heights = heights
+	patch.masks = masks
+	# Eigene Kopien: Die geladenen Ressourcen der Karte bleiben unverändert (Neustart).
+	if _dug_patches.is_empty():
+		data = data.duplicate()
+		patches = patches.duplicate()
+	var holes := data.holes.duplicate()
+	holes.append(Rect2(patch.origin.x - size * 0.5 - data.origin.x, patch.origin.y - size * 0.5 - data.origin.y, size, size))
+	data.holes = holes
+	patches.append(patch)
+	_dug_patches[patch] = true
+	_index_patches()
+	_rebuild_coarse_around(Rect2(patch.origin - Vector2.ONE * size * 0.5, Vector2.ONE * size))
+	return patch
+
+
+## Gräbt das Profil in die Kachel, nur innerhalb von [param local].
+func _carve_patch(patch: TerrainData, local: Rect2, base_heights: PackedFloat32Array,
+		base_masks: PackedByteArray, profile: Callable) -> void:
+	var n := patch.resolution
+	var step := patch.get_step()
+	var x0 := patch.origin.x - patch.size * 0.5
+	var z0 := patch.origin.y - patch.size * 0.5
+	var heights := patch.heights
+	var masks := patch.masks
+	for j in range(maxi(0, floori((local.position.y - z0) / step)), mini(n - 1, ceili((local.end.y - z0) / step)) + 1):
+		for i in range(maxi(0, floori((local.position.x - x0) / step)), mini(n - 1, ceili((local.end.x - x0) / step)) + 1):
+			var k := j * n + i
+			var world := to_global(Vector3(x0 + i * step, base_heights[k], z0 + j * step))
+			var result: Vector3 = profile.call(world.x, world.z, world.y)
+			var height := to_local(Vector3(world.x, result.x, world.z)).y
+			var mound := height > base_heights[k] + 0.02
+			heights[k] = height
+			var road := maxf(base_masks[k * 4] / 255.0, maxf(result.y * 0.9, 0.45 if mound else 0.0))
+			masks[k * 4] = int(round(road * 255.0))
+			masks[k * 4 + 1] = int(round(base_masks[k * 4 + 1] * (1.0 - result.y)))
+			masks[k * 4 + 2] = int(round(base_masks[k * 4 + 2] * (1.0 - result.y)))
+			masks[k * 4 + 3] = maxi(base_masks[k * 4 + 3], int(round(result.z * result.y * 255.0)))
+	patch.heights = heights
+	patch.masks = masks
+
+
+## Baut Mesh und Kollision einer feinen Kachel neu.
+func _rebuild_patch(patch: TerrainData) -> void:
+	for node: Node in _patch_nodes.get(patch, []):
+		_built.erase(node)
+		node.queue_free()
+	var before := _built.size()
+	_build_grid(patch, patch.size)
+	_patch_nodes[patch] = _built.slice(before)
+
+
+## Baut die Kacheln des groben Rasters neu, die [param local] (lokal x/z) berühren
+## (mit den neuen Aussparungen).
+func _rebuild_coarse_around(local: Rect2) -> void:
+	var n := data.resolution
+	var step := data.get_step()
+	var half := data.size * 0.5
+	var cells := maxi(1, int(round(tile_size / step)))
+	var hole_map := _hole_map(data)
+	var ia := clampi(floori((local.position.x - data.origin.x + half) / step), 0, n - 2) / cells * cells
+	var ib := clampi(ceili((local.end.x - data.origin.x + half) / step) - 1, 0, n - 2) / cells * cells
+	var ja := clampi(floori((local.position.y - data.origin.y + half) / step), 0, n - 2) / cells * cells
+	var jb := clampi(ceili((local.end.y - data.origin.y + half) / step) - 1, 0, n - 2) / cells * cells
+	for j0 in range(ja, jb + 1, cells):
+		for i0 in range(ia, ib + 1, cells):
+			var start := Vector2i(i0, j0)
+			for node: Node in _coarse_nodes.get(start, []):
+				_built.erase(node)
+				node.queue_free()
+			var before := _built.size()
+			_build_tile(data, i0, j0, mini(i0 + cells, n - 1), mini(j0 + cells, n - 1), hole_map)
+			_coarse_nodes[start] = _built.slice(before)
 
 
 ## Anteil der Kraterfläche (0..1) im Umkreis [param radius] um die Weltposition
@@ -121,12 +316,16 @@ func _build() -> void:
 	for n in _built:
 		n.queue_free()
 	_built.clear()
+	_coarse_nodes.clear()
+	_patch_nodes.clear()
 	_index_patches()
 	if data:
 		_build_grid(data, tile_size)
 	for p in patches:
 		if p:
+			var before := _built.size()
 			_build_grid(p, p.size)
+			_patch_nodes[p] = _built.slice(before)
 
 
 ## Schnelle Suche nach der feinen Kachel unter einem Punkt (viele kleine Grabenkacheln).
@@ -162,7 +361,10 @@ func _build_grid(d: TerrainData, tile: float) -> void:
 	while j0 < n - 1:
 		var i0 := 0
 		while i0 < n - 1:
+			var before := _built.size()
 			_build_tile(d, i0, j0, mini(i0 + cells, n - 1), mini(j0 + cells, n - 1), hole_map)
+			if d == data:
+				_coarse_nodes[Vector2i(i0, j0)] = _built.slice(before)
 			i0 += cells
 		j0 += cells
 

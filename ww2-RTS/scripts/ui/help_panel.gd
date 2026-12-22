@@ -18,7 +18,8 @@ const HELP_TEXT: String = "Ziel\n" \
 	+ "  Nachschubpunkte: 0,5 je Sekunde, dazu 1,25 je gehaltener Flagge\n" \
 	+ "  Trupp anklicken zum Anfordern; er trifft nach 15 s am eigenen Kartenrand ein\n" \
 	+ "  Höchstens 6 Trupps zugleich; Tooltip zeigt Rolle, Bewaffnung und Granaten\n" \
-	+ "  Pioniere: B = Feldstellung bauen (20 s, höchstens 3), N = Bäume/Zäune räumen\n" \
+	+ "  Pioniere: B = Feldstellung bauen (20 s), J = Schützengraben ausheben (40 s, offenes Gelände),\n" \
+	+ "    zusammen höchstens 3; N = Bäume/Zäune räumen\n" \
 	+ "  Panzer (unter den Trupps): trifft nach 25 s ein, höchstens 3 zugleich\n" \
 	+ "  Panzer: Linksklick wählen, Rechtsklick fahren oder Gegner angreifen, H Feuer halten\n" \
 	+ "\n" \
@@ -63,6 +64,7 @@ const HELP_TEXT: String = "Ziel\n" \
 	+ "Test\n" \
 	+ "  Strg + Linksklick auf Baum/Zaun: umwerfen\n" \
 	+ "  F8: Nebel des Krieges aus/an (nur Debug)\n" \
+	+ "  F7: Testmap (Sandbox) öffnen bzw. zur Hauptkarte zurück\n" \
 	+ "  F1: diese Hilfe ein-/ausblenden"
 
 

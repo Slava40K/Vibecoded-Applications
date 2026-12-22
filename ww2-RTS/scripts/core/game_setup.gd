@@ -26,6 +26,13 @@ extends Node
 ## Die KI startet erst, wenn die Wegfindung fertig ist.
 ##
 ## Konvention: Spieler im Süden (+Z), Gegner im Norden (-Z).
+##
+## Testmap (Sandbox, [member sandbox_mode]): dieselbe Karte ohne Starttrupps,
+## Siegpunkte und Nachschub; deutsche und sowjetische Einheiten setzt man über
+## das [SandboxPanel] per Klick ab ([SandboxSpawner]). Die Szene
+## [constant SANDBOX_MAP] erbt die Hauptkarte und schaltet nur diesen Schalter
+## ein, Änderungen an der Karte gelten also für beide. F7 wechselt zwischen
+## Hauptkarte und Testmap.
 
 ## Partei des Spielers; die andere Partei wird zum Gegner.
 @export var player_faction: Faction.Id = Faction.Id.GERMAN
@@ -49,6 +56,14 @@ extends Node
 ## Gegner beginnen im Graben statt am eigenen Startpunkt (EnemySquad1).
 ## Mit KI ist der Startpunkt fairer: Beide Seiten haben gleich weit zur Mitte.
 @export var enemy_start_in_trench: bool = false
+## Testmap: keine Starttrupps, keine Siegpunkte, kein Nachschub, Nebel aus;
+## Einheiten beider Seiten werden über das [SandboxPanel] gesetzt, die
+## Gegner-KI lässt sich dort zuschalten.
+@export var sandbox_mode: bool = false
+
+## Szene der Hauptkarte und der Testmap (F7 wechselt).
+const MAIN_MAP: String = "res://scenes/maps/test_map.tscn"
+const SANDBOX_MAP: String = "res://scenes/maps/sandbox_map.tscn"
 
 ## Richtung Norden (zum Gegner aus Spielersicht).
 const NORTH: Vector3 = Vector3(0, 0, -1)
@@ -90,6 +105,9 @@ const MAX_FLAGS: int = 9
 func _ready() -> void:
 	# Einen Frame warten, bis die ganze Szene fertig aufgebaut ist.
 	await get_tree().process_frame
+	if sandbox_mode:
+		_build_sandbox()
+		return
 	add_child(TankFogOfWar.new(player_faction))
 	var flags := _build_flags()
 	var reinforcements := _build_reinforcements()
@@ -104,6 +122,39 @@ func _ready() -> void:
 	hud.add_child(ReinforcementNotice.new(player_faction))
 	if commander:
 		commander.start()
+
+
+## F7: zwischen Hauptkarte und Testmap wechseln.
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"toggle_sandbox"):
+		get_viewport().set_input_as_handled()
+		switch_map(get_tree(), not sandbox_mode)
+
+
+## Lädt die Testmap ([param to_sandbox] wahr) oder die Hauptkarte.
+static func switch_map(tree: SceneTree, to_sandbox: bool) -> void:
+	tree.change_scene_to_file.call_deferred(SANDBOX_MAP if to_sandbox else MAIN_MAP)
+
+
+## Testmap: Flaggen (Ziele der KI), Verstärkungssystem ohne Nachschub (nur
+## zum sofortigen Absetzen), Gegner-KI (angehalten), Nebel aus; nach der
+## Wegfindung kommen Spawner und Bedienleiste.
+func _build_sandbox() -> void:
+	var fog := TankFogOfWar.new(player_faction)
+	fog.set_enabled(false)
+	add_child(fog)
+	var flags := _build_flags()
+	var reinforcements := _build_reinforcements()
+	# Kein Nachschub: Die KI soll keine eigenen Trupps kaufen.
+	reinforcements.base_points_per_second = 0.0
+	reinforcements.points_per_flag = 0.0
+	var commander := _build_commander(flags, reinforcements)
+	if commander:
+		commander.start_delay = 0.0
+	await _wait_for_navigation()
+	var spawner := SandboxSpawner.new(reinforcements, player_faction, commander, fog)
+	add_child(spawner)
+	get_node(hud_path).add_child(SandboxPanel.new(spawner))
 
 
 ## Stellt die Flaggen an den Markern Flag1, Flag2, … auf (Namen A, B, …).

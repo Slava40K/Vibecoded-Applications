@@ -102,6 +102,25 @@ func clear() -> void:
 	_last_scan = Vector3.INF
 
 
+## Baut die Kacheln neu, die [param area] (Welt x/z) berühren, z. B. nachdem
+## Pioniere dort einen Graben ausgehoben haben.
+func refresh_area(area: Rect2) -> void:
+	for key: Vector3i in _chunks.keys():
+		if _chunk_rect(key).intersects(area):
+			for node: Node in _chunks[key]:
+				node.queue_free()
+			_chunks.erase(key)
+	if _job != null and _chunk_rect(_job.key).intersects(area):
+		_job = null
+	_last_scan = Vector3.INF
+
+
+## Fläche (Welt x/z) der Kachel [param key].
+func _chunk_rect(key: Vector3i) -> Rect2:
+	var size := _layers[key.x].chunk_size
+	return Rect2(float(key.y) * size, float(key.z) * size, size, size)
+
+
 ## Zahl der fertig gebauten Kacheln (auch leere zählen mit).
 func built_chunk_count() -> int:
 	return _chunks.size()

@@ -71,7 +71,12 @@ const FORTIFICATION_AHEAD: float = 3.0
 const BUILD_STANDOFF: float = 2.5
 ## Pionieraufgaben (siehe [method execute_engineering]).
 const TASK_BUILD: StringName = &"build"
+const TASK_DIG: StringName = &"dig"
 const TASK_CLEAR: StringName = &"clear"
+## Abstand (m) des Schützengrabens vor der Truppmitte.
+const TRENCH_AHEAD: float = 2.0
+## Wartezeit (s) nach dem Ausheben, bis die Wegfindung den Graben kennt.
+const TRENCH_OCCUPY_DELAY: float = 2.0
 
 
 # ================================================================ Erzeugung
@@ -431,21 +436,27 @@ func _assign_formation(assignment: SlotAssignment, target: Vector3, facing: Vect
 
 
 ## Pionierarbeit: [constant TASK_BUILD] baut eine Feldstellung vor dem Trupp
-## (Front in Feindrichtung, höchstens [constant MAX_FORTIFICATIONS]),
-## [constant TASK_CLEAR] räumt Bäume und Zäune im Umkreis. Nur Trupptypen mit
+## (Front in Feindrichtung), [constant TASK_DIG] hebt dort einen Schützengraben
+## aus (nur auf offenem Gelände, siehe [method TrenchSite.can_dig_at]); beide
+## zusammen höchstens [constant MAX_FORTIFICATIONS]. [constant TASK_CLEAR]
+## räumt Bäume und Zäune im Umkreis. Nur Trupptypen mit
 ## [member SquadType.can_build]. Liefert [code]true[/code], wenn die Arbeit beginnt.
 func execute_engineering(task: StringName) -> bool:
 	if not can_engineer() or get_alive_strength() == 0:
 		return false
-	if task not in [TASK_BUILD, TASK_CLEAR]:
+	if task not in [TASK_BUILD, TASK_DIG, TASK_CLEAR]:
 		return false
-	# Ein abgelehnter Bauauftrag (Höchstzahl erreicht) bricht die laufende Arbeit nicht ab.
-	if task == TASK_BUILD and _fortifications_started >= MAX_FORTIFICATIONS:
+	# Ein abgelehnter Bauauftrag (Höchstzahl erreicht, kein offenes Gelände)
+	# bricht die laufende Arbeit nicht ab.
+	if task in [TASK_BUILD, TASK_DIG] and _fortifications_started >= MAX_FORTIFICATIONS:
+		return false
+	var center := get_center()
+	var facing := _enemy_direction
+	if task == TASK_DIG and not TrenchSite.can_dig_at(self, center + facing * TRENCH_AHEAD, facing):
+		TrenchSite.show_refusal(self)
 		return false
 	if is_instance_valid(_work):
 		_work.cancel()
-	var center := get_center()
-	var facing := _enemy_direction
 	match task:
 		TASK_BUILD:
 			var spot := center + facing * FORTIFICATION_AHEAD
@@ -454,6 +465,13 @@ func execute_engineering(task: StringName) -> bool:
 			_fortifications_started += 1
 			_work.completed.connect(_on_fortification_built.bind(spot, facing))
 			execute_move(spot - facing * BUILD_STANDOFF, facing, false)
+		TASK_DIG:
+			var spot := center + facing * TRENCH_AHEAD
+			_work = TrenchSite.new(self, facing)
+			_work.position = spot
+			_fortifications_started += 1
+			_work.completed.connect(_on_trench_dug.bind(spot, facing))
+			execute_move(spot - facing * TrenchSite.WORK_STANDOFF, facing, false)
 		TASK_CLEAR:
 			_work = ObstacleClearing.new(self)
 			_work.position = center
@@ -478,6 +496,13 @@ func get_fortifications_left() -> int:
 ## Liefert die laufende Pionierarbeit oder [code]null[/code].
 func get_engineering_work() -> EngineeringWork:
 	return _work if is_instance_valid(_work) else null
+
+
+## Graben ausgehoben: nach kurzer Wartezeit (Wegfindung) hineinsteigen.
+func _on_trench_dug(spot: Vector3, facing: Vector3) -> void:
+	await get_tree().create_timer(TRENCH_OCCUPY_DELAY).timeout
+	if is_inside_tree() and get_alive_strength() > 0 and get_engineering_work() == null:
+		execute_move(spot, facing, true)
 
 
 ## Feldstellung fertig: die neuen Deckungsplätze besetzen.

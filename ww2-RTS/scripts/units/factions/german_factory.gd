@@ -54,8 +54,8 @@ func loadout_for(type_id: StringName) -> Array:
 		&"pioneer":
 			return [[R.LEADER, &"kar98k"]] + repeat(5, R.PIONEER, &"kar98k")
 		&"elite":
-			return [[R.LEADER, &"fg42"]] + repeat(2, R.RIFLEMAN, &"fg42") + repeat(3, R.SUBMACHINE_GUNNER, &"mp40") \
-				+ repeat(2, R.RIFLEMAN, &"kar98k")
+			# Fallschirmjäger: FG 42 als Hauptwaffe, dazu drei MP 40 (Wunsch des Nutzers, 22.12.2026)
+			return [[R.LEADER, &"fg42"]] + repeat(4, R.RIFLEMAN, &"fg42") + repeat(3, R.SUBMACHINE_GUNNER, &"mp40")
 		&"recon":
 			return [[R.LEADER, &"mp40"], [R.RIFLEMAN, &"kar98k"], [R.RIFLEMAN, &"kar98k"], [R.SUBMACHINE_GUNNER, &"mp40"]]
 		_:  # rifle

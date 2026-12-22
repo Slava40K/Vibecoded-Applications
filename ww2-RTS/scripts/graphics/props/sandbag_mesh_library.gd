@@ -35,24 +35,38 @@ static func choose(position: Vector3) -> int:
 	return PropRandom.generator_at(position, 31).randi_range(0, VARIANTS - 1)
 
 
+## Zahl der Säcke einer Stellung (jede Form gleich viele).
+static func bag_count() -> int:
+	var total := 0
+	for count in ROWS:
+		total += count
+	return total
+
+
 ## Baut die Geometrie einer Stellung (ohne Zwischenspeicher; für Tests und Werkzeuge).
-static func build(variant: int) -> PropMeshBuilder:
+## [param max_bags] ≥ 0 baut nur die ersten Säcke, Lage für Lage von unten
+## (Baufortschritt der Pioniere); sie liegen genau wie in der fertigen Stellung.
+static func build(variant: int, max_bags: int = -1) -> PropMeshBuilder:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(variant) + 1941
 	var b := PropMeshBuilder.new()
+	var placed := 0
 	for row in ROWS.size():
 		var count := ROWS[row]
 		var start := -float(count - 1) * SPACING * 0.5
 		for k in count:
 			if variant == 2 and row == 2 and k == count - 1:
 				continue   # dieser Sack ist heruntergefallen (siehe unten)
+			if max_bags >= 0 and placed >= max_bags:
+				return b
+			placed += 1
 			var x := start + float(k) * SPACING + (0.15 if row == 1 else 0.0)
 			var yaw := deg_to_rad(rng.randf_range(-6.0, 6.0))
 			var roll := deg_to_rad(rng.randf_range(-3.0, 3.0))
 			var xf := Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, roll),
 					Vector3(x, 0.15 + float(row) * ROW_HEIGHT - float(row) * 0.012, rng.randf_range(-0.03, 0.03)))
 			_bag(b, rng, xf)
-	if variant == 2:
+	if variant == 2 and (max_bags < 0 or placed < max_bags):
 		# Heruntergefallener Sack liegt schräg vor der Stellung
 		_bag(b, rng, Transform3D(Basis(Vector3.UP, 0.9) * Basis(Vector3.RIGHT, 0.25), Vector3(1.05, 0.14, 0.5)))
 	return b

@@ -46,7 +46,7 @@ const PENDING_HINTS: Dictionary = {
 const BUTTON_NAMES: Dictionary = {
 	&"move": "Bewegen", &"run": "Rennen", &"attack": "Angreifen", &"stop": "Halt",
 	&"hold_fire": "Feuer halten", &"stand": "Stehen", &"crouch": "Hocken", &"prone": "Liegen",
-	&"auto": "Auto", &"rejoin": "Eingliedern", &"build": "Stellung", &"clear": "Räumen",
+	&"auto": "Auto", &"rejoin": "Eingliedern", &"build": "Stellung", &"dig": "Graben", &"clear": "Räumen",
 	&"face": "Ausrichten", &"grenade": "Handgranate",
 }
 
@@ -159,8 +159,10 @@ func _build() -> void:
 		var button := _add_button(engineering, kind, spec[1], func() -> void: _controller.request_pending_order(kind))
 		button.toggle_mode = true
 		_pending_buttons[kind] = button
-	_engineering_buttons.append(_add_button(engineering, &"build", "Pioniere: Feldstellung vor dem Trupp bauen (B, höchstens 3)",
+	_engineering_buttons.append(_add_button(engineering, &"build", "Pioniere: Sandsack-Stellung vor dem Trupp bauen (B, 20 s)",
 		_controller.request_engineering.bind(Squad.TASK_BUILD)))
+	_engineering_buttons.append(_add_button(engineering, &"dig", "Pioniere: Schützengraben für den Trupp ausheben (J, 40 s, nur auf offenem Gelände)\nStellung und Graben zusammen höchstens 3",
+		_controller.request_engineering.bind(Squad.TASK_DIG)))
 	_engineering_buttons.append(_add_button(engineering, &"clear", "Pioniere: Bäume und Zäune im Umkreis von 12 m räumen (N)",
 		_controller.request_engineering.bind(Squad.TASK_CLEAR)))
 

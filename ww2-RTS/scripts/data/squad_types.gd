@@ -43,7 +43,7 @@ const _DATA: Dictionary = {
 		"spotting": 1.5, "concealment": 0.6, "accuracy": 1.1,
 		"description": "Schütze mit Zielfernrohr und Beobachter; gut getarnt, sieht weit, sehr verwundbar."},
 	&"pioneer": {"name": "Pioniertrupp", "short": "Pioniere", "cost": 160, "grenades": 2, "can_build": true,
-		"description": "Baut Feldstellungen (B) und räumt Hindernisse (N); mehr Sprengmittel."},
+		"description": "Baut Feldstellungen (B), hebt Schützengräben aus (J) und räumt Hindernisse (N); mehr Sprengmittel."},
 	&"elite": {"name": "Eliteinfanterie", "short": "Elite", "cost": 220, "grenades": 2, "grenade_interval": 4.5,
 		"accuracy": 1.2, "suppression": 0.7,
 		"description": "Elite-Infanterie mit starker Bewaffnung; trifft besser und lässt sich schwerer niederhalten."},

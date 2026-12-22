@@ -155,12 +155,25 @@ func get_squad_ais() -> Array[SquadAI]:
 
 ## Startet die KI (nach Wegfindung und Wartezeit).
 func start() -> void:
-	for ai in _ais:
+	# Nur lebende Trupps bekommen ein Ziel (Testmap: die KI lässt sich nach
+	# Verlusten wieder einschalten, entfernte Trupps sind dann ungültig).
+	for ai in _living():
 		_assign_new(ai)
 	_assign_lanes()
 	if start_delay > 0.0:
 		await get_tree().create_timer(start_delay, false).timeout
 	_running = true
+
+
+## Hält die KI an: Trupps und Panzer behalten ihren letzten Befehl
+## (Testmap, Schalter "Gegner-KI"). [method start] setzt sie fort.
+func stop() -> void:
+	_running = false
+
+
+## Liefert [code]true[/code], wenn die KI läuft.
+func is_running() -> bool:
+	return _running
 
 
 ## Liefert [code]true[/code], wenn [param asker] jetzt springen darf

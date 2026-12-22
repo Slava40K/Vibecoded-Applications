@@ -50,6 +50,72 @@ const UNIFORMS: Array = [
 		"bag": Color(0.47, 0.42, 0.3), "puttees": Color(0.4, 0.37, 0.27),
 	},
 ]
+## Uniform-Variation (22.12.2026): Jeder Soldat bekommt eine von [constant BODY_LOOKS]
+## Ausprägungen für Uniform und Ausrüstung und eine von [constant HEAD_LOOKS] für Helm und
+## Haare (siehe [method uniform_for]). Die Zahl ist begrenzt, damit sich viele Soldaten
+## dieselben Meshes teilen und beim Aufstellen eines Trupps nur wenige neu gebaut werden.
+const BODY_LOOKS: int = 6
+const HEAD_LOOKS: int = 6
+## Auswahl je Fraktion. tunic: [Rock, Kragen]. Wahrscheinlichkeiten für Zusätze in chance.
+const UNIFORM_VARIANTS: Array = [
+	{  # Wehrmacht
+		"tunic": [
+			[Color(0.40, 0.43, 0.36), Color(0.24, 0.29, 0.24)],   # Feldbluse M40, dunkler Kragen
+			[Color(0.37, 0.41, 0.33), Color(0.2, 0.27, 0.21)],    # M36, grünlicher, dunkelgrüner Kragen
+			[Color(0.42, 0.43, 0.39), Color(0.4, 0.41, 0.37)],    # M43, grauer, Kragen in Tuchfarbe
+			[Color(0.44, 0.44, 0.37), Color(0.41, 0.41, 0.35)],   # ausgeblichen
+			[Color(0.35, 0.38, 0.32), Color(0.3, 0.33, 0.28)],    # abgetragen, dunkel
+		],
+		"trousers": [Color(0.35, 0.37, 0.33), Color(0.38, 0.38, 0.36), Color(0.31, 0.33, 0.3), Color(0.37, 0.39, 0.33)],
+		"helmet": [Color(0.29, 0.32, 0.28), Color(0.25, 0.27, 0.24), Color(0.33, 0.34, 0.31), Color(0.35, 0.33, 0.26)],
+		"hair": [Color(0.17, 0.12, 0.07), Color(0.11, 0.08, 0.05), Color(0.27, 0.2, 0.11), Color(0.07, 0.055, 0.045)],
+		"gear": [Color(0.10, 0.09, 0.08), Color(0.13, 0.11, 0.09)],
+		"bag": [Color(0.36, 0.34, 0.26), Color(0.41, 0.39, 0.3), Color(0.31, 0.31, 0.25)],
+		"pouch": [Color(0.42, 0.38, 0.27), Color(0.34, 0.35, 0.29)],
+		"flask": [Color(0.25, 0.22, 0.16), Color(0.3, 0.26, 0.18)],
+		"zeltbahn_color": [Color(0.42, 0.4, 0.3), Color(0.33, 0.36, 0.27)],
+		"gaiter_color": [Color(0.36, 0.35, 0.28), Color(0.33, 0.34, 0.29)],
+		"chance": {"helmet_band": 0.35, "mess_tin": 0.55, "zeltbahn": 0.3, "gaiters": 0.3},
+	},
+	{  # Rote Armee
+		"tunic": [
+			[Color(0.57, 0.52, 0.35), Color(0.57, 0.52, 0.35)],
+			[Color(0.52, 0.5, 0.34), Color(0.52, 0.5, 0.34)],
+			[Color(0.6, 0.56, 0.41), Color(0.6, 0.56, 0.41)],
+			[Color(0.49, 0.45, 0.3), Color(0.49, 0.45, 0.3)],
+		],
+		"trousers": [Color(0.46, 0.43, 0.29), Color(0.42, 0.41, 0.3), Color(0.5, 0.46, 0.33)],
+		"helmet": [Color(0.29, 0.35, 0.22), Color(0.25, 0.3, 0.2), Color(0.33, 0.36, 0.27)],
+		"hair": [Color(0.12, 0.09, 0.06), Color(0.2, 0.14, 0.08), Color(0.07, 0.055, 0.045)],
+		"gear": [Color(0.38, 0.29, 0.18), Color(0.3, 0.24, 0.16)],
+		"bag": [Color(0.47, 0.42, 0.3), Color(0.43, 0.4, 0.3)],
+		"roll": [Color(0.42, 0.37, 0.28), Color(0.38, 0.35, 0.3)],
+		"pouch": [Color(0.44, 0.4, 0.27), Color(0.4, 0.38, 0.27)],
+		"chance": {"roll_on": 0.65},
+	},
+]
+## Anteil der Soldaten mit Mütze statt Helm (Feldmütze M43 bzw. Pilotka); nicht bei
+## Fallschirmjägern. Mützen haben [constant CAP_LOOKS] eigene Kopf-Ausprägungen.
+const CAP_CHANCE: float = 0.15
+const CAP_LOOKS: int = 2
+const CAP_COLORS: Array = [
+	[Color(0.38, 0.41, 0.34), Color(0.33, 0.36, 0.3)],   # Feldmütze M43: feldgrau, dunkler
+	[Color(0.58, 0.55, 0.42), Color(0.52, 0.48, 0.33)],   # Pilotka: ausgeblichen, khaki
+]
+## Fallschirmjäger (Elite der Wehrmacht, Vorlage des Nutzers vom 22.12.2026): Knochensack
+## in Splitter- oder Sumpftarn, Sprunghose, Springerstiefel, Helm M38 blank, mit Tarnbezug,
+## Netz oder Laub, häufig mit Bandelier. Farben der Hose, Helme und Lederzeug zur Auswahl.
+const FJ_VARIANTS: Dictionary = {
+	"camo": [0, 1],
+	"trousers": [Color(0.4, 0.42, 0.36), Color(0.37, 0.39, 0.33), Color(0.43, 0.43, 0.37)],
+	"helmet": [Color(0.32, 0.34, 0.31), Color(0.28, 0.3, 0.27)],
+	"helmet_camo": [-1, 2, 0, 1],
+	"bandolier_color": [Color(0.36, 0.38, 0.29), Color(0.42, 0.4, 0.3)],
+	"chance": {"helmet_band": 0.35, "helmet_foliage": 0.3},
+}
+## Sowjetischer Sturmtrupp (Vorlage des Nutzers, Frontsoldat 1943): Kirsa-Stiefel statt
+## Wickelgamaschen, immer mit Mantelrolle, Gasmaskentasche.
+const STURM_BOOTS: Color = Color(0.07, 0.065, 0.06)
 const SKIN: Color = Color(0.86, 0.70, 0.57)
 const WOOD: Color = Color(0.40, 0.25, 0.13)
 const METAL: Color = Color(0.13, 0.13, 0.14)
@@ -59,8 +125,12 @@ const HOLD_LOW := [Vector3(0.1, 0.24, -0.26), Vector3(-0.4, 0.15, 0.0)]       # 
 const HOLD_AIM := [Vector3(0.1, 0.43, -0.14), Vector3(0.0, 0.0, 0.0)]         # im Anschlag
 const HOLD_RUN := [Vector3(0.02, 0.32, -0.22), Vector3(0.75, 0.55, 0.35)]     # quer vor der Brust
 const HOLD_RELOAD := [Vector3(0.06, 0.22, -0.3), Vector3(-0.15, 0.5, 0.9)]    # gekippt zum Nachladen
-const HOLD_PRONE := [Vector3(0.08, 0.5, -0.24), Vector3(PI / 2.0 - 0.15, 0.0, 0.0)]
-const HOLD_PRONE_AIM := [Vector3(0.08, 0.64, -0.2), Vector3(PI / 2.0 - 0.04, 0.0, 0.0)]
+## Im Liegen liegt die Brust bei z = -0.13 des Oberkörpers auf dem Boden (+z zeigt
+## dann nach oben). Der Griff sitzt knapp über Schulterhöhe, damit Schaft, Lauf und
+## Abzugsbügel über dem Boden bleiben; nur Magazine und Zweibeine reichen bis an
+## den Boden. Im Anschlag liegt der Lauf waagerecht.
+const HOLD_PRONE := [Vector3(0.1, 0.5, 0.02), Vector3(PI / 2.0 - 0.08, 0.0, 0.0)]
+const HOLD_PRONE_AIM := [Vector3(0.1, 0.64, 0.03), Vector3(PI / 2.0, 0.0, 0.0)]
 const RELOAD_TIME: float = 2.2
 ## Dauer der Wurfanimation; die Granate verlässt die Hand nach THROW_RELEASE Sekunden.
 const THROW_TIME: float = 1.0
@@ -69,8 +139,19 @@ const THROW_RELEASE: float = 0.55
 const THROW_WINDUP := Vector3(0.3, 0.62, 0.32)
 const THROW_OUT := Vector3(0.12, 0.74, -0.32)
 const THROW_FOLLOW := Vector3(-0.06, 0.3, -0.36)
-## Höchstzahl abgerissener Körperteile in der Welt; die ältesten verschwinden.
+## Höchstzahl abgerissener Körperteile, die noch fliegen oder rollen; kommen mehr
+## dazu, verschwinden die ältesten davon. Liegt ein Teil still (nach
+## [constant GIB_REST_TIME] s), wird es eingefroren und zählt nicht mehr mit:
+## Es bleibt bis zum Rundenende liegen.
 const MAX_GIBS := 40
+## Nach so vielen Sekunden liegt ein abgerissenes Teil still und wird eingefroren.
+const GIB_REST_TIME: float = 6.0
+## So lange (s) nach dem Tod werden die Teile des Körpers zu einem einzigen Mesh
+## zusammengefasst ([CorpseBaker]): nach dem Fallen, dem Ablegen der Glieder und
+## der Blutlache. Danach kostet die Leiche kaum noch Rechenzeit.
+const CORPSE_BAKE_DELAY: float = 3.0
+## Schatten der Leichen (wie bei lebenden Soldaten an; aus spart weitere Zeit).
+const CORPSE_SHADOW := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 const AIM_HOLD_TIME: float = 2.5
 ## Spannweite der Eigenheiten je Soldat (siehe _roll_variation).
 const CADENCE_RANGE := Vector2(0.9, 1.1)        # Schritttakt (× Schritte pro Meter)
@@ -134,16 +215,30 @@ var _kneel_lean: float = 0.0
 var _shown_stance: int = -1
 var _wanted_stance: int = -1
 var _stance_wait: float = 0.0
+## Uniform und Ausrüstung dieses Soldaten (Ergebnis von [method uniform_for] in [method build]).
+var _uniform: Dictionary = {}
 
 
 # ---------------------------------------------------------------- Aufbau
 
 ## [param variation_seed] ≥ 0 macht die Eigenheiten des Soldaten reproduzierbar (Tests),
 ## sonst werden sie zufällig gewürfelt.
-func build(faction: int, weapon_id: StringName, variation_seed: int = -1) -> void:
-	var u: Dictionary = UNIFORMS[faction]
+## [param squad_type] (Kennung aus [SquadTypes], leer = Standard) wählt die Ausstattung:
+## deutsche Elite als Fallschirmjäger, sowjetische Sturm- und Elitetrupps als Sturmtruppen.
+func build(faction: int, weapon_id: StringName, variation_seed: int = -1, squad_type: StringName = &"") -> void:
 	_faction = faction
 	_roll_variation(variation_seed)
+	var looks := RandomNumberGenerator.new()
+	if variation_seed >= 0:
+		looks.seed = hash(variation_seed * 7919 + 17)
+	else:
+		looks.randomize()
+	var body_look := looks.randi_range(0, BODY_LOOKS - 1)
+	var head_look := looks.randi_range(0, HEAD_LOOKS - 1)
+	if style_for(faction, squad_type) != &"fj" and looks.randf() < CAP_CHANCE:
+		head_look = HEAD_LOOKS + looks.randi_range(0, CAP_LOOKS - 1)
+	var u := uniform_for(faction, weapon_id, body_look, head_look, squad_type)
+	_uniform = u
 	_body = _pivot(self, Vector3.ZERO)
 	_hips = _pivot(_body, Vector3(0.0, STAND_HIP, 0.0))
 	_part(_hips, &"hips", u)
@@ -210,6 +305,111 @@ func _roll_variation(variation_seed: int) -> void:
 	_hold_offset = Vector3(_rng.randf_range(-0.015, 0.015), _rng.randf_range(-0.02, 0.02), _rng.randf_range(-0.015, 0.015))
 	_prone_splay = [_rng.randf_range(0.17, 0.33), _rng.randf_range(0.17, 0.33)]
 	_kneel_lean = _rng.randf_range(-0.06, 0.06)
+
+
+## Liefert Uniform und Ausrüstung dieses Soldaten (leer vor [method build]),
+## z. B. [code]"style"[/code], [code]"headgear"[/code], [code]"kit"[/code]. Nur lesen.
+func get_uniform() -> Dictionary:
+	return _uniform
+
+
+## Uniform und Ausrüstung eines Soldaten: Grundfarben aus [constant UNIFORMS], dazu die
+## Ausprägung [param body_look] (Rock, Hose, Lederzeug, Beutel, Zeltbahn, Kochgeschirr,
+## Gamaschen, Mantelrolle) und [param head_look] (Helmfarbe, Tarnband, Haare; ab
+## [constant HEAD_LOOKS] eine Mütze statt Helm). Die Taschen am Koppel richten sich nach der
+## Waffe (Schlüssel "kit": rifle, smg, mg), die Ausstattung nach [param squad_type] (siehe
+## [method style_for]). Gleiche Eingaben ergeben immer dasselbe Wörterbuch.
+static func uniform_for(faction: int, weapon_id: StringName, body_look: int, head_look: int,
+		squad_type: StringName = &"") -> Dictionary:
+	var u: Dictionary = (UNIFORMS[faction] as Dictionary).duplicate()
+	var opts: Dictionary = UNIFORM_VARIANTS[faction]
+	var chance: Dictionary = opts["chance"]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(faction * 1000 + body_look)
+	var tunic: Array = opts["tunic"][rng.randi() % (opts["tunic"] as Array).size()]
+	u["tunic"] = tunic[0]
+	u["collar"] = tunic[1]
+	u["boards"] = (tunic[0] as Color).darkened(0.22)
+	for f: String in ["trousers", "gear", "bag", "pouch", "flask", "zeltbahn_color", "gaiter_color", "roll"]:
+		if opts.has(f):
+			var list: Array = opts[f]
+			u[f] = list[rng.randi() % list.size()]
+	for f: String in ["mess_tin", "zeltbahn", "gaiters", "roll_on"]:
+		if chance.has(f):
+			u[f] = rng.randf() < float(chance[f])
+	rng.seed = hash(faction * 1000 + 500 + head_look)
+	var helmets: Array = opts["helmet"]
+	var hair: Array = opts["hair"]
+	u["helmet"] = helmets[rng.randi() % helmets.size()]
+	u["hair"] = hair[rng.randi() % hair.size()]
+	if chance.has("helmet_band"):
+		u["helmet_band"] = rng.randf() < float(chance["helmet_band"])
+	u["kit"] = gear_kit(weapon_id)
+	var style := style_for(faction, squad_type)
+	u["style"] = style
+	if style == &"fj":
+		_apply_fj(u, body_look, head_look)
+	elif style == &"sturm":
+		u["boot_style"] = "march"
+		u["boots"] = STURM_BOOTS
+		u["roll_on"] = true
+		u["gasmask"] = true
+	if head_look >= HEAD_LOOKS:
+		u["headgear"] = &"cap_m43" if faction == 0 else &"pilotka"
+		var caps: Array = CAP_COLORS[faction]
+		u["cap"] = caps[(head_look - HEAD_LOOKS) % caps.size()]
+		u.erase("helmet_band")
+	return u
+
+
+## Ausstattung eines Soldaten: &"fj" (deutsche Elite: Fallschirmjäger), &"sturm"
+## (sowjetische Sturm- und Elitetrupps) oder &"line" (alle anderen).
+static func style_for(faction: int, squad_type: StringName) -> StringName:
+	if faction == 0 and squad_type == &"elite":
+		return &"fj"
+	if faction == 1 and (squad_type == &"assault" or squad_type == &"elite"):
+		return &"sturm"
+	return &"line"
+
+
+## Fallschirmjäger-Ausstattung aus [constant FJ_VARIANTS] in [param u] eintragen.
+static func _apply_fj(u: Dictionary, body_look: int, head_look: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(7000 + body_look)
+	var camo: int = FJ_VARIANTS["camo"][body_look % 2]
+	u["camo"] = camo
+	u["tunic"] = SoldierMeshes.CAMO[camo][0]
+	u["collar"] = u["tunic"]
+	u["boards"] = u["tunic"]
+	var trousers: Array = FJ_VARIANTS["trousers"]
+	u["trousers"] = trousers[rng.randi() % trousers.size()]
+	var bandolier: Array = FJ_VARIANTS["bandolier_color"]
+	u["bandolier_color"] = bandolier[rng.randi() % bandolier.size()]
+	var chance: Dictionary = FJ_VARIANTS["chance"]
+	u["bandolier"] = body_look % 3 != 2  # zwei Drittel der Ausprägungen
+	u["boot_style"] = "jump"
+	u["boots"] = Color(0.1, 0.08, 0.06)
+	u["zeltbahn"] = false
+	u["gaiters"] = false
+	rng.seed = hash(7500 + head_look)
+	u["headgear"] = &"m38"
+	var hc: Array = FJ_VARIANTS["helmet_camo"]
+	var cover: int = hc[rng.randi() % hc.size()]
+	u["helmet_camo"] = cover
+	var helmets: Array = FJ_VARIANTS["helmet"]
+	u["helmet"] = helmets[rng.randi() % helmets.size()] if cover < 0 else SoldierMeshes.CAMO[cover][0] * Color(0.92, 0.92, 0.92)
+	u["helmet_band"] = rng.randf() < float(chance["helmet_band"])
+	u["helmet_foliage"] = rng.randf() < float(chance["helmet_foliage"])
+
+
+## Taschen am Koppel für eine Waffe: &"smg" (MP und Sturmgewehr: Magazintaschen),
+## &"mg" (MG-Schütze: Pistolen- und Werkzeugtasche), sonst &"rifle" (Patronentaschen).
+static func gear_kit(weapon_id: StringName) -> StringName:
+	var kind: StringName = Weapons.get_data(weapon_id)["kind"] if Weapons.has_weapon(weapon_id) else &"rifle"
+	match kind:
+		&"smg", &"assault_rifle": return &"smg"
+		&"mg": return &"mg"
+	return &"rifle"
 
 
 ## Länge der Waffe in Metern: aus den Spieldaten, sonst aus der Tabelle der Modelle.
@@ -567,9 +767,10 @@ func play_death(direction: Vector3) -> void:
 	_throw_t = -1.0
 	if _hand_grenade:
 		_hand_grenade.visible = false
-	# Blutlache unter dem Körper, wächst langsam
+	# Blutlache unter dem Körper, wächst langsam; danach den Körper zusammenfassen
 	if is_inside_tree():
 		get_tree().create_timer(1.2).timeout.connect(_spawn_pool)
+		get_tree().create_timer(CORPSE_BAKE_DELAY).timeout.connect(_bake_corpse)
 	var local := global_basis.inverse() * direction
 	local.y = 0.0
 	if local.length_squared() < 0.0001:
@@ -788,23 +989,43 @@ func dismember(part: StringName, direction: Vector3) -> bool:
 	return true
 
 
-static func _register_gib(gib: Node3D) -> void:
+static func _register_gib(gib: RigidBody3D) -> void:
 	_gibs = _gibs.filter(is_instance_valid)
 	_gibs.append(gib)
 	while _gibs.size() > MAX_GIBS:
 		var old: Variant = _gibs.pop_front()
 		if is_instance_valid(old):
 			(old as Node).queue_free()
-	# Nach dem Liegenbleiben einfrieren, spart Physik-Rechenzeit (gebundene Methode:
-	# wird das Teil vorher entfernt, fällt die Verbindung von selbst weg)
-	gib.get_tree().create_timer(6.0).timeout.connect(gib.set.bind(&"freeze", true))
+	# Nach dem Liegenbleiben einfrieren (spart Physik-Rechenzeit) und aus der
+	# Höchstzahl nehmen: Liegende Teile bleiben bis zum Rundenende.
+	gib.get_tree().create_timer(GIB_REST_TIME).timeout.connect(_settle_gib.bind(gib))
 
 
-## Blutlache unter dem Toten, wächst langsam.
+## Ein abgerissenes Teil liegt still: einfrieren, nicht mehr mitzählen.
+static func _settle_gib(gib: Variant) -> void:
+	if not is_instance_valid(gib):
+		return
+	(gib as RigidBody3D).freeze = true
+	_gibs.erase(gib)
+
+
+## Blutlache unter dem Toten, wächst langsam. Sie gehört zur Leiche und bleibt
+## liegen (zählt nicht zur Höchstzahl der Bodenflecken).
 func _spawn_pool() -> void:
 	var world := _world()
 	if world and _torso:
-		PixelFX.decal(world, _torso.global_position, randf_range(1.2, 1.8), &"pool", 6.0)
+		PixelFX.decal(world, _torso.global_position, randf_range(1.2, 1.8), &"pool", 6.0, true)
+
+
+## Leiche fertig: alle sichtbaren Teile zu einem Mesh zusammenfassen
+## ([CorpseBaker]). Sind schon andere Leichen in diesem Bild dran, im nächsten.
+func _bake_corpse() -> void:
+	if not is_inside_tree() or _body == null:
+		return
+	if not CorpseBaker.take_frame_slot():
+		get_tree().process_frame.connect(_bake_corpse, CONNECT_ONE_SHOT)
+		return
+	CorpseBaker.bake(self, CORPSE_SHADOW)
 
 
 ## Knoten, unter den Effekte und Körperteile gehängt werden (die laufende Szene).

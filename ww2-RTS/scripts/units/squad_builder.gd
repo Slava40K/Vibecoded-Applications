@@ -24,6 +24,13 @@ extends RefCounted
 const MIN_SIZE: int = 8
 ## Größte erlaubte Truppstärke.
 const MAX_SIZE: int = 12
+## So weit über und unter dem Formationsplatz (m) wird zuerst der Boden
+## gesucht, auf den der Soldat gestellt wird: klein genug, dass ein Soldat in
+## einem Haus nicht auf dem Dach landet, genug für Hänge in der Formation.
+const GROUND_SEARCH: float = 1.5
+## Liegt der Platz tiefer im Gelände (Truppmitte im Graben oder Krater, Platz
+## auf dem Rand), wird von so weit oben (m) noch einmal gesucht.
+const GROUND_SEARCH_FAR: float = 8.0
 
 var _name: String = "Trupp"
 var _faction: Faction.Id = Faction.Id.GERMAN
@@ -120,9 +127,26 @@ func _spawn_soldiers(squad: Squad) -> void:
 		else:
 			soldier = factory.create_soldier(role_for_index(i), squad)
 		soldier.name = "Soldat%d" % (i + 1)
-		soldier.position = slots[i]
+		soldier.position = _on_ground(squad, slots[i])
 		soldier.rotation.y = atan2(-facing_dir.x, -facing_dir.z)
 		squad.add_soldier(soldier)
+
+
+## Stellt [param slot] auf den Boden darunter oder darüber. Die Plätze der
+## Formation liegen auf der Höhe des Truppmittelpunkts; am Hang steckte ein
+## Soldat sonst bis zu den Knien im Gelände und fiel durch den Boden.
+## Ohne Boden in Reichweite (oder außerhalb des Szenenbaums) bleibt der Platz.
+static func _on_ground(squad: Squad, slot: Vector3) -> Vector3:
+	if not squad.is_inside_tree():
+		return slot
+	var space := squad.get_world_3d().direct_space_state
+	for reach: float in [GROUND_SEARCH, GROUND_SEARCH_FAR]:
+		var query := PhysicsRayQueryParameters3D.create(slot + Vector3.UP * reach,
+				slot + Vector3.DOWN * GROUND_SEARCH, PhysicsLayers.WORLD)
+		var hit := space.intersect_ray(query)
+		if hit:
+			return hit.position
+	return slot
 
 
 ## Liefert die Rolle des [param index]-ten Soldaten im klassischen Trupp

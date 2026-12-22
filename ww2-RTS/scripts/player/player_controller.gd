@@ -142,8 +142,8 @@ func request_rejoin() -> void:
 	_issue(RejoinCommand.new())
 
 
-## Pionierarbeit für die Auswahl ([constant Squad.TASK_BUILD] oder
-## [constant Squad.TASK_CLEAR]); nur Pioniertrupps reagieren.
+## Pionierarbeit für die Auswahl ([constant Squad.TASK_BUILD],
+## [constant Squad.TASK_DIG] oder [constant Squad.TASK_CLEAR]); nur Pioniertrupps reagieren.
 func request_engineering(task: StringName) -> void:
 	_issue(EngineeringCommand.new(task))
 
@@ -228,6 +228,9 @@ func _on_action(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("build_fortification"):
 		request_engineering(Squad.TASK_BUILD)
+		return
+	if event.is_action_pressed("dig_trench"):
+		request_engineering(Squad.TASK_DIG)
 		return
 	if event.is_action_pressed("clear_obstacles"):
 		request_engineering(Squad.TASK_CLEAR)

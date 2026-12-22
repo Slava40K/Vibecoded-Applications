@@ -23,11 +23,35 @@ extends RefCounted
 ##   Ärmelaufschlägen, Falten; Stiefel mit Schaftfalten, Absatz und Sohlenrand.
 ## - Waffen mit Visier, Korn, Laufringen, Riemenbügeln, Abzug, Kühlöffnungen, Schrauben.
 ##
+## Überarbeitung 22.12.2026 (Uniform-Variation und Helm):
+## - Stahlhelm M35 neu geformt ([method _helmet_m35]): schmalere, hohe Glocke mit Knick,
+##   kurzer Schirm auf Brauenhöhe, Rand über den Ohren, ausgestellter Nackenschutz, Tarnband.
+## - Ausrüstung je Waffe ([code]u["kit"][/code]): Patronentaschen, MP-Magazintaschen oder
+##   Pistolen- und Werkzeugtasche; dazu wahlweise Kochgeschirr, Zeltbahn, Gamaschen,
+##   bei der Roten Armee mit oder ohne Mantelrolle. Die Ausprägung kommt aus
+##   [method SoldierModel.uniform_for]; der Cache unterscheidet Teile nur nach den Feldern,
+##   die sie wirklich verändern ([constant PART_FIELDS]).
+##
 ## Performance: Jedes Teil ist eine einzige Fläche (Farbe in der Vertex-Farbe, ein
 ## gemeinsames Material, also ein Draw-Call je Teil statt einem je Farbe) und hat drei
 ## Detailstufen (LOD, siehe [constant LOD_LEVELS]), die Godot nach der Bildschirmgröße
 ## wählt: aus RTS-Entfernung zeichnet die Grafikkarte weniger Dreiecke als vor der
 ## Überarbeitung, nur in der Nahansicht die volle Stufe.
+
+## Felder des Uniform-Wörterbuchs, von denen jedes Teil abhängt (für den Cache-Schlüssel,
+## siehe [method _variant_key]). Ändert ein Bauplan ein weiteres Feld, muss es hier stehen.
+const PART_FIELDS := {
+	&"hips": ["trousers"],
+	&"torso": ["tunic", "collar", "boards", "gear", "bag", "canister", "roll", "roll_on", "kit", "pouch",
+			"flask", "mess_tin", "zeltbahn", "zeltbahn_color", "style", "camo", "bandolier", "bandolier_color", "gasmask"],
+	&"head": ["helmet", "helmet_band", "hair", "headgear", "cap", "helmet_camo", "helmet_foliage"],
+	&"thigh": ["trousers", "style"],
+	&"shin": ["trousers", "boots", "puttees", "gaiters", "gaiter_color", "boot_style"],
+	&"upper_arm": ["tunic", "camo"],
+	&"forearm": ["tunic", "camo"],
+	&"forearm_l": ["tunic", "camo"],
+	&"forearm_r": ["tunic", "camo"],
+}
 
 ## Modelllängen (m) für Waffen, die in den Spieldaten noch fehlen könnten.
 const WEAPON_LENGTHS := {
@@ -68,6 +92,12 @@ const HAIR := [Color(0.27, 0.2, 0.12), Color(0.19, 0.14, 0.1)]
 const HEAD_CY := 0.09
 const HEAD_RY := 0.125
 const HEAD_R := Vector3(0.088, 0.098, 0.103)
+## Halbachsen des Koppels (x seitlich, z vorne/hinten) für [method _belt_xf].
+const BELT_R := Vector2(0.187, 0.137)
+## Stahlhelm M35: Scheitelhöhe, Lage des Knicks im Profil (0..1) und Sitz auf dem Kopf.
+const M35_TOP := 0.248
+const M35_KNICK := 0.7
+const M35_OFFSET := Vector3(0.0, 0.002, 0.004)
 const HEAD_MOD := [
 	[0.215, 1.0, 1.0, 1.0], [0.14, 1.0, 1.0, 1.03], [0.1, 1.0, 1.0, 1.0], [0.07, 0.97, 1.0, 0.93],
 	[0.035, 0.82, 1.06, 0.76], [0.0, 0.74, 1.03, 0.56], [-0.035, 0.7, 0.9, 0.5],
@@ -120,7 +150,7 @@ static func _grime_material() -> ShaderMaterial:
 ## Mesh für ein Körperteil (eine Fläche mit drei LODs). [param material_for] wird nicht mehr
 ## gebraucht (gemeinsames [method vertex_material]) und bleibt nur für bestehende Aufrufer.
 static func part(faction: int, name: StringName, u: Dictionary, _material_for: Callable = Callable()) -> ArrayMesh:
-	var key := "%d_%s" % [faction, name]
+	var key := "%d_%s%s" % [faction, name, _variant_key(name, u)]
 	if not _cache.has(key):
 		var builder: Callable
 		match name:
@@ -135,8 +165,24 @@ static func part(faction: int, name: StringName, u: Dictionary, _material_for: C
 				builder = func(k: MeshKit) -> void: _forearm(k, u, faction, side)
 			&"stump": builder = func(k: MeshKit) -> void: _stump(k)
 			_: builder = func(_k: MeshKit) -> void: pass
+		var body := builder
+		builder = func(k: MeshKit) -> void:
+			_setup_paint(k, u)
+			body.call(k)
 		_cache[key] = _lod(builder)
 	return _cache[key]
+
+
+## Schlüssel der Ausprägung eines Teils: nur die Felder aus [constant PART_FIELDS], die das
+## Teil wirklich verändern. So teilen sich Soldaten mit gleicher Hose dieselben Beine, auch
+## wenn Helm oder Ausrüstung verschieden sind (weniger Meshes im Speicher).
+static func _variant_key(name: StringName, u: Dictionary) -> String:
+	var fields: Array = PART_FIELDS.get(name, [])
+	var parts := PackedStringArray()
+	for f: String in fields:
+		if u.has(f):
+			parts.append("%s=%s" % [f, u[f]])
+	return "" if parts.is_empty() else "_" + str(hash(",".join(parts)))
 
 
 ## Waffe im Raum des Waffenhalters: Kolbenende bei z +0.25, Mündung bei z 0.25 - length.
@@ -252,7 +298,12 @@ static func _torso(k: MeshKit, u: Dictionary, faction: int) -> void:
 	k.tube(gear, [
 		[0.035, 0.184, 0.134, 0.0, 0.6], [0.04, 0.187, 0.137], [0.085, 0.187, 0.137], [0.09, 0.184, 0.134, 0.0, 0.6],
 	], Transform3D.IDENTITY, 32, 2.6)
-	if faction == 0:
+	if faction == 0 and u.get("style", &"line") == &"fj":
+		_fj_smock(k, u)
+		if u.get("bandolier", false):
+			_fj_bandolier(k, u.get("bandolier_color", Color(0.36, 0.38, 0.29)))
+		_wehrmacht_gear(k, u)
+	elif faction == 0:
 		_wehrmacht_tunic(k, u)
 		_wehrmacht_gear(k, u)
 	else:
@@ -303,48 +354,63 @@ static func _soviet_tunic(k: MeshKit, u: Dictionary) -> void:
 			k.ellipsoid(Color(0.3, 0.3, 0.22), Vector3(0.0, 0.4 + 0.04 * i, -0.13), Vector3(0.007, 0.007, 0.004), Transform3D.IDENTITY, 8, 3)
 
 
+## Lage eines Ausrüstungsteils am Koppel: [param phi] = Winkel um die Hochachse
+## (0 vorne Mitte, positiv zur rechten Seite +X), [param y] Höhe, [param out] Abstand
+## nach außen. Lokales -Z zeigt vom Körper weg, lokales +X entlang des Koppels.
+static func _belt_xf(phi: float, y: float, out := 0.0) -> Transform3D:
+	var p := Vector3(BELT_R.x * sin(phi), y, -BELT_R.y * cos(phi))
+	var n := Vector3(p.x / (BELT_R.x * BELT_R.x), 0.0, p.z / (BELT_R.y * BELT_R.y)).normalized()
+	var yaw := atan2(-n.x, -n.z)
+	return Transform3D(Basis(Vector3.UP, yaw), p + n * out)
+
+
+## Wehrmacht-Ausrüstung: Koppeltraggestell (Y-Riemen), Taschen je nach Waffe
+## ([code]u["kit"][/code]: rifle = Patronentaschen, smg = MP-Magazintaschen, mg = Pistolentasche
+## und MG-Werkzeugtasche), Brotbeutel mit Feldflasche (wahlweise mit Kochgeschirr),
+## Gasmaskenbüchse, Spaten, Seitengewehr und wahlweise eine gerollte Zeltbahn.
 static func _wehrmacht_gear(k: MeshKit, u: Dictionary) -> void:
 	var gear: Color = u["gear"]
-	# Patronentaschen, je drei Fächer mit Deckel und Knopf (grobe Stufe: ein Block je Seite)
-	for side: float in [-1.0, 1.0]:
-		if not k.fine:
-			k.rbox(gear, Vector3(side * 0.091, 0.1, -0.147), Vector3(0.108, 0.075, 0.04), Transform3D.IDENTITY, 0.3, 0.85, 10)
-			continue
-		for i in 3:
-			var x := side * (0.055 + 0.036 * i)
-			k.rbox(gear, Vector3(x, 0.095, -0.151 + 0.004 * i), Vector3(0.034, 0.066, 0.036), Transform3D.IDENTITY, 0.3, 0.9, 10)
-			k.rbox(gear, Vector3(x, 0.128, -0.154 + 0.004 * i), Vector3(0.037, 0.014, 0.041), Transform3D.IDENTITY, 0.3, 0.6, 10)
-			if k.fine:
-				k.ellipsoid(Color(0.2, 0.2, 0.19), Vector3(x, 0.11, -0.171 + 0.004 * i), Vector3(0.004, 0.004, 0.003), Transform3D.IDENTITY, 6, 3)
-	# Koppeltraggestell (Y-Riemen) mit Ringen
+	var kit: StringName = u.get("kit", &"rifle")
+	match kit:
+		&"smg": _mp_pouches(k, u.get("pouch", Color(0.42, 0.38, 0.27)), gear)
+		&"mg": _mg_belt(k, gear)
+		_: _cartridge_pouches(k, gear)
+	# Koppeltraggestell (Y-Riemen) mit Ringen, vorne an den Taschen eingehakt
+	var low_x := 0.075 if kit == &"smg" else 0.1
 	for side: float in [-1.0, 1.0]:
 		k.sweep(gear, PackedVector3Array([
-			Vector3(0.1 * side, 0.09, -0.139), Vector3(0.11 * side, 0.25, -0.141), Vector3(0.115 * side, 0.4, -0.136),
-			Vector3(0.112 * side, 0.478, -0.08), Vector3(0.1 * side, 0.488, 0.02), Vector3(0.07 * side, 0.43, 0.126),
-			Vector3(0.0, 0.3, 0.136),
-		]), 0.017, 0.004, Vector3.UP, Transform3D.IDENTITY, 8, 4.0)
-		if k.fine:
-			k.sweep(Color(0.25, 0.25, 0.24), _ring_path(Vector3(0.112 * side, 0.4, -0.142), 0.011, Vector3.FORWARD, 10),
-					0.0025, 0.0025, Vector3.UP, Transform3D.IDENTITY, 4, 2.0, true)
-	k.sweep(gear, PackedVector3Array([Vector3(0.0, 0.3, 0.136), Vector3(0.0, 0.18, 0.133), Vector3(0.0, 0.09, 0.141)]),
-		0.017, 0.004, Vector3.UP, Transform3D.IDENTITY, 8, 4.0)
+			Vector3(low_x * side, 0.1, -0.15), Vector3(0.108 * side, 0.25, -0.142), Vector3(0.115 * side, 0.4, -0.137),
+			Vector3(0.112 * side, 0.48, -0.08), Vector3(0.1 * side, 0.49, 0.02), Vector3(0.07 * side, 0.43, 0.127),
+			Vector3(0.0, 0.3, 0.137),
+		]), 0.02, 0.0045, Vector3.UP, Transform3D.IDENTITY, 8, 4.0)
+		k.sweep(Color(0.25, 0.25, 0.24), _ring_path(Vector3(0.112 * side, 0.4, -0.143), 0.012, Vector3.FORWARD, k.seg(10, 6)),
+				0.0028, 0.0028, Vector3.UP, Transform3D.IDENTITY, 4, 2.0, true)
+	k.sweep(gear, PackedVector3Array([Vector3(0.0, 0.3, 0.137), Vector3(0.0, 0.18, 0.134), Vector3(0.0, 0.09, 0.142)]),
+		0.02, 0.0045, Vector3.UP, Transform3D.IDENTITY, 8, 4.0)
 	# Brotbeutel rechts hinten mit Klappe und Riemen, Feldflasche mit Becher daran
-	k.rbox(u["bag"], Vector3(0.15, -0.01, 0.1), Vector3(0.07, 0.17, 0.19), Transform3D.IDENTITY, 0.35, 0.9, 12)
-	k.rbox(u["bag"], Vector3(0.188, 0.035, 0.1), Vector3(0.014, 0.09, 0.192), Transform3D.IDENTITY, 0.35, 0.7, 10)
-	if k.fine:
-		for z: float in [0.05, 0.15]:
-			k.rbox(LEATHER, Vector3(0.19, 0.03, z), Vector3(0.006, 0.08, 0.012), Transform3D.IDENTITY, 0.3, 0.9, 8)
-	var flask := Transform3D(Basis.IDENTITY, Vector3(0.2, 0.0, 0.17))
-	k.tube(Color(0.25, 0.22, 0.16), [
+	var bag: Color = u["bag"]
+	k.rbox(bag, Vector3(0.15, -0.015, 0.1), Vector3(0.075, 0.18, 0.2), Transform3D.IDENTITY, 0.35, 0.9, 12)
+	k.rbox(bag, Vector3(0.19, 0.035, 0.1), Vector3(0.014, 0.095, 0.202), Transform3D.IDENTITY, 0.35, 0.72, 10)
+	for z: float in [0.05, 0.15]:
+		k.rbox(LEATHER, Vector3(0.195, 0.03, z), Vector3(0.006, 0.085, 0.013), Transform3D.IDENTITY, 0.3, 0.9, 8)
+	var flask := Transform3D(Basis.IDENTITY, Vector3(0.205, -0.005, 0.17))
+	k.tube(u.get("flask", Color(0.25, 0.22, 0.16)), [
 		[-0.105, 0.025, 0.018, 0.0, 0.6], [-0.095, 0.04, 0.028, 0.0, 0.8], [-0.07, 0.046, 0.031], [0.0, 0.046, 0.031],
 		[0.025, 0.04, 0.027, 0.0, 0.9], [0.042, 0.022, 0.016, 0.0, 0.8], [0.05, 0.012, 0.012, 0.0, 0.7],
 	], flask, 18)
 	k.lathe(Color(0.08, 0.08, 0.07), [[0.0, 0.031, 0.7], [0.004, 0.033], [0.045, 0.034], [0.048, 0.031, 0.7]],
-		Vector3(0.2, 0.0, 0.17), Vector3(0.2, -0.1, 0.17), Transform3D.IDENTITY, 18)
-	if k.fine:
-		k.sweep(LEATHER, PackedVector3Array([Vector3(0.2, 0.05, 0.142), Vector3(0.2, -0.04, 0.138), Vector3(0.2, -0.1, 0.14)]),
-			0.008, 0.002, Vector3.BACK, Transform3D.IDENTITY, 6, 4.0)
-	# Gasmaskenbüchse (geriffelt) hinten links mit Deckel und Verschluss
+		Vector3(0.205, -0.005, 0.17), Vector3(0.205, -0.105, 0.17), Transform3D.IDENTITY, 18)
+	k.sweep(LEATHER, PackedVector3Array([Vector3(0.205, 0.045, 0.141), Vector3(0.205, -0.045, 0.137), Vector3(0.205, -0.105, 0.139)]),
+		0.008, 0.002, Vector3.BACK, Transform3D.IDENTITY, 6, 4.0)
+	if u.get("mess_tin", false):
+		# Kochgeschirr M31 außen auf dem Brotbeutel, mit Riemen
+		var tin := Transform3D(Basis(Vector3.RIGHT, 0.0), Vector3(0.208, 0.0, 0.055))
+		k.tube(Color(0.3, 0.31, 0.24), [
+			[-0.07, 0.016, 0.04, 0.0, 0.7], [-0.064, 0.024, 0.048, 0.0, 0.85], [0.04, 0.024, 0.048], [0.05, 0.026, 0.05, 0.0, 0.8],
+			[0.07, 0.024, 0.046, 0.0, 0.9], [0.076, 0.016, 0.036, 0.0, 0.8],
+		], tin, 16, 2.6)
+		k.rbox(LEATHER, Vector3(0.0, 0.0, 0.0), Vector3(0.056, 0.012, 0.104), tin, 0.3, 0.8, 8)
+	# Gasmaskenbüchse (geriffelt) hinten links mit Deckel, Trageriemen über die rechte Schulter
 	var rings := []
 	if k.fine:
 		for i in 13:
@@ -359,6 +425,12 @@ static func _wehrmacht_gear(k: MeshKit, u: Dictionary) -> void:
 	k.tube(u["canister"], rings, canister_xf, 20)
 	if k.fine:
 		k.rbox(LEATHER, Vector3(0.0, 0.1, -0.056), Vector3(0.012, 0.05, 0.006), canister_xf, 0.3, 0.9, 8)
+	# Zeltbahn, gerollt quer über dem Koppel am Rücken (wahlweise)
+	if u.get("zeltbahn", false):
+		var zc: Color = u.get("zeltbahn_color", Color(0.4, 0.39, 0.3))
+		k.cylinder(zc, Vector3(-0.15, 0.25, 0.166), Vector3(0.15, 0.25, 0.166), 0.034, Transform3D.IDENTITY, 12)
+		for x: float in [-0.09, 0.09]:
+			k.cylinder(LEATHER, Vector3(x - 0.007, 0.25, 0.166), Vector3(x + 0.007, 0.25, 0.166), 0.037, Transform3D.IDENTITY, 12)
 	# Klappspaten links an der Hüfte: Lederschuh mit Riemen, Holzstiel
 	k.rbox(LEATHER, Vector3(-0.19, -0.08, 0.06), Vector3(0.025, 0.17, 0.14), Transform3D.IDENTITY, 0.4, 0.9, 10)
 	k.cylinder(WOOD, Vector3(-0.19, 0.0, 0.06), Vector3(-0.19, 0.12, 0.08), 0.012, Transform3D.IDENTITY, 10)
@@ -366,37 +438,107 @@ static func _wehrmacht_gear(k: MeshKit, u: Dictionary) -> void:
 		k.rbox(Color(0.2, 0.15, 0.1), Vector3(-0.19, -0.03, 0.06), Vector3(0.029, 0.012, 0.145), Transform3D.IDENTITY, 0.3, 0.8, 8)
 	# Seitengewehr in der Scheide mit Griff
 	var bayonet := Transform3D(Basis.from_euler(Vector3(0.2, 0.0, 0.0)), Vector3.ZERO)
-	k.rbox(METAL, Vector3(-0.17, -0.07, -0.02), Vector3(0.018, 0.24, 0.028), bayonet, 0.4, 0.95, 10)
-	k.rbox(WOOD_DARK, Vector3(-0.17, 0.07, -0.02), Vector3(0.02, 0.07, 0.03), bayonet, 0.4, 0.9, 10)
-	k.rbox(LEATHER, Vector3(-0.17, 0.0, -0.02), Vector3(0.024, 0.06, 0.034), bayonet, 0.35, 0.85, 10)
+	k.rbox(METAL, Vector3(-0.175, -0.07, -0.005), Vector3(0.018, 0.24, 0.028), bayonet, 0.4, 0.95, 10)
+	k.rbox(WOOD_DARK, Vector3(-0.175, 0.07, -0.005), Vector3(0.02, 0.07, 0.03), bayonet, 0.4, 0.9, 10)
+	k.rbox(LEATHER, Vector3(-0.175, 0.0, -0.005), Vector3(0.024, 0.06, 0.034), bayonet, 0.35, 0.85, 10)
 
 
+## Zwei Patronentaschen 1911 (Gewehrschützen): je drei Fächer mit Deckel und Knopf,
+## dem Koppel entlang vom Schloss bis zur Seite (grobe Stufe: ein Block je Seite).
+static func _cartridge_pouches(k: MeshKit, gear: Color) -> void:
+	for side: float in [-1.0, 1.0]:
+		if not k.fine:
+			k.rbox(gear, Vector3.ZERO, Vector3(0.15, 0.085, 0.042), _belt_xf(0.56 * side, 0.056, 0.02), 0.3, 0.85, 10)
+			continue
+		for i in 3:
+			var xf := _belt_xf((0.33 + 0.26 * i) * side, 0.056, 0.021)
+			k.rbox(gear, Vector3.ZERO, Vector3(0.047, 0.082, 0.04), xf, 0.3, 0.9, 10)
+			k.rbox(gear, Vector3(0.0, 0.034, -0.002), Vector3(0.05, 0.02, 0.045), xf, 0.3, 0.62, 10)
+			k.rbox(gear, Vector3(0.0, 0.015, -0.022), Vector3(0.012, 0.03, 0.004), xf, 0.3, 0.75, 6)
+			k.ellipsoid(Color(0.22, 0.22, 0.2), Vector3(0.0, 0.006, -0.024), Vector3(0.0045, 0.0045, 0.003), xf, 6, 3)
+
+
+## Zwei Magazintaschen der MP 40 aus Segeltuch, je drei lange Fächer mit Lederlaschen,
+## vorne links und rechts am Koppel, unten leicht nach außen gekippt.
+static func _mp_pouches(k: MeshKit, canvas: Color, gear: Color) -> void:
+	for side: float in [-1.0, 1.0]:
+		var xf := _belt_xf(0.6 * side, 0.0, 0.019) * Transform3D(Basis(Vector3.FORWARD, -0.2 * side), Vector3.ZERO)
+		# Taschenkörper hängt vom Koppel nach unten (Oberkante bei y 0.1)
+		k.rbox(canvas, Vector3(0.0, -0.012, 0.0), Vector3(0.118, 0.22, 0.036), xf, 0.25, 0.92, 10)
+		for i in 3:
+			var x := (float(i) - 1.0) * 0.038
+			# Fächer als Wülste, Deckel mit Lasche und Druckknopf
+			if k.fine:
+				k.rbox(canvas, Vector3(x, -0.02, -0.018), Vector3(0.034, 0.2, 0.008), xf, 0.4, 1.0, 8)
+			k.rbox(canvas * 0.92, Vector3(x, 0.078, -0.004), Vector3(0.038, 0.046, 0.042), xf, 0.3, 0.75, 8)
+			k.rbox(LEATHER, Vector3(x, 0.04, -0.024), Vector3(0.011, 0.07, 0.005), xf, 0.3, 0.85, 6)
+			if k.fine:
+				k.ellipsoid(Color(0.32, 0.31, 0.28), Vector3(x, 0.01, -0.027), Vector3(0.004, 0.004, 0.003), xf, 6, 3)
+		# Lederne Gürtelschlaufe oben
+		k.rbox(gear, Vector3(0.0, 0.09, 0.0), Vector3(0.09, 0.03, 0.04), xf, 0.3, 0.7, 8)
+
+
+## MG-Schütze: Pistolentasche P08 vorne links, MG-Werkzeugtasche vorne rechts.
+static func _mg_belt(k: MeshKit, gear: Color) -> void:
+	var holster := _belt_xf(-0.7, 0.03, 0.026) * Transform3D(Basis(Vector3.FORWARD, 0.3), Vector3.ZERO)
+	k.rbox(gear, Vector3(0.0, -0.01, 0.0), Vector3(0.07, 0.13, 0.045), holster, 0.45, 0.9, 10)
+	k.rbox(gear, Vector3(0.012, 0.05, -0.004), Vector3(0.08, 0.06, 0.052), holster, 0.45, 0.7, 10)
+	k.ellipsoid(Color(0.22, 0.22, 0.2), Vector3(0.015, 0.03, -0.028), Vector3(0.005, 0.005, 0.003), holster, 6, 3)
+	var tools := _belt_xf(0.55, 0.05, 0.024)
+	k.rbox(gear, Vector3.ZERO, Vector3(0.11, 0.075, 0.042), tools, 0.35, 0.88, 10)
+	k.rbox(gear, Vector3(0.0, 0.03, -0.002), Vector3(0.115, 0.022, 0.047), tools, 0.35, 0.65, 10)
+	for x: float in [-0.03, 0.03]:
+		k.rbox(gear * 1.4, Vector3(x, 0.01, -0.023), Vector3(0.01, 0.04, 0.004), tools, 0.3, 0.8, 6)
+
+
+## Rote Armee: Patronentaschen (Gewehr), Magazintasche (MP: [code]u["kit"] == &"smg"[/code])
+## oder Werkzeugtasche (MG), wahlweise die Mantelrolle ([code]u["roll"][/code]), Brotbeutel,
+## Feldflasche und Spaten.
 static func _soviet_gear(k: MeshKit, u: Dictionary) -> void:
 	var gear: Color = u["gear"]
-	# Patronentaschen vorne mit Deckel und Knopf
-	for side: float in [-1.0, 1.0]:
-		k.rbox(gear, Vector3(0.08 * side, 0.095, -0.151), Vector3(0.07, 0.07, 0.04), Transform3D.IDENTITY, 0.3, 0.9, 10)
-		k.rbox(gear, Vector3(0.08 * side, 0.131, -0.156), Vector3(0.074, 0.016, 0.046), Transform3D.IDENTITY, 0.3, 0.6, 10)
-		if k.fine:
-			k.ellipsoid(Color(0.3, 0.3, 0.22), Vector3(0.08 * side, 0.112, -0.173), Vector3(0.005, 0.005, 0.003), Transform3D.IDENTITY, 6, 3)
-	# Mantelrolle (Skatka) von der linken Schulter zur rechten Hüfte
-	var path := PackedVector3Array()
-	var n := k.seg(32, 12)
-	var tilt := Basis.from_euler(Vector3(0.0, 0.0, -0.75))
-	for i in n:
-		var a := TAU * float(i) / float(n)
-		path.append(Vector3(0.0, 0.27, 0.0) + tilt * Vector3(cos(a) * 0.29, 0.0, sin(a) * 0.17))
-	k.sweep(u["roll"], path, 0.05, 0.045, Vector3.UP, Transform3D.IDENTITY, 16, 2.0, true, 0.9)
-	# Riemen um die Rolle (dunkle Ringe), Falten der Rolle
-	for a: float in [0.6, 2.5, 3.8, 5.6]:
-		var c := Vector3(0.0, 0.27, 0.0) + tilt * Vector3(cos(a) * 0.29, 0.0, sin(a) * 0.17)
-		var t := (tilt * Vector3(-sin(a) * 0.29, 0.0, cos(a) * 0.17)).normalized()
-		k.cylinder(LEATHER, c - t * 0.012, c + t * 0.012, 0.054, Transform3D.IDENTITY, 16)
-	if k.fine:
-		for a: float in [1.2, 1.6, 3.1, 4.4, 4.9]:
+	var kit: StringName = u.get("kit", &"rifle")
+	match kit:
+		&"smg":
+			# Segeltuchtasche für Trommel- oder Stangenmagazine rechts, Granatentasche links
+			var canvas: Color = u.get("pouch", Color(0.44, 0.4, 0.27))
+			var drum := _belt_xf(0.6, 0.03, 0.03)
+			k.rbox(canvas, Vector3.ZERO, Vector3(0.13, 0.13, 0.058), drum, 0.4, 0.9, 10)
+			k.rbox(canvas * 0.9, Vector3(0.0, 0.056, -0.003), Vector3(0.135, 0.03, 0.064), drum, 0.4, 0.7, 10)
+			k.rbox(LEATHER, Vector3(0.0, 0.03, -0.031), Vector3(0.014, 0.05, 0.005), drum, 0.3, 0.85, 6)
+			var gren := _belt_xf(-0.6, 0.045, 0.024)
+			k.rbox(canvas, Vector3.ZERO, Vector3(0.08, 0.09, 0.045), gren, 0.4, 0.9, 10)
+			k.rbox(canvas * 0.9, Vector3(0.0, 0.04, -0.002), Vector3(0.084, 0.022, 0.05), gren, 0.4, 0.7, 10)
+		&"mg":
+			var tools := _belt_xf(0.55, 0.05, 0.024)
+			k.rbox(gear, Vector3.ZERO, Vector3(0.11, 0.075, 0.042), tools, 0.35, 0.88, 10)
+			k.rbox(gear, Vector3(0.0, 0.03, -0.002), Vector3(0.115, 0.022, 0.047), tools, 0.35, 0.65, 10)
+		_:
+			# Patronentaschen vorne mit Deckel und Knopf
+			for side: float in [-1.0, 1.0]:
+				var xf := _belt_xf(0.45 * side, 0.06, 0.022)
+				k.rbox(gear, Vector3.ZERO, Vector3(0.075, 0.075, 0.042), xf, 0.3, 0.9, 10)
+				k.rbox(gear, Vector3(0.0, 0.036, -0.003), Vector3(0.079, 0.017, 0.048), xf, 0.3, 0.6, 10)
+				if k.fine:
+					k.ellipsoid(Color(0.3, 0.3, 0.22), Vector3(0.0, 0.018, -0.024), Vector3(0.005, 0.005, 0.003), xf, 6, 3)
+	if u.get("roll_on", true):
+		# Mantelrolle (Skatka) von der linken Schulter zur rechten Hüfte
+		var path := PackedVector3Array()
+		var n := k.seg(32, 12)
+		var tilt := Basis.from_euler(Vector3(0.0, 0.0, -0.75))
+		for i in n:
+			var a := TAU * float(i) / float(n)
+			path.append(Vector3(0.0, 0.27, 0.0) + tilt * Vector3(cos(a) * 0.29, 0.0, sin(a) * 0.17))
+		k.sweep(u["roll"], path, 0.05, 0.045, Vector3.UP, Transform3D.IDENTITY, 16, 2.0, true, 0.9)
+		# Riemen um die Rolle (dunkle Ringe), Falten der Rolle
+		for a: float in [0.6, 2.5, 3.8, 5.6]:
 			var c := Vector3(0.0, 0.27, 0.0) + tilt * Vector3(cos(a) * 0.29, 0.0, sin(a) * 0.17)
 			var t := (tilt * Vector3(-sin(a) * 0.29, 0.0, cos(a) * 0.17)).normalized()
-			k.cylinder(u["roll"] * 0.85, c - t * 0.004, c + t * 0.004, 0.051, Transform3D.IDENTITY, 12)
+			k.cylinder(LEATHER, c - t * 0.012, c + t * 0.012, 0.054, Transform3D.IDENTITY, 16)
+		if k.fine:
+			for a: float in [1.2, 1.6, 3.1, 4.4, 4.9]:
+				var c := Vector3(0.0, 0.27, 0.0) + tilt * Vector3(cos(a) * 0.29, 0.0, sin(a) * 0.17)
+				var t := (tilt * Vector3(-sin(a) * 0.29, 0.0, cos(a) * 0.17)).normalized()
+				k.cylinder(u["roll"] * 0.85, c - t * 0.004, c + t * 0.004, 0.051, Transform3D.IDENTITY, 12)
 	# Brotbeutel (Sidor) auf dem Rücken, zugeschnürt
 	k.ellipsoid(u["bag"], Vector3(0.0, 0.27, 0.17), Vector3(0.13, 0.14, 0.065), Transform3D.IDENTITY, 22, 12, 1.0, 0.7)
 	k.ellipsoid(u["bag"], Vector3(0.0, 0.41, 0.16), Vector3(0.04, 0.03, 0.03), Transform3D.IDENTITY, 12, 6, 0.7)
@@ -406,7 +548,7 @@ static func _soviet_gear(k: MeshKit, u: Dictionary) -> void:
 		k.sweep(gear, PackedVector3Array([
 			Vector3(0.06 * side, 0.41, 0.16), Vector3(0.11 * side, 0.48, 0.0), Vector3(0.12 * side, 0.4, -0.12),
 			Vector3(0.13 * side, 0.18, -0.12),
-		]), 0.012, 0.004, Vector3.UP, Transform3D.IDENTITY, 8, 4.0)
+		]), 0.014, 0.004, Vector3.UP, Transform3D.IDENTITY, 8, 4.0)
 	# Feldflasche rechts im Bezug, Spaten links
 	var flask := Transform3D(Basis.IDENTITY, Vector3(0.19, 0.0, 0.06))
 	k.tube(Color(0.3, 0.27, 0.18), [
@@ -417,6 +559,16 @@ static func _soviet_gear(k: MeshKit, u: Dictionary) -> void:
 		k.lathe(METAL, [[0.0, 0.011], [0.016, 0.011, 0.8]], Vector3(0.19, 0.05, 0.06), Vector3(0.19, 0.1, 0.06), Transform3D.IDENTITY, 10)
 	k.rbox(Color(0.3, 0.28, 0.24), Vector3(-0.19, -0.08, 0.06), Vector3(0.02, 0.17, 0.14), Transform3D.IDENTITY, 0.4, 0.9, 10)
 	k.cylinder(WOOD, Vector3(-0.19, 0.0, 0.06), Vector3(-0.19, 0.12, 0.08), 0.012, Transform3D.IDENTITY, 10)
+	if u.get("gasmask", false):
+		# Gasmaskentasche aus Segeltuch links an der Hüfte, Trageriemen über die rechte Schulter
+		var bag_c: Color = u.get("pouch", Color(0.44, 0.4, 0.27))
+		k.rbox(bag_c, Vector3(-0.21, -0.03, -0.075), Vector3(0.075, 0.15, 0.135), Transform3D.IDENTITY, 0.45, 0.9, 10)
+		k.rbox(bag_c * 0.9, Vector3(-0.247, 0.01, -0.075), Vector3(0.012, 0.07, 0.138), Transform3D.IDENTITY, 0.4, 0.7, 8)
+		k.rbox(LEATHER, Vector3(-0.252, -0.005, -0.075), Vector3(0.005, 0.05, 0.014), Transform3D.IDENTITY, 0.3, 0.85, 6)
+		k.sweep(bag_c * 0.85, PackedVector3Array([
+			Vector3(-0.2, 0.04, -0.09), Vector3(-0.14, 0.2, -0.14), Vector3(0.05, 0.42, -0.13), Vector3(0.16, 0.5, -0.03),
+			Vector3(0.15, 0.45, 0.13), Vector3(0.0, 0.25, 0.155), Vector3(-0.15, 0.08, 0.13),
+		]), 0.013, 0.003, Vector3.UP, Transform3D.IDENTITY, 6, 4.0)
 
 
 static func _ring_path(center: Vector3, r: float, normal: Vector3, n: int) -> PackedVector3Array:
@@ -559,7 +711,7 @@ static func _head(k: MeshKit, u: Dictionary, faction: int) -> void:
 				var t := float(i) / 4.0
 				brow.append(_face_at((0.016 + 0.036 * t) * side, 0.115 + 0.006 * sin(t * PI) - 0.004 * t, 0.003))
 				brow_s.append(lerpf(1.0, 0.55, t))
-			k.sweep(HAIR[faction], brow, 0.0035, 0.0045, Vector3.UP, Transform3D.IDENTITY, 6, 2.0, false, 0.9, brow_s)
+			k.sweep(u.get("hair", HAIR[faction]), brow, 0.0035, 0.0045, Vector3.UP, Transform3D.IDENTITY, 6, 2.0, false, 0.9, brow_s)
 		else:
 			k.ellipsoid(EYE, eye + Vector3(0.0, 0.0, -0.002), Vector3(0.011, 0.007, 0.006), Transform3D.IDENTITY, 6, 3)
 
@@ -599,69 +751,130 @@ static func _head(k: MeshKit, u: Dictionary, faction: int) -> void:
 				hring.append(_head_point(th, lerpf(0.17, bottom, v), 0.0032))
 			hair.append(hring)
 			htones.append(lerpf(1.0, 0.8, v))
-		k.grid(HAIR[faction], hair, htones, Transform3D.IDENTITY, false, false, false, false)
+		k.grid(u.get("hair", HAIR[faction]), hair, htones, Transform3D.IDENTITY, false, false, false, true)  # Ringe von oben nach unten: Wicklung umkehren
 
-	if faction == 0:
-		_helmet_m35(k, u["helmet"])
-	else:
-		_helmet_ssh40(k, u["helmet"])
+	var headgear: StringName = u.get("headgear", &"m35" if faction == 0 else &"ssh40")
+	if headgear == &"cap_m43" or headgear == &"pilotka":
+		# Kurzes Haar auf dem Schädel, unter der Mütze und an den Schläfen sichtbar
+		var hn := k.seg(28, 10)
+		var hrc := k.seg(8, 4)
+		var top_hair: Array[PackedVector3Array] = []
+		var top_tones := PackedFloat32Array()
+		for j in hrc + 1:
+			var v := float(j) / float(hrc)
+			var hring := PackedVector3Array()
+			for i in hn:
+				var th := -PI / 2.0 + TAU * float(i) / float(hn)
+				var front := smoothstep(0.2, 0.9, -sin(th))
+				var bottom := lerpf(0.15, 0.158, front)
+				var y := lerpf(HEAD_CY + HEAD_RY * 0.999, bottom, sqrt(v))
+				var hp := _head_point(th, y)
+				hring.append(hp + (hp - Vector3(0.0, HEAD_CY, 0.0)).normalized() * 0.0045)
+			top_hair.append(hring)
+			top_tones.append(lerpf(1.0, 0.85, v))
+		k.grid(u.get("hair", HAIR[faction]), top_hair, top_tones, Transform3D.IDENTITY, true, false, false, true)
+	match headgear:
+		&"m35":
+			_helmet_m35(k, u["helmet"], u.get("helmet_band", false))
+			if u.get("helmet_foliage", false):
+				_foliage(k, func(th: float) -> Vector3: return M35_OFFSET + _m35_point(th, 0.57), 10)
+		&"m38": _helmet_m38(k, u["helmet"], u.get("helmet_band", false), u.get("helmet_foliage", false))
+		&"cap_m43": _cap_m43(k, u.get("cap", Color(0.38, 0.41, 0.34)))
+		&"pilotka": _pilotka(k, u.get("cap", Color(0.56, 0.52, 0.38)))
+		_: _helmet_ssh40(k, u["helmet"])
 
 
-## Stahlhelm M35: hohe Glocke, Schirm vorne, ausgestellter Nackenschutz, Bördelrand.
-static func _helmet_m35(k: MeshKit, c: Color) -> void:
-	var segs := k.seg(44, 12)
-	var rc := k.seg(18, 7)
+## Stahlhelm M35/M40 (Überarbeitung 22.12.2026, nach Vorlagen des Nutzers): hohe, an den
+## Seiten fast senkrechte Glocke, darunter ein deutlicher Knick, ab dem der Schirm ausstellt.
+## Vorne kurzer, schräg nach unten zeigender Schirm auf Brauenhöhe (die Augen bleiben
+## sichtbar), an den Seiten fällt der Rand über die Ohren, hinten ein weit ausgestellter
+## Nackenschutz. Dazu Bördelrand, Lüftungsniete, Futterniete, Kinnriemen und auf Wunsch
+## ein Tarnband ([param band]).
+static func _helmet_m35(k: MeshKit, c: Color, band := false) -> void:
+	var segs := k.seg(48, 12)
+	var rc := k.seg(22, 8)
 	var outer: Array[PackedVector3Array] = []
 	var inner: Array[PackedVector3Array] = []
 	var tones := PackedFloat32Array()
-	var cy := 0.135
-	var xf := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.004, 0.008))
+	var xf := Transform3D(Basis.IDENTITY, M35_OFFSET)
 	for j in rc + 1:
 		var v := float(j) / float(rc)
 		var ring := PackedVector3Array()
 		var ring_in := PackedVector3Array()
 		for i in segs:
 			var th := TAU * float(i) / float(segs)
-			var front := maxf(0.0, -sin(th))  # 1 vorne (-Z)
-			var back := maxf(0.0, sin(th))
-			var p: Vector3
-			if v <= 0.7:
-				var a := v / 0.7 * PI / 2.0
-				var r := 0.128 * sin(a)
-				p = Vector3(cos(th) * r, cy + 0.11 * cos(a), sin(th) * r * 1.08)
-			else:
-				var t := (v - 0.7) / 0.3
-				var flare := t * t
-				var r_rim := lerpf(0.128, lerpf(0.158, 0.148, front) + 0.012 * back, flare)
-				var y_rim := lerpf(cy, cy - lerpf(0.075, 0.04, front) - 0.02 * back, t)
-				p = Vector3(cos(th) * r_rim, y_rim, sin(th) * r_rim * 1.08)
+			var p := _m35_point(th, v)
 			ring.append(p)
-			ring_in.append(Vector3(p.x * 0.93, p.y - 0.006, p.z * 0.93))
+			var radial := Vector3(p.x, 0.0, p.z).normalized()
+			ring_in.append(p - radial * 0.0045 + Vector3(0.0, -0.002, 0.0))
 		outer.append(ring)
 		inner.append(ring_in)
-		tones.append(lerpf(1.0, 0.75, v))
+		# Knick als dunklere Linie, Schirm etwas heller als die Glocke
+		var kn := 1.0 - 0.22 * _g(v - M35_KNICK, 0.0, 0.05, 1.0)
+		tones.append(lerpf(1.0, 0.82, v) * kn)
 	# Ringe laufen von oben nach unten, deshalb umgekehrte Reihenfolge der Dreiecke
 	k.grid(c, outer, tones, xf, true, false, false, true)
 	# Innenseite, damit der Rand von unten nicht hohl wirkt
-	var start := int(round(rc * 0.55))
-	k.grid(c * 0.6, inner.slice(start), tones.slice(start), xf)
+	var start := int(round(rc * 0.5))
+	k.grid(c * 0.55, inner.slice(start), tones.slice(start), xf)
 	# Bördelrand
 	var lip := PackedVector3Array()
 	for p in outer[rc]:
-		lip.append(Vector3(p.x * 0.985, p.y + 0.001, p.z * 0.985))
-	k.sweep(c * 0.85, lip, 0.0032, 0.0032, Vector3.UP, xf, 6, 2.0, true)
-	# Lüftungsniete, Halteniete des Futters und Kinnriemen
+		var radial := Vector3(p.x, 0.0, p.z).normalized()
+		lip.append(p - radial * 0.0018 + Vector3(0.0, 0.0008, 0.0))
+	k.sweep(c * 0.85, lip, 0.003, 0.003, Vector3.UP, xf, 6, 2.0, true)
+	# Lüftungsniete hoch an den Seiten, Futterniete an den Seiten und hinten im Schirm
 	for side: float in [-1.0, 1.0]:
-		k.ellipsoid(c * 0.7, Vector3(0.124 * side, 0.171, 0.0), Vector3(0.004, 0.009, 0.009), Transform3D.IDENTITY, 8, 4)
+		var th := 0.0 if side > 0.0 else PI
+		var vent := xf * _m35_point(th - 0.08 * side, 0.5)
+		k.ellipsoid(c * 0.72, vent, Vector3(0.004, 0.0085, 0.0085), Transform3D.IDENTITY, 8, 4)
 		if k.fine:
-			k.ellipsoid(c * 0.5, Vector3(0.127 * side, 0.171, 0.0), Vector3(0.002, 0.004, 0.004), Transform3D.IDENTITY, 6, 3)
-			k.ellipsoid(c * 0.75, Vector3(0.137 * side, 0.099, 0.06), Vector3(0.004, 0.006, 0.006), Transform3D.IDENTITY, 6, 3)
+			k.ellipsoid(c * 0.45, vent + Vector3(0.003 * side, 0.0, 0.0), Vector3(0.0018, 0.0038, 0.0038), Transform3D.IDENTITY, 6, 3)
+			k.ellipsoid(c * 0.75, xf * _m35_point(th, M35_KNICK + 0.07) + Vector3(0.002 * side, 0.0, 0.0),
+					Vector3(0.003, 0.0055, 0.0055), Transform3D.IDENTITY, 6, 3)
+		var anchor := xf * _m35_point(th, M35_KNICK + 0.07) - Vector3(0.01 * side, 0.0, 0.0)
 		k.sweep(LEATHER, PackedVector3Array([
-			Vector3(0.105 * side, 0.1, 0.0), Vector3(0.09 * side, 0.03, -0.028), Vector3(0.06 * side, -0.015, -0.055),
-			Vector3(0.025 * side, -0.03, -0.068), Vector3(0.0, -0.032, -0.07),
-		]), 0.008, 0.002, Vector3.UP, Transform3D.IDENTITY, 6, 4.0)
+			anchor, Vector3(0.094 * side, 0.03, -0.022), Vector3(0.068 * side, -0.012, -0.05),
+			Vector3(0.03 * side, -0.03, -0.066), Vector3(0.0, -0.033, -0.07),
+		]), 0.007, 0.002, Vector3.UP, Transform3D.IDENTITY, 6, 4.0)
 	if k.fine:
-		k.rbox(Color(0.3, 0.3, 0.28), Vector3(0.042, -0.024, -0.064), Vector3(0.012, 0.01, 0.004), Transform3D(Basis(Vector3.UP, 0.6), Vector3.ZERO), 0.3, 1.0, 8)
+		k.ellipsoid(c * 0.75, xf * _m35_point(PI / 2.0, M35_KNICK + 0.06) + Vector3(0.0, 0.0, 0.002),
+				Vector3(0.0055, 0.0055, 0.003), Transform3D.IDENTITY, 6, 3)
+		k.rbox(Color(0.3, 0.3, 0.28), Vector3(0.042, -0.026, -0.064), Vector3(0.012, 0.01, 0.004), Transform3D(Basis(Vector3.UP, 0.6), Vector3.ZERO), 0.3, 1.0, 8)
+	if band:
+		# Tarnband (Gummiband für Zweige und Gras) um die Glocke
+		var ring := PackedVector3Array()
+		for i in segs:
+			var p := _m35_point(TAU * float(i) / float(segs), 0.57)
+			var radial := Vector3(p.x, 0.0, p.z).normalized()
+			ring.append(xf * (p + radial * 0.002))
+		k.sweep(Color(0.11, 0.11, 0.09), ring, 0.0032, 0.009, Vector3.UP, Transform3D.IDENTITY, 6, 3.0, true, 0.85)
+
+
+## Punkt auf der Außenhaut des M35 (Helmraum, vor [constant M35_OFFSET]):
+## th = Winkel um die Hochachse (-PI/2 vorne, 0 rechts, PI/2 hinten),
+## v = 0 Scheitel .. [constant M35_KNICK] Knick .. 1 Schirmrand.
+static func _m35_point(th: float, v: float) -> Vector3:
+	var fz := -sin(th)
+	var wf := smoothstep(0.3, 0.95, fz)      # vorne
+	var wb := smoothstep(0.2, 0.95, -fz)     # hinten
+	var rx := 0.11
+	var rz := lerpf(0.118, 0.124, smoothstep(0.0, 1.0, -fz * 0.5 + 0.5))
+	var y_knick := 0.126 + 0.016 * wf + 0.004 * wb
+	var dir := Vector2(cos(th) * rx, sin(th) * rz)
+	if v <= M35_KNICK:
+		# Glocke: Superellipse im Längsschnitt, damit die Seiten steil abfallen
+		var a := v / M35_KNICK * PI / 2.0
+		var s := pow(sin(a), 2.0 / 2.6)
+		var h := pow(cos(a), 2.0 / 2.6)
+		return Vector3(dir.x * s, y_knick + (M35_TOP - y_knick) * h, dir.y * s)
+	# Schirm: vom Knick aus erst senkrecht, dann immer stärker nach außen
+	var t := (v - M35_KNICK) / (1.0 - M35_KNICK)
+	var drop := lerpf(lerpf(0.052, 0.016, wf), 0.066, wb)
+	var out := lerpf(lerpf(0.017, 0.026, wf), 0.033, wb)
+	var radial := Vector2(cos(th), sin(th))
+	var flare := out * pow(t, 1.8)
+	return Vector3(dir.x + radial.x * flare, y_knick - drop * t, dir.y + radial.y * flare)
 
 
 ## Helm SSch-40: runde Glocke mit schmaler, fast gleich hoher Krempe und sechs Nieten.
@@ -717,12 +930,263 @@ static func _helmet_ssh40(k: MeshKit, c: Color) -> void:
 		]), 0.008, 0.002, Vector3.UP, Transform3D.IDENTITY, 6, 4.0)
 
 
+# ---------------------------------------------------------------- Tarnmuster
+
+## Tarnmuster (22.12.2026) als Vertex-Farben: [Grundton, Flecken 1, Flecken 2].
+## 0 = Splittertarn, 1 = Sumpftarn (Knochensack der Fallschirmjäger), 2 = dunkler
+## Helmbezug. Der Grundton dient zugleich als Erkennungsfarbe für [member MeshKit.paint].
+const CAMO := [
+	[Color(0.5, 0.49, 0.37), Color(0.3, 0.36, 0.22), Color(0.42, 0.31, 0.2)],
+	[Color(0.53, 0.5, 0.36), Color(0.35, 0.39, 0.24), Color(0.45, 0.35, 0.23)],
+	[Color(0.44, 0.41, 0.28), Color(0.28, 0.32, 0.19), Color(0.37, 0.28, 0.18)],
+]
+
+
+## Farbe des Tarnmusters [param scheme] an der Stelle p (Raum des Teils): zwei
+## Rauschfelder, scharf abgeschnitten, damit Flecken und keine Verläufe entstehen.
+## Splittertarn ist waagerecht gestreckt (eckigere, schräge Splitter).
+static func camo_color(p: Vector3, scheme: int) -> Color:
+	var pal: Array = CAMO[clampi(scheme, 0, CAMO.size() - 1)]
+	var q := p * Vector3(13.0, 20.0, 13.0) if scheme == 0 else p * 16.0
+	var a := _vnoise(q + Vector3(1.3 * scheme, 0.0, 0.0))
+	var b := _vnoise(q * 1.2 + Vector3(7.3, 1.7, 2.9))
+	if a > 0.6:
+		return pal[1]
+	if b > 0.63:
+		return pal[2]
+	return pal[0]
+
+
+## Werte-Rauschen 0..1 auf einem ganzzahligen Gitter, weich interpoliert.
+static func _vnoise(p: Vector3) -> float:
+	var i := p.floor()
+	var f := p - i
+	f = f * f * (Vector3.ONE * 3.0 - f * 2.0)
+	var r := 0.0
+	for c in 8:
+		var o := Vector3(c & 1, (c >> 1) & 1, (c >> 2) & 1)
+		var w := (f.x if o.x > 0.0 else 1.0 - f.x) * (f.y if o.y > 0.0 else 1.0 - f.y) * (f.z if o.z > 0.0 else 1.0 - f.z)
+		var h := i + o
+		r += w * fposmod(sin(h.dot(Vector3(127.1, 311.7, 74.7))) * 43758.5453, 1.0)
+	return r
+
+
+## Meldet die Tarnmuster eines Teils bei [param k] an: Rock und Ärmel ([code]u["camo"][/code])
+## und Helmbezug ([code]u["helmet_camo"][/code]).
+static func _setup_paint(k: MeshKit, u: Dictionary) -> void:
+	var camo: int = u.get("camo", -1)
+	if camo >= 0 and u.has("tunic"):
+		k.paint[(u["tunic"] as Color).to_html()] = func(p: Vector3) -> Color: return camo_color(p, camo)
+	var hc: int = u.get("helmet_camo", -1)
+	if hc >= 0 and u.has("helmet"):
+		k.paint[(u["helmet"] as Color).to_html()] = func(p: Vector3) -> Color: return camo_color(p * 1.6, hc)
+
+
+# ---------------------------------------------------------------- Fallschirmjäger
+
+## Blaugrau der Fliegerbluse (Kragen unter dem Knochensack).
+const FLIEGERBLUSE := Color(0.38, 0.4, 0.42)
+
+
+## Knochensack der Fallschirmjäger: weiter Tarnkittel mit Beinansätzen über der Hüfte,
+## Reißverschlussleiste, zwei schräge Brust- und zwei Bauchtaschen, Kragen der Fliegerbluse.
+static func _fj_smock(k: MeshKit, u: Dictionary) -> void:
+	var smock: Color = u["tunic"]
+	k.tube(smock, [
+		[-0.25, 0.165, 0.128, 0.0, 0.7], [-0.235, 0.178, 0.137, 0.0, 0.85], [-0.17, 0.188, 0.142, 0.0, 0.95],
+		[-0.11, 0.191, 0.141, 0.0, 1.0], [-0.07, 0.186, 0.136, 0.0, 0.95],
+	], Transform3D.IDENTITY, 28, 2.4, false, false)
+	# Koppelschloss der Luftwaffe
+	k.rbox(Color(0.32, 0.33, 0.32), Vector3(0.0, 0.063, -0.139), Vector3(0.06, 0.05, 0.012), Transform3D.IDENTITY, 0.3, 1.0, 10)
+	# Reißverschlussleiste von der Brust bis zum Saum
+	k.rbox(smock, Vector3(0.0, 0.25, -0.132), Vector3(0.026, 0.5, 0.006), Transform3D.IDENTITY, 0.3, 0.75, 8)
+	for side: float in [-1.0, 1.0]:
+		# Schräge Brusttaschen mit Reißverschluss
+		var chest := Transform3D(Basis(Vector3.FORWARD, 0.35 * side), Vector3(0.09 * side, 0.37, -0.13))
+		k.rbox(smock, Vector3.ZERO, Vector3(0.085, 0.07, 0.012), chest, 0.2, 0.85, 8)
+		k.rbox(Color(0.22, 0.22, 0.2), Vector3(0.0, 0.03, -0.007), Vector3(0.075, 0.004, 0.003), chest, 0.3, 0.9, 6)
+		# Bauchtaschen unter dem Koppel
+		var low := Transform3D(Basis(Vector3.UP, 0.25 * side), Vector3(0.115 * side, -0.07, -0.14))
+		k.rbox(smock, Vector3.ZERO, Vector3(0.09, 0.09, 0.014), low, 0.2, 0.85, 8)
+		k.rbox(smock, Vector3(0.0, 0.04, -0.006), Vector3(0.095, 0.022, 0.01), low, 0.2, 0.7, 8)
+	# Kragen der Fliegerbluse über dem Kittel
+	for side: float in [-1.0, 1.0]:
+		k.rbox(FLIEGERBLUSE, Vector3.ZERO, Vector3(0.045, 0.032, 0.008),
+				Transform3D(Basis(Vector3.UP, -0.6 * side) * Basis(Vector3.RIGHT, 0.5), Vector3(0.042 * side, 0.515, -0.066)), 0.3, 0.9, 8)
+
+
+## Bandelier der Fallschirmjäger: Riemen um den Nacken, je Seite sechs Patronentaschen
+## von der Schulter bis zum Koppel.
+static func _fj_bandolier(k: MeshKit, c: Color) -> void:
+	for side: float in [-1.0, 1.0]:
+		var top := Vector3(0.085 * side, 0.47, -0.118)
+		var bottom := Vector3(0.065 * side, 0.12, -0.148)
+		k.sweep(c, PackedVector3Array([Vector3(0.0, 0.53, 0.06), Vector3(0.06 * side, 0.52, -0.02), top, bottom]),
+			0.016, 0.004, Vector3.UP, Transform3D.IDENTITY, 6, 4.0)
+		for i in 6:
+			var t := (float(i) + 0.5) / 6.0
+			var p := top.lerp(bottom, t) + Vector3(0.0, 0.0, -0.012 - 0.004 * sin(t * PI))
+			k.rbox(c, p, Vector3(0.04, 0.05, 0.022), Transform3D.IDENTITY, 0.35, 0.92 if i % 2 == 0 else 0.82, 8)
+			if k.fine:
+				k.rbox(c * 0.85, p + Vector3(0.0, 0.02, -0.011), Vector3(0.042, 0.012, 0.004), Transform3D.IDENTITY, 0.3, 0.8, 6)
+
+
+## Fallschirmschützenhelm M38: runde, tiefe Glocke ohne ausgestellten Schirm, Rand rundum
+## fast gleich hoch über den Ohren, Y-Kinnriemen. Mit Tarnbezug ([code]u["helmet_camo"][/code]),
+## Netz und Laub ([param foliage]).
+static func _helmet_m38(k: MeshKit, c: Color, band: bool, foliage: bool) -> void:
+	var segs := k.seg(44, 12)
+	var rc := k.seg(18, 7)
+	var outer: Array[PackedVector3Array] = []
+	var tones := PackedFloat32Array()
+	var xf := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.004))
+	for j in rc + 1:
+		var v := float(j) / float(rc)
+		var ring := PackedVector3Array()
+		for i in segs:
+			ring.append(_m38_point(TAU * float(i) / float(segs), v))
+		outer.append(ring)
+		tones.append(lerpf(1.0, 0.8, v))
+	k.grid(c, outer, tones, xf, true, false, false, true)
+	var inner: Array[PackedVector3Array] = []
+	for j in range(int(rc * 0.6), rc + 1):
+		var ring_in := PackedVector3Array()
+		for p in outer[j]:
+			var radial := Vector3(p.x, 0.0, p.z).normalized()
+			ring_in.append(p - radial * 0.004)
+		inner.append(ring_in)
+	k.grid(c * 0.55, inner, tones.slice(int(rc * 0.6)), xf)
+	var lip := PackedVector3Array()
+	for p in outer[rc]:
+		lip.append(p + Vector3(0.0, 0.001, 0.0))
+	k.sweep(c * 0.8, lip, 0.0035, 0.0035, Vector3.UP, xf, 6, 2.0, true)
+	# Y-Kinnriemen: vor und hinter dem Ohr, unter dem Ohr vereint
+	for side: float in [-1.0, 1.0]:
+		var th := 0.0 if side > 0.0 else PI
+		var front := xf * _m38_point(th - 0.45 * side, 0.92) - Vector3(0.006 * side, 0.0, 0.0)
+		var back := xf * _m38_point(th + 0.5 * side, 0.92) - Vector3(0.006 * side, 0.0, 0.0)
+		var join := Vector3(0.096 * side, 0.03, 0.005)
+		k.sweep(LEATHER, PackedVector3Array([front, join]), 0.006, 0.002, Vector3.UP, Transform3D.IDENTITY, 4, 4.0)
+		k.sweep(LEATHER, PackedVector3Array([back, join]), 0.006, 0.002, Vector3.UP, Transform3D.IDENTITY, 4, 4.0)
+		k.sweep(LEATHER, PackedVector3Array([join, Vector3(0.07 * side, -0.012, -0.045), Vector3(0.03 * side, -0.03, -0.064), Vector3(0.0, -0.033, -0.068)]),
+			0.007, 0.002, Vector3.UP, Transform3D.IDENTITY, 4, 4.0)
+	if band:
+		_helmet_band(k, func(th: float) -> Vector3: return xf * _m38_point(th, 0.55), segs)
+	if foliage:
+		_foliage(k, func(th: float) -> Vector3: return xf * _m38_point(th, 0.5), 11)
+
+
+## Punkt auf dem M38 (wie [method _m35_point], aber ohne Knick und ohne Schirm): bis
+## v 0.8 die Glocke, darunter fast senkrecht bis zum Rand, der vorne höher liegt.
+static func _m38_point(th: float, v: float) -> Vector3:
+	var fz := -sin(th)
+	var wf := smoothstep(0.3, 0.95, fz)
+	var wb := smoothstep(0.3, 0.95, -fz)
+	var rx := 0.108
+	var rz := lerpf(0.116, 0.12, smoothstep(0.0, 1.0, -fz * 0.5 + 0.5))
+	var y_base := 0.135
+	var top := 0.242
+	if v < 0.8:
+		var a := v / 0.8 * PI / 2.0
+		var s := pow(sin(a), 2.0 / 2.3)
+		var h := pow(cos(a), 2.0 / 2.3)
+		return Vector3(cos(th) * rx * s, y_base + (top - y_base) * h, sin(th) * rz * s)
+	var t := (v - 0.8) / 0.2
+	var rim := minf(0.082 + 0.05 * wf + 0.004 * wb, y_base - 0.004)
+	var flare := 0.006 * t * t
+	return Vector3(cos(th) * (rx + flare), lerpf(y_base, rim, t), sin(th) * (rz + flare))
+
+
+## Tarnband rund um eine Helmglocke; [param at] liefert den Punkt für den Winkel th.
+static func _helmet_band(k: MeshKit, at: Callable, segs: int) -> void:
+	var ring := PackedVector3Array()
+	for i in segs:
+		var p: Vector3 = at.call(TAU * float(i) / float(segs))
+		var radial := Vector3(p.x, 0.0, p.z - 0.004).normalized()
+		ring.append(p + radial * 0.002)
+	k.sweep(Color(0.11, 0.11, 0.09), ring, 0.0032, 0.009, Vector3.UP, Transform3D.IDENTITY, 6, 3.0, true, 0.85)
+
+
+## Laub und Gras im Helmband: flache Büschel rund um die Glocke.
+static func _foliage(k: MeshKit, at: Callable, n: int) -> void:
+	var greens := [Color(0.3, 0.36, 0.18), Color(0.38, 0.4, 0.22), Color(0.26, 0.3, 0.16)]
+	for i in n:
+		var th := TAU * (float(i) + 0.37 * float(i % 3)) / float(n)
+		var p: Vector3 = at.call(th)
+		var radial := Vector3(p.x, 0.0, p.z).normalized()
+		var basis := Basis(Vector3.UP, -th + PI / 2.0) * Basis(Vector3.RIGHT, -0.5 - 0.25 * float(i % 2))
+		k.ellipsoid(greens[i % 3], p + radial * 0.012 + Vector3(0.0, 0.012, 0.0), Vector3(0.018, 0.04, 0.006),
+				Transform3D(basis, Vector3.ZERO), 6, 4, 0.9)
+
+
+# ---------------------------------------------------------------- Mützen
+
+## Einheitsfeldmütze M43: Mützenkopf mit flachem Deckel, umgeschlagener Schirmmützen-Rand
+## (Klappe) mit zwei Knöpfen, kurzer Stoffschirm, Adler und Kokarde.
+static func _cap_m43(k: MeshKit, c: Color) -> void:
+	var xf := Transform3D(Basis(Vector3.FORWARD, -0.05) * Basis(Vector3.RIGHT, -0.09), Vector3(0.0, -0.004, 0.006))
+	var rx := 0.097
+	var rz := 0.111
+	# Mützenkopf: vorne niedriger, Deckel etwas größer als der Bund
+	k.tube(c, [
+		[0.138, rx, rz, 0.0, 0.75], [0.168, rx * 1.0, rz * 1.0, 0.0, 0.9], [0.195, rx * 1.03, rz * 1.04, 0.004, 1.0],
+		[0.214, rx * 1.05, rz * 1.06, 0.006, 1.0], [0.221, rx * 0.97, rz * 0.98, 0.006, 0.95], [0.224, rx * 0.6, rz * 0.62, 0.006, 0.95],
+		[0.2245, rx * 0.02, rz * 0.02, 0.006, 0.95],
+	], xf, 32, 2.3, false, false)
+	# Klappe: etwas dicker, dunkler, vorne mit zwei Knöpfen
+	k.tube(c, [[0.135, rx * 1.035, rz * 1.035, 0.0, 0.6], [0.14, rx * 1.05, rz * 1.05, 0.0, 0.7],
+			[0.172, rx * 1.045, rz * 1.045, 0.0, 0.72], [0.176, rx * 1.02, rz * 1.02, 0.0, 0.6]], xf, 32, 2.3, false, false)
+	for side: float in [-1.0, 1.0]:
+		k.ellipsoid(Color(0.24, 0.25, 0.23), Vector3(0.012 * side, 0.158, -rz * 1.05 - 0.002), Vector3(0.006, 0.006, 0.003), xf, 6, 3)
+	# Schirm: flache Platte vorne, nach unten geneigt (oben und unten je eine Fläche)
+	var n := k.seg(12, 5)
+	var inner := PackedVector3Array()
+	var outer := PackedVector3Array()
+	for i in n:
+		var th := -PI / 2.0 + lerpf(-0.95, 0.95, float(i) / float(n - 1))
+		var base := Vector3(cos(th) * rx * 1.05, 0.138, sin(th) * rz * 1.05)
+		var reach := 0.058 * pow(maxf(cos(th + PI / 2.0), 0.0), 1.3)
+		inner.append(base)
+		outer.append(base + Vector3(cos(th), 0.0, sin(th)) * reach + Vector3(0.0, -0.018 * reach / 0.058, 0.0))
+	var top: Array[PackedVector3Array] = [inner, outer]
+	k.grid(c * 0.9, top, PackedFloat32Array([0.8, 0.9]), xf, false, false, false, true)
+	var under: Array[PackedVector3Array] = [inner, outer]
+	k.grid(c * 0.6, under, PackedFloat32Array([0.6, 0.7]), xf * Transform3D(Basis.IDENTITY, Vector3(0.0, -0.003, 0.0)), false)
+	# Adler und Kokarde
+	k.ellipsoid(Color(0.55, 0.55, 0.5), Vector3(0.0, 0.198, -rz * 1.04 - 0.002), Vector3(0.018, 0.006, 0.003), xf, 8, 3)
+	k.ellipsoid(Color(0.5, 0.45, 0.4), Vector3(0.0, 0.184, -rz * 1.03 - 0.002), Vector3(0.007, 0.007, 0.003), xf, 8, 3)
+
+
+## Pilotka der Roten Armee: Schiffchen mit umgeschlagenem Rand, oben zu einem Grat
+## zusammenlaufend, vorne und hinten etwas höher, leicht nach rechts geneigt, roter Stern.
+static func _pilotka(k: MeshKit, c: Color) -> void:
+	var xf := Transform3D(Basis(Vector3.FORWARD, 0.06), Vector3(0.003, 0.0, 0.004))
+	var segs := k.seg(32, 12)
+	var rc := k.seg(7, 4)
+	var rings: Array[PackedVector3Array] = []
+	var tones := PackedFloat32Array()
+	for j in rc + 1:
+		var t := float(j) / float(rc)
+		var ring := PackedVector3Array()
+		var flap := 1.035 if t < 0.4 else 1.0
+		for i in segs:
+			var th := TAU * float(i) / float(segs)
+			var fb := pow(absf(sin(th)), 4.0)
+			var y := 0.142 + 0.014 * fb + (0.085 + 0.01 * fb) * t
+			ring.append(Vector3(cos(th) * 0.098 * lerpf(1.0, 0.06, t * t * t) * flap, y, sin(th) * 0.116 * lerpf(1.0, 0.94, t) * flap))
+		rings.append(ring)
+		tones.append(0.72 if t < 0.4 else lerpf(1.0, 0.9, t))
+	k.grid(c, rings, tones, xf, true, false, true, false)
+	k.ellipsoid(Color(0.6, 0.1, 0.08), Vector3(0.0, 0.168, -0.123), Vector3(0.011, 0.011, 0.003), xf, 5, 3)
+
+
 # ---------------------------------------------------------------- Beine und Arme
 
 static func _thigh(k: MeshKit, u: Dictionary, faction: int) -> void:
 	var trousers: Color = u["trousers"]
 	# Sowjetische Hose (Scharowary) weit über dem Oberschenkel, deutsche gerade geschnitten
-	var flare := 1.0 if faction == 1 else 0.0
+	var fj: bool = u.get("style", &"line") == &"fj"
+	var flare := 1.0 if faction == 1 or fj else 0.0
 	k.tube(trousers, [
 		[0.075, 0.072, 0.082, 0.0, 0.75],
 		[0.035, 0.084, 0.092, 0.0, 0.88],
@@ -739,12 +1203,43 @@ static func _thigh(k: MeshKit, u: Dictionary, faction: int) -> void:
 	], Transform3D.IDENTITY, 24)
 	# Knie
 	k.ellipsoid(trousers, Vector3(0.0, -0.46, -0.004), Vector3(0.05, 0.052, 0.054), Transform3D.IDENTITY, 16, 8, 0.9)
+	if fj:
+		# Sprunghose: aufgesetzte Tasche mit Patte vorne am Oberschenkel
+		var pocket := Transform3D(Basis(Vector3.RIGHT, -0.06), Vector3(0.0, -0.17, -0.094))
+		k.rbox(trousers, Vector3.ZERO, Vector3(0.085, 0.11, 0.014), pocket, 0.2, 0.85, 8)
+		k.rbox(trousers, Vector3(0.0, 0.05, -0.006), Vector3(0.09, 0.024, 0.01), pocket, 0.2, 0.7, 8)
 
 
 static func _shin(k: MeshKit, u: Dictionary, faction: int) -> void:
 	var boots: Color = u["boots"]
-	if faction == 0:
-		# Hose, darüber Marschstiefel bis unters Knie mit Schaftfalten
+	var style: String = u.get("boot_style", "march" if faction == 0 else "puttees")
+	if u.get("gaiters", false):
+		style = "gaiters"
+	if style == "jump":
+		# Fallschirmjäger: weite Hose über seitlich geschnürte Springerstiefel gebauscht
+		k.tube(u["trousers"], [[0.03, 0.058, 0.062], [-0.2, 0.064, 0.068, 0.004], [-0.27, 0.07, 0.073, 0.004, 0.9],
+				[-0.3, 0.064, 0.067, 0.002, 0.75], [-0.31, 0.05, 0.054]], Transform3D.IDENTITY, 22)
+		k.tube(boots, [[-0.29, 0.05, 0.054, 0.0, 0.75], [-0.3, 0.052, 0.056, 0.0, 0.95], [-0.37, 0.049, 0.054, 0.0, 1.0],
+				[-0.4, 0.051, 0.058, -0.005, 0.85]], Transform3D.IDENTITY, 22)
+		if k.fine:
+			for i in 4:
+				k.rbox(Color(0.08, 0.06, 0.05), Vector3(0.051, -0.305 - 0.022 * i, 0.0), Vector3(0.004, 0.005, 0.03), Transform3D.IDENTITY, 0.3, 0.9, 6)
+	elif style == "gaiters":
+		# Spätere Ausführung: Hose in kurze Segeltuchgamaschen gesteckt, Schnürschuhe
+		var gaiter: Color = u.get("gaiter_color", Color(0.36, 0.35, 0.28))
+		k.tube(u["trousers"], [[0.03, 0.058, 0.062], [-0.17, 0.062, 0.066, 0.004], [-0.2, 0.064, 0.068, 0.004, 0.8], [-0.22, 0.05, 0.054]],
+				Transform3D.IDENTITY, 22)
+		k.tube(gaiter, [
+			[-0.2, 0.053, 0.057, 0.003, 0.7], [-0.21, 0.055, 0.059, 0.003, 0.95], [-0.29, 0.049, 0.054, 0.0, 1.0],
+			[-0.35, 0.047, 0.052, -0.002, 0.9], [-0.365, 0.049, 0.054, -0.002, 0.75],
+		], Transform3D.IDENTITY, 22)
+		for y: float in [-0.235, -0.3]:
+			k.tube(LEATHER, [[y, 0.056, 0.06, 0.002, 0.8], [y - 0.012, 0.055, 0.059, 0.002, 0.8]], Transform3D.IDENTITY, 18, 2.0, false, false)
+			if k.fine:
+				k.rbox(Color(0.3, 0.3, 0.28), Vector3(0.056, y - 0.006, 0.0), Vector3(0.006, 0.014, 0.012), Transform3D.IDENTITY, 0.3, 0.9, 6)
+		k.tube(boots, [[-0.35, 0.046, 0.051, 0.0, 0.8], [-0.37, 0.049, 0.054, 0.0, 1.0], [-0.4, 0.051, 0.058, -0.005, 0.85]], Transform3D.IDENTITY, 22)
+	elif style == "march":
+		# Hose, darüber Marschstiefel (oder sowjetische Kirsa-Stiefel) bis unters Knie mit Schaftfalten
 		k.tube(u["trousers"], [[0.03, 0.058, 0.062], [-0.06, 0.06, 0.064, 0.0, 0.8]], Transform3D.IDENTITY, 22)
 		k.tube(boots, [
 			[-0.04, 0.062, 0.066, 0.0, 0.6],
