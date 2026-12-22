@@ -14,3 +14,10 @@ extends RefCounted
 ## Flugrichtung der Granate, [param world] ein Knoten der Spielwelt (für
 ## Physikraum und Szenenbaum).
 @abstract func apply(point: Vector3, direction: Vector3, world: Node3D) -> void
+
+
+## Liefert [code]true[/code], wenn die Granate schon am Körper eines direkt
+## getroffenen Soldaten auslöst. Sonst (Panzergranate) fliegt sie durch ihn
+## hindurch weiter.
+func triggers_on_body() -> bool:
+	return false

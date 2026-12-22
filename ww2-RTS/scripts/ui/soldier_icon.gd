@@ -2,13 +2,14 @@ class_name SoldierIcon
 extends Control
 ## Kleines Icon über einem eigenständigen eigenen Soldaten (siehe
 ## [method Soldier.set_detached]): ein schmales Rechteck mit Punkt (Zeichen
-## für eine Einzelperson) und der Nummer seines Trupps, in Hellblau wie sein
-## Auswahlring.
+## für eine Einzelperson) und der Nummer seines Trupps, blass blau wie alle
+## Icons des Spielers ([method SquadIcon.side_color]).
 ##
 ## Das Trupp-Icon hängt über der Mitte der Soldaten, die Truppbefehlen
 ## folgen; eigenständige Soldaten wären darunter kaum zu finden. Dieses Icon
 ## macht sie sichtbar und auswählbar: Linksklick wählt nur diesen Soldaten,
-## Shift + Linksklick nimmt ihn dazu oder heraus. Ausgewählt leuchtet es auf.
+## Shift + Linksklick nimmt ihn dazu oder heraus. Ausgewählt bekommt es eine
+## weiße Umrandung.
 ##
 ## Liegt unter [constant TEXTURE] eine Grafik (Sache von "Graphics-Modelling"),
 ## wird sie statt der gezeichneten Form verwendet und nur eingefärbt.
@@ -17,10 +18,8 @@ extends Control
 const TEXTURE: String = "res://assets/ui/icons/soldier_detached.png"
 ## Größe des Icons in Pixeln.
 const ICON_SIZE: Vector2 = Vector2(26, 20)
-## Farbe im Ruhezustand (hellblau wie der Ring eigenständiger Soldaten).
-const COLOR_IDLE: Color = Color(0.55, 0.8, 1.0, 0.72)
-## Farbe, wenn der Soldat ausgewählt ist.
-const COLOR_SELECTED: Color = Color(0.75, 0.92, 1.0, 1.0)
+## Breite der weißen Umrandung in Pixeln, wenn der Soldat ausgewählt ist.
+const OUTLINE_SELECTED: float = 2.0
 ## Schriftgröße der Truppnummer.
 const FONT_SIZE: int = 11
 
@@ -56,6 +55,11 @@ func get_soldier() -> Soldier:
 	return _soldier
 
 
+## Liefert die Breite der weißen Umrandung (0 = nicht ausgewählt).
+func get_outline_width() -> float:
+	return OUTLINE_SELECTED if _selected else 0.0
+
+
 ## Setzt den Auswahlzustand und zeichnet neu, wenn er sich ändert.
 func set_selected(value: bool) -> void:
 	if value != _selected:
@@ -68,17 +72,17 @@ func place_at(screen_pos: Vector2) -> void:
 	position = (screen_pos - size / 2.0).round()
 
 
-## Zeichnet Form oder Grafik in der Farbe des Auswahlzustands.
+## Zeichnet Form oder Grafik in der Farbe der Seite und die Umrandung der Auswahl.
 func _draw() -> void:
-	var color := COLOR_SELECTED if _selected else COLOR_IDLE
+	var color := SquadIcon.side_color(false)
 	var rect := Rect2(Vector2.ZERO, size)
+	SquadIcon.draw_selection_outline(self, rect, get_outline_width())
 	if _texture:
 		draw_texture_rect(_texture, rect, false, color)
 		return
 	var inner := rect.grow(-2.0)
-	var width := 2.0 if _selected else 1.25
-	draw_rect(inner, Color(0.05, 0.1, 0.15, 0.45 if _selected else 0.3))
-	draw_rect(inner, color, false, width)
+	draw_rect(inner, Color(0.05, 0.1, 0.15, 0.45))
+	draw_rect(inner, color, false, 1.25)
 	draw_circle(Vector2(inner.position.x + 7.0, inner.get_center().y), 3.0, color)
 	if not _tag.is_empty():
 		var font := ThemeDB.fallback_font

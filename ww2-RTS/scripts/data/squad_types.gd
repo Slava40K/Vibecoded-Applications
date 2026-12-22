@@ -12,13 +12,14 @@ extends Object
 ## sind kleiner, aber in einem Bereich stärker.
 ##
 ## Vertrag mit Grafik und Audio: die Kennungen rifle, assault, mg, at,
-## sniper, pioneer, elite, recon bleiben stabil (Icons
+## sniper, pioneer, elite, recon, medic bleiben stabil (Icons
 ## res://assets/ui/icons/squad_<id>_friendly.png bzw. _hostile.png).
 ##
 ## Bedeutung der Werte:
 ## - name / short: Anzeigename und Kurzname für Knöpfe
 ## - cost: Kosten in Nachschubpunkten (aus der Truppbeschreibung)
 ## - grenades: Handgranaten je Soldat (Schützen 1, Sturm 3 laut Beschreibung)
+## - smoke: Rauchgranaten je Soldat (Sanitäter 2, sonst keine)
 ## - grenade_interval: kürzester Abstand (s) zwischen Würfen des Trupps
 ## - spotting: Faktor auf die eigene Entdeckungsreichweite
 ## - concealment: Faktor auf die Entfernung, auf die man selbst entdeckt wird
@@ -27,12 +28,14 @@ extends Object
 ## - can_build: Feldstellungen bauen, Hindernisse räumen
 
 ## Reihenfolge für Menüs (billig zu teuer, Elite zuletzt).
-const ORDER: Array[StringName] = [&"rifle", &"assault", &"recon", &"mg", &"sniper", &"pioneer", &"at", &"elite"]
+const ORDER: Array[StringName] = [&"rifle", &"medic", &"assault", &"recon", &"mg", &"sniper", &"pioneer", &"at", &"elite"]
 
 ## Rohdaten je Trupptyp.
 const _DATA: Dictionary = {
 	&"rifle": {"name": "Schützentrupp", "short": "Schützen", "cost": 100, "grenades": 1,
 		"description": "Standardinfanterie, vielseitig und robust (größter Trupp)."},
+	&"medic": {"name": "Sanitätstrupp", "short": "Sanitäter", "cost": 110, "grenades": 0, "smoke": 2,
+		"description": "Drei Sanitäter versorgen schwer Verwundete im Umkreis von 40 m von selbst; Rauchgranaten (F) nehmen dem Gegner die Sicht. Im Feuerkampf schwach."},
 	&"assault": {"name": "Sturmtrupp", "short": "Sturm", "cost": 120, "grenades": 3, "grenade_interval": 3.0,
 		"description": "Nah- und Häuserkampf mit Maschinenpistolen und vielen Granaten, schwach auf offenem Gelände."},
 	&"mg": {"name": "MG-Trupp", "short": "MG", "cost": 140, "grenades": 1,

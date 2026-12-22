@@ -79,8 +79,10 @@ static func _is_enemy_tank(shooter: Soldier, tank: Tank) -> bool:
 ## Liefert [code]true[/code], wenn [param shooter] freie Sicht auf [param tank]
 ## hat. Bäume und Zäune verdecken einen Panzer nicht ganz (wie bei
 ## [method Tank.has_line_of_fire]); ob sie das Geschoss abfangen, würfelt der
-## Schuss.
+## Schuss. Rauch nimmt die Sicht.
 func _can_see_tank(shooter: Soldier, tank: Tank) -> bool:
+	if LineOfSight.is_smoke_between(LineOfSight.eye_of(shooter), tank.get_aim_point()):
+		return false
 	var hit := _los.trace_between(LineOfSight.eye_of(shooter), tank.get_aim_point(),
 			LineOfSight.peek_radius_of(shooter), tank.get_bounding_radius())
 	return not hit.is_hit or hit.collider is Destructible

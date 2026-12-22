@@ -9,9 +9,10 @@ extends CharacterBody3D
 ## - [SoldierMotor]: Wegfindung und Bewegung zum Ziel
 ## - [SoldierPosture]: Haltung aus Spielervorgabe und Zustand
 ## - [CoverReservation]: Reservieren und Beziehen von Deckungsplätzen
-## - [SoldierHealth]: gesund, verwundet, gefallen
+## - [SoldierHealth]: gesund, leicht verwundet, schwer verwundet, gefallen
 ## - [SoldierCombat]: Ziel suchen, zielen, feuern, Niederhaltung
-## - [SoldierGrenadier]: Handgranaten werfen
+## - [SoldierGrenadier]: Hand- und Rauchgranaten werfen
+## - [SoldierMedic]: schwer Verwundete versorgen (nur Sanitäter)
 ## - [SoldierModel]: Aussehen und Animation (gehört "Graphics-Modelling")
 ## - [SelectionRing]: Auswahlanzeige
 ##
@@ -21,8 +22,12 @@ extends CharacterBody3D
 
 ## Die tatsächliche Haltung hat sich geändert (für Oberfläche und Kampf).
 signal stance_changed(stance: Stance.Id)
-## Der Soldat wurde verwundet.
+## Der Soldat wurde leicht verwundet und kämpft weiter.
 signal wounded
+## Der Soldat liegt schwer verwundet am Boden und verblutet.
+signal downed
+## Der schwer verwundete Soldat wurde versorgt und ist wieder einsatzfähig.
+signal treated
 ## Der Soldat ist gefallen. [param direction] = Flugrichtung der tödlichen Kugel.
 signal died(direction: Vector3)
 
@@ -46,6 +51,9 @@ const PATH_SEARCH_MAX_POLYGONS: int = 100000
 const STEP_FORWARD: float = BODY_RADIUS + 0.05
 ## Ab dieser waagerechten Geschwindigkeit gilt der Soldat als laufend (m/s).
 const MOVING_THRESHOLD: float = 0.05
+## Gruppe aller schwer Verwundeten, die am Boden liegen. Hier finden die
+## Sanitäter ([SoldierMedic]) ihre Patienten (siehe [method treat]).
+const DOWNED_GROUP: StringName = &"downed_soldiers"
 ## Radius der Kollisionskapsel in Metern (Schulterbreite rund 0,5 m). Schmaler
 ## als der Abstand, den das Navigationsnetz zu Wänden hält, damit Soldaten in
 ## Türen und an der Grabenrampe nicht an der Laibung hängen bleiben: Das Netz
@@ -93,6 +101,13 @@ var _combat: SoldierCombat
 var _grenadier: SoldierGrenadier
 ## Handgranaten beim Eintreffen (vom [SquadBuilder] je Trupptyp gesetzt).
 var _starting_grenades: int = SoldierGrenadier.START_COUNT
+## Rauchgranaten beim Eintreffen (vom [SquadBuilder] je Trupptyp gesetzt).
+var _starting_smoke: int = 0
+## Versorgung Verwundeter (nur Rolle Sanitäter, sonst [code]null[/code]).
+var _medic: SoldierMedic = null
+## Sanitäter, der sich um diesen schwer Verwundeten kümmert (schwach gehalten),
+## siehe [method assign_caretaker].
+var _caretaker: WeakRef = null
 ## Restzeit (s), in der sich der Soldat vor einer Granate flach hingeworfen hat.
 var _dive_left: float = 0.0
 ## Granaten, vor denen der Soldat schon reagiert hat: gerundete Landestelle ->
@@ -137,14 +152,21 @@ func configure(faction: Faction.Id, role: SoldierRole.Id, weapon: WeaponData, sq
 	_squad = squad
 
 
-## Setzt die Zahl der Handgranaten beim Eintreffen (vor dem Einfügen).
-func set_starting_grenades(count: int) -> void:
+## Setzt die Zahl der Handgranaten und der Rauchgranaten ([param smoke]) beim
+## Eintreffen (vor dem Einfügen).
+func set_starting_grenades(count: int, smoke: int = 0) -> void:
 	_starting_grenades = maxi(0, count)
+	_starting_smoke = maxi(0, smoke)
 
 
 ## Liefert die Zahl der Handgranaten beim Eintreffen.
 func get_starting_grenades() -> int:
 	return _starting_grenades
+
+
+## Liefert die Zahl der Rauchgranaten beim Eintreffen.
+func get_starting_smoke() -> int:
+	return _starting_smoke
 
 
 ## Liefert den Trupptyp des eigenen Trupps oder [code]null[/code].
@@ -155,9 +177,7 @@ func get_squad_type() -> SquadType:
 ## Baut Kollision, Wegfindung, Modell und Auswahlring auf und startet im Zustand "Bereit".
 func _ready() -> void:
 	assert(_weapon != null, "Soldier wurde nicht über eine FactionFactory erzeugt.")
-	add_to_group(&"soldiers")
-	collision_layer = PhysicsLayers.UNITS
-	collision_mask = PhysicsLayers.SOLDIER_COLLISION
+	_join_fight()
 
 	_build_collision()
 	_motor = SoldierMotor.new(self, _build_navigation_agent())
@@ -179,6 +199,8 @@ func _build_combat() -> void:
 	var resolver := ShotResolver.new(RealisticHitChance.new(), los)
 	_combat = SoldierCombat.new(self, NearestVisibleTargetSelector.new(los), resolver)
 	_grenadier = SoldierGrenadier.new(self)
+	if _role == SoldierRole.Id.MEDIC:
+		_medic = SoldierMedic.new(self)
 	_combat.fired.connect(_on_fired)
 	_combat.get_weapon_handler().reload_started.connect(_call_model.bind(&"play_reload"))
 	_combat.get_suppression_state().became_suppressed.connect(
@@ -226,7 +248,18 @@ func _build_model() -> void:
 ## Läuft zu [param destination] und schaut danach in Richtung [param facing].
 ## Ist [param cover] gesetzt, wird dieser Platz reserviert und bei Ankunft bezogen.
 ## [param run] = rennen: schneller und aufrecht, schießt unterwegs nicht.
+## Ein Sanitäter lässt dafür von seinem Patienten ab.
 func move_to(destination: Vector3, facing: Vector3, cover: CoverPoint = null, run: bool = false) -> void:
+	if not is_alive():
+		return
+	if _medic:
+		_medic.cancel()
+	move_on_own(destination, facing, cover, run)
+
+
+## Wie [method move_to], aber aus eigenem Antrieb statt auf Befehl (der
+## [SoldierMedic] läuft so zu Verwundeten und zurück auf seinen Posten).
+func move_on_own(destination: Vector3, facing: Vector3, cover: CoverPoint = null, run: bool = false) -> void:
 	if not is_alive():
 		return
 	if _grenadier:
@@ -241,10 +274,15 @@ func move_to(destination: Vector3, facing: Vector3, cover: CoverPoint = null, ru
 
 ## Bleibt sofort stehen ("Halt"): bricht den Marsch ab und gibt einen nur
 ## reservierten Deckungsplatz frei. Ein bereits bezogener Platz bleibt besetzt.
+## Ein Sanitäter unterbricht die Versorgung und bleibt eine Weile stehen
+## ([constant SoldierMedic.HALT_PAUSE]).
 func halt() -> void:
 	if _grenadier:
 		_grenadier.cancel_order()
-	if not is_alive() or not _states.get_current() is SoldierMovingState:
+	if _medic:
+		_medic.cancel(SoldierMedic.HALT_PAUSE)
+	var state := _states.get_current()
+	if not is_alive() or not (state is SoldierMovingState or state is SoldierTreatingState):
 		return
 	_motor.stop()
 	release_cover()
@@ -274,19 +312,23 @@ func get_ordered_facing() -> Vector3:
 ## weit weg, läuft der Soldat zuerst bis auf Wurfweite heran; ein laufender
 ## Marsch endet sonst sofort. Liefert [code]false[/code] (und tut nichts),
 ## wenn er keine Granate mehr hat oder der Punkt zu nah ist (eigene Splitter).
-func order_grenade(point: Vector3) -> bool:
-	if not is_alive() or not _grenadier.can_throw_at(point):
+## [param smoke] = Rauchgranate statt Handgranate.
+func order_grenade(point: Vector3, smoke: bool = false) -> bool:
+	if not is_alive() or not _grenadier.can_throw_at(point, smoke):
 		return false
+	var max_range := _grenadier.get_data(smoke).max_throw_range
 	var away := Vector3(global_position.x - point.x, 0.0, global_position.z - point.z)
-	var reach := _grenadier.get_data().max_throw_range - SoldierGrenadier.ORDER_APPROACH_MARGIN
-	if away.length() > _grenadier.get_data().max_throw_range:
+	var reach := max_range - SoldierGrenadier.ORDER_APPROACH_MARGIN
+	if away.length() > max_range:
 		var approach := point + away.normalized() * reach
 		approach.y = global_position.y
 		move_to(approach, point - approach)
 	else:
 		halt()
 		face_towards(point)
-	_grenadier.order_throw(point)
+	if _medic:
+		_medic.cancel()  # nach dem Wurf sofort weiter versorgen, ohne die Pause von halt()
+	_grenadier.order_throw(point, smoke)
 	return true
 
 
@@ -382,16 +424,18 @@ func change_state(next: SoldierState) -> void:
 # ================================================================ Abfragen
 
 ## Verarbeitet einen Kugeltreffer aus Richtung [param direction]:
-## verwundet oder tötet den Soldaten.
+## verwundet den Soldaten leicht oder schwer oder tötet ihn.
 func receive_hit(direction: Vector3) -> void:
-	if not is_alive():
+	if is_dead():
 		return
-	var condition := _health.apply_hit(_rng.randf())
-	if condition == SoldierHealth.Condition.DEAD:
-		_die(direction)
-	else:
-		GameEvents.soldier_hit.emit(self, global_position)
-		_call_model(&"play_hit", [direction])
+	match _health.apply_hit(_rng.randf(), _rng.randf()):
+		SoldierHealth.Condition.DEAD:
+			_die(direction)
+		SoldierHealth.Condition.DOWNED:
+			_go_down(direction)
+		_:
+			GameEvents.soldier_hit.emit(self, global_position)
+			_call_model(&"play_hit", [direction])
 
 
 ## Verarbeitet die Wirkung einer Explosion aus Richtung [param direction]:
@@ -399,7 +443,7 @@ func receive_hit(direction: Vector3) -> void:
 ## abgerissenen Körperteile (siehe [GrenadeBlast]); sie werden vor dem Tod am
 ## Modell abgetrennt und je Teil gemeldet.
 func receive_blast(direction: Vector3, lethal: bool, parts: Array[StringName] = []) -> void:
-	if not is_alive():
+	if is_dead():
 		return
 	if not lethal:
 		receive_hit(direction)
@@ -410,6 +454,65 @@ func receive_blast(direction: Vector3, lethal: bool, parts: Array[StringName] = 
 		GameEvents.soldier_dismembered.emit(self, global_position, part)
 	_health.kill()
 	_die(direction)
+
+
+## Verarbeitet den direkten Treffer einer Panzer- oder Artilleriegranate mit
+## der Flugrichtung [param direction]: sofort tot, der Körper zerreißt in Teile.
+func receive_direct_hit(direction: Vector3) -> void:
+	if is_dead():
+		return
+	_call_model(&"tear_apart", [direction])
+	GameEvents.soldier_dismembered.emit(self, global_position, &"body")
+	_health.kill()
+	_die(direction)
+
+
+## Lässt einen schwer Verwundeten [param delta] Sekunden bluten; ist die Zeit
+## um, stirbt er (vom [SoldierDownedState] in jedem Physikschritt aufgerufen).
+## Während ein Sanitäter ihn versorgt, steht die Blutung.
+func bleed(delta: float) -> void:
+	if is_being_treated():
+		return
+	if _health.bleed(delta):
+		_die(Vector3.ZERO)
+	else:
+		_call_model(&"set_bleeding", [1.0 - get_bleed_time_left() / SoldierHealth.BLEED_OUT_TIME])
+
+
+## Versorgt einen schwer Verwundeten: Er steht wieder auf und kämpft leicht
+## verwundet weiter. Liefert [code]false[/code] (und tut nichts), wenn der
+## Soldat nicht schwer verwundet ist. Aufgerufen vom Sanitäter am Ende der
+## Versorgung ([SoldierTreatingState]).
+func treat() -> bool:
+	if not _health.treat():
+		return false
+	remove_from_group(DOWNED_GROUP)
+	_join_fight()
+	change_state(SoldierIdleState.new(self))
+	_call_model(&"play_recover")
+	treated.emit()
+	return true
+
+
+## Meldet [param medic] als Sanitäter dieses schwer Verwundeten an.
+func assign_caretaker(medic: Soldier) -> void:
+	_caretaker = weakref(medic)
+
+
+## Liefert den Sanitäter, der gerade zu diesem Verwundeten unterwegs ist oder
+## ihn versorgt, sonst [code]null[/code] (auch wenn er gefallen ist oder etwas
+## anderes tut).
+func get_caretaker() -> Soldier:
+	var medic: Soldier = _caretaker.get_ref() if _caretaker else null
+	if medic == null or not medic.is_alive() or medic.get_medic() == null or medic.get_medic().get_patient() != self:
+		return null
+	return medic
+
+
+## Liefert [code]true[/code], während ein Sanitäter diesen Verwundeten versorgt.
+func is_being_treated() -> bool:
+	var medic := get_caretaker()
+	return medic != null and medic.get_state() is SoldierTreatingState
 
 
 ## Bemerkt eine gelandete Granate bei [param point] vom Typ [param data], die
@@ -453,14 +556,31 @@ func add_suppression(amount: float) -> void:
 		_combat.add_suppression(amount * (type.suppression_factor if type else 1.0))
 
 
-## Liefert [code]true[/code], solange der Soldat lebt.
+## Liefert [code]true[/code], solange der Soldat lebt und einsatzfähig ist.
+## Schwer Verwundete ([method is_downed]) zählen nicht dazu: Sie nehmen keine
+## Befehle an, sind kein Ziel und zählen nicht zur Truppstärke.
 func is_alive() -> bool:
 	return _health.is_alive()
 
 
-## Liefert [code]true[/code], wenn der Soldat verwundet ist.
+## Liefert [code]true[/code], wenn der Soldat leicht verwundet ist.
 func is_wounded() -> bool:
 	return _health.is_wounded()
+
+
+## Liefert [code]true[/code], wenn der Soldat schwer verwundet am Boden liegt.
+func is_downed() -> bool:
+	return _health.is_downed()
+
+
+## Liefert [code]true[/code], wenn der Soldat gefallen ist.
+func is_dead() -> bool:
+	return _health.is_dead()
+
+
+## Liefert die Restzeit (s) bis zum Verbluten, 0 außer bei schwer Verwundeten.
+func get_bleed_time_left() -> float:
+	return _health.get_bleed_time_left()
 
 
 ## Liefert die Niederhaltung (0–1).
@@ -483,6 +603,12 @@ func get_grenadier() -> SoldierGrenadier:
 	return _grenadier
 
 
+## Liefert die Versorgung Verwundeter oder [code]null[/code], wenn der Soldat
+## kein Sanitäter ist.
+func get_medic() -> SoldierMedic:
+	return _medic
+
+
 ## Liefert die Zahl der verbleibenden Handgranaten.
 func get_grenade_count() -> int:
 	return _grenadier.get_count() if _grenadier else 0
@@ -493,7 +619,7 @@ func get_model() -> SoldierModel:
 	return _model
 
 
-## Liefert den Geschwindigkeitsfaktor (Verwundete laufen langsamer).
+## Liefert den Geschwindigkeitsfaktor (leicht Verwundete laufen langsamer).
 func get_speed_factor() -> float:
 	return WOUNDED_SPEED_FACTOR if is_wounded() else 1.0
 
@@ -619,8 +745,11 @@ func _physics_process(delta: float) -> void:
 		and (not state.is_moving() or _weapon.can_fire_moving(_running))
 	_combat.update(delta, may_engage and not _grenadier.is_throwing())
 	# Einen befohlenen Wurf führt er auch bei "Feuer halten" aus, aber nur im Stand.
-	var may_throw := state.can_engage() and is_alive() and not state.is_moving() and not _combat.is_pinned() and _dive_left <= 0.0
+	var ready_to_act := state.can_engage() and is_alive() and not _combat.is_pinned() and _dive_left <= 0.0
+	var may_throw := ready_to_act and not state.is_moving()
 	_grenadier.update(delta, may_engage and may_throw, may_throw)
+	if _medic:
+		_medic.update(delta, ready_to_act and not _grenadier.is_throwing() and not _grenadier.has_order())
 	_dive_left = maxf(_dive_left - delta, 0.0)
 
 	var horizontal_speed := desired.length()
@@ -633,11 +762,11 @@ func _physics_process(delta: float) -> void:
 	_turn_towards(desired if moving else _look_direction(), delta)
 	_apply_velocity(_with_separation(desired), delta)
 	_trample_fences()
-	if is_alive() or not _model.has_method(&"play_death"):
+	if not is_dead() or not _model.has_method(&"play_death"):
 		_call_model(&"set_running", [_running and moving])
 		_call_model(&"set_aiming", [is_alive() and _combat.get_aim_target() != null])
 		_model.update_pose(stance, horizontal_speed, delta)
-	if not is_alive():
+	if is_dead():
 		_settle_corpse(delta)
 
 
@@ -681,18 +810,46 @@ func _trample_fences() -> void:
 			object.knock_down(Vector3(velocity.x, 0.0, velocity.z))
 
 
-## Tod: Zustand wechseln, Deckung freigeben, Kollision mit Kugeln und
-## Auswahl entfernen, Ereignisse melden.
-func _die(direction: Vector3) -> void:
+## Nimmt am Gefecht teil: in der Gruppe "soldiers", mit voller Kollision.
+func _join_fight() -> void:
+	add_to_group(&"soldiers")
+	collision_layer = PhysicsLayers.UNITS
+	collision_mask = PhysicsLayers.SOLDIER_COLLISION
+
+
+## Scheidet aus dem Gefecht aus (schwer verwundet oder gefallen) und wechselt in
+## den Zustand [param next]: Deckung freigeben, Kollision mit Kugeln und Auswahl
+## entfernen.
+func _leave_fight(next: SoldierState) -> void:
 	_combat.stop()
 	_grenadier.cancel()
+	if _medic:
+		_medic.cancel()
 	release_cover()
 	_posture.set_override(Stance.AUTOMATIC)
-	change_state(SoldierDeadState.new(self))
+	change_state(next)
 	collision_layer = 0
 	collision_mask = PhysicsLayers.WORLD
 	remove_from_group(&"soldiers")
 	set_selected(false)
+
+
+## Schwere Verwundung durch eine Kugel mit der Flugrichtung [param direction]:
+## Der Soldat bleibt liegen und verblutet ([method bleed]).
+func _go_down(direction: Vector3) -> void:
+	_leave_fight(SoldierDownedState.new(self))
+	add_to_group(DOWNED_GROUP)
+	_ordered_facing = -global_basis.z  # am Boden nicht mehr mitdrehen
+	_call_model(&"play_downed", [direction])
+	GameEvents.soldier_hit.emit(self, global_position)
+	GameEvents.soldier_downed.emit(self, global_position)
+	downed.emit()
+
+
+## Tod: aus dem Gefecht ausscheiden, Ereignisse melden.
+func _die(direction: Vector3) -> void:
+	_leave_fight(SoldierDeadState.new(self))
+	remove_from_group(DOWNED_GROUP)
 	_call_model(&"play_death", [direction])
 	GameEvents.soldier_died.emit(self, global_position)
 	died.emit(direction)

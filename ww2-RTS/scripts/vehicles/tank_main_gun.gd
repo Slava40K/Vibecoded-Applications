@@ -151,7 +151,8 @@ func _launch(muzzle: Vector3, point: Vector3, effect: ShellEffect) -> void:
 	var direction := (point - muzzle).normalized()
 	GameEvents.shot_fired.emit(_gun.id, muzzle, direction, _tank.get_faction())
 	GameEvents.bullet_path.emit(muzzle, point, _gun.id, true)
-	TankShell.launch(_tank.get_parent(), muzzle, point, _gun.flight_time(muzzle.distance_to(point)), effect)
+	TankShell.launch(_tank.get_parent(), muzzle, point, _gun.flight_time(muzzle.distance_to(point)), effect,
+			_tank.get_faction())
 	shell_fired.emit(point)
 
 

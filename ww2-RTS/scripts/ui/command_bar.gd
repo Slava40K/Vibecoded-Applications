@@ -7,7 +7,7 @@ extends PanelContainer
 ## ([method SquadIcon.texture_for], [method TankButton.texture_for]); darunter
 ## die Knöpfe. Sie zeigen nur Piktogramme ([CommandIcons]); der Name
 ## steht im Tooltip:
-##   Bewegen, Rennen, Angreifen, Ausrichten, Handgranate: warten auf einen
+##   Bewegen, Rennen, Angreifen, Ausrichten, Hand- und Rauchgranate: warten auf einen
 ##     Linksklick in die Welt
 ##   Stehen, Hocken, Liegen, Auto: Haltung (Auto = Soldaten wählen selbst)
 ##   Feuer halten: umschalten      Halt: sofort stehen bleiben
@@ -24,7 +24,7 @@ const BUTTON_SIZE: float = 44.0
 ## Abstand zwischen den Knöpfen in Pixeln.
 const SPACING: int = 4
 ## Knöpfe je Zeile (bestimmt die Breite der Leiste).
-const COLUMNS: int = 5
+const COLUMNS: int = 6
 ## Abstand zum Bildschirmrand in Pixeln.
 const MARGIN: float = 12.0
 ## Sekunden zwischen zwei Aktualisierungen der Häuserzeilen in der Auswahl.
@@ -41,13 +41,14 @@ const PENDING_HINTS: Dictionary = {
 	&"attack": "Angreifen: entdeckten Feind anklicken (Rechtsklick oder Esc bricht ab)",
 	&"face": "Ausrichten: Blickpunkt mit Linksklick wählen (Rechtsklick oder Esc bricht ab)",
 	&"grenade": "Handgranate: Zielpunkt mit Linksklick wählen (Rechtsklick oder Esc bricht ab)",
+	&"smoke": "Rauchgranate: Zielpunkt mit Linksklick wählen (Rechtsklick oder Esc bricht ab)",
 }
 ## Name jedes Knopfes (Kennung des Piktogramms -> Name im Tooltip).
 const BUTTON_NAMES: Dictionary = {
 	&"move": "Bewegen", &"run": "Rennen", &"attack": "Angreifen", &"stop": "Halt",
 	&"hold_fire": "Feuer halten", &"stand": "Stehen", &"crouch": "Hocken", &"prone": "Liegen",
 	&"auto": "Auto", &"rejoin": "Eingliedern", &"build": "Stellung", &"dig": "Graben", &"clear": "Räumen",
-	&"face": "Ausrichten", &"grenade": "Handgranate",
+	&"face": "Ausrichten", &"grenade": "Handgranate", &"smoke": "Rauchgranate",
 }
 
 ## Spielersteuerung.
@@ -103,6 +104,7 @@ func _process(delta: float) -> void:
 	_hold_fire_button.set_pressed_no_signal(not selection.is_empty() and selection.as_order_receiver().is_holding_fire())
 	if _selected_tanks() != _shown_tanks:
 		_refresh()
+	_refresh_smoke_button()
 	_since_locations += delta
 	if _since_locations >= LOCATION_INTERVAL:
 		_since_locations = 0.0
@@ -154,7 +156,8 @@ func _build() -> void:
 
 	var engineering := _add_row(rows)
 	for spec: Array in [[&"face", "Auf der Stelle zum Punkt drehen, ohne zu gehen (T; sonst: Strg + Rechtsklick)"],
-			[&"grenade", "Auf den Punkt werfen (G): je Trupp der nächste Soldat mit Granate,\nEinzelne werfen selbst; wer zu weit weg ist, läuft heran"]]:
+			[&"grenade", "Auf den Punkt werfen (G): je Trupp der nächste Soldat mit Granate,\nEinzelne werfen selbst; wer zu weit weg ist, läuft heran"],
+			[&"smoke", "Rauchwolke auf den Punkt legen (F): sperrt rund 40 s die Sicht, nur Sanitätstrupp"]]:
 		var kind: StringName = spec[0]
 		var button := _add_button(engineering, kind, spec[1], func() -> void: _controller.request_pending_order(kind))
 		button.toggle_mode = true
@@ -217,8 +220,20 @@ func _refresh() -> void:
 			has_pioneers = true
 	for button in _engineering_buttons:
 		button.disabled = not has_pioneers
+	_refresh_smoke_button()
 	for kind: StringName in _pending_buttons:
 		(_pending_buttons[kind] as Button).set_pressed_no_signal(kind == pending)
+
+
+## Gibt den Knopf „Rauchgranate“ nur frei, solange jemand in der Auswahl noch
+## eine Rauchgranate hat (der Vorrat ändert sich ohne Signal).
+func _refresh_smoke_button() -> void:
+	var selection := _controller.get_selection()
+	var available := selection.get_soldiers().any(func(soldier: Soldier) -> bool:
+		return soldier.is_alive() and soldier.get_grenadier().get_smoke_count() > 0)
+	for squad in selection.get_squads():
+		available = available or (is_instance_valid(squad) and squad.has_smoke())
+	get_button(&"smoke").disabled = not available
 
 
 ## Liefert den Text über den Knöpfen: Hinweis zum wartenden Befehl oder die
@@ -279,6 +294,7 @@ func _show_selection_icons(selection: SelectionModel, tanks: Array[Tank]) -> voi
 			continue
 		var rect := TextureRect.new()
 		rect.texture = texture
+		rect.modulate = SquadIcon.side_color(false)
 		rect.custom_minimum_size = SELECTION_ICON_SIZE
 		rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

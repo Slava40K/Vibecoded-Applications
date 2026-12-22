@@ -9,6 +9,9 @@ extends RigidBody3D
 ## [GrenadeBlast]). Die Optik kommt von "Graphics-Modelling"
 ## ([member GrenadeData.visual_scene]), sonst ein Platzhalter.
 ##
+## Eine Rauchgranate ([member GrenadeData.is_smoke]) fliegt genauso, warnt aber
+## niemanden und legt statt der Explosion eine [SmokeCloud].
+##
 ## Die Granate blockiert weder Sicht noch Wege (Ebene 0) und prallt nur an
 ## Welt und zerstörbaren Objekten ab, nicht an Soldaten.
 
@@ -114,14 +117,20 @@ func _land(body: Node) -> void:
 	linear_damp = GROUND_LINEAR_DAMP
 	angular_damp = GROUND_ANGULAR_DAMP
 	GameEvents.grenade_landed.emit(global_position, Surface.of(body) if body else Surface.GROUND)
-	GrenadeAlarm.new(get_world_3d().direct_space_state).raise(self)
+	if not _data.is_smoke:
+		GrenadeAlarm.new(get_world_3d().direct_space_state).raise(self)
 
 
-## Explosion: Ereignis senden, Wirkung berechnen, verschwinden.
+## Zünder abgelaufen: Rauch legen oder explodieren (Ereignis senden, Wirkung
+## berechnen), dann verschwinden.
 func _explode() -> void:
 	if _exploded:
 		return
 	_exploded = true
+	if _data.is_smoke:
+		SmokeCloud.spawn(get_parent(), global_position, _data)
+		queue_free()
+		return
 	var point := global_position + Vector3.UP * BLAST_HEIGHT
 	GameEvents.explosion.emit(point, _data.power)
 	GrenadeBlast.new(get_world_3d().direct_space_state).apply(point, _data, get_tree())

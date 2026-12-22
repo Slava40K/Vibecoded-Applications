@@ -36,7 +36,7 @@ const EXPOSED_HEAD_HIT: float = 0.5
 ## Radius der Körperkapsel, an der ein Fehlschuss vorbeifliegen muss (m).
 const BODY_RADIUS: float = 0.35
 ## Halbe Körperlänge eines liegenden Soldaten (m), entlang seiner Blickrichtung.
-const PRONE_HALF_LENGTH: float = 0.9
+const PRONE_HALF_LENGTH: float = LineOfSight.PRONE_HALF_LENGTH
 ## Höhe über den Augen (m), in der ein Fehlschuss ersatzweise vorbeifliegt.
 const MISS_OVER_HEAD: float = 0.6
 ## Versuche, einen Fehlschuss zu würfeln, der den Körper nicht streift.
@@ -234,21 +234,10 @@ static func _extend_past(from: Vector3, passing: Vector3) -> Vector3:
 
 
 ## Liefert [code]true[/code], wenn die Strecke [param from]–[param to] den
-## Körper von [param target] streift. Der Körper ist eine Kapsel mit
-## [constant BODY_RADIUS]: stehend und hockend senkrecht bis über die Augen,
-## liegend waagerecht entlang der Blickrichtung ([constant PRONE_HALF_LENGTH]).
+## Körper von [param target] streift: eine Kapsel mit [constant BODY_RADIUS]
+## um die Körperachse ([method LineOfSight.distance_to_body]).
 static func _passes_through_body(from: Vector3, to: Vector3, target: Soldier) -> bool:
-	var base := target.global_position
-	var a := base + Vector3.UP * BODY_RADIUS
-	var b := base + Vector3.UP * (float(LineOfSight.EYE_HEIGHT[target.get_stance()]) + 0.1)
-	if target.get_stance() == Stance.Id.PRONE:
-		var along := target.global_basis.z
-		along.y = 0.0
-		along = along.normalized() * PRONE_HALF_LENGTH if along.length_squared() > 0.0001 else Vector3.ZERO
-		a = base + Vector3.UP * 0.2 - along
-		b = base + Vector3.UP * 0.2 + along
-	var closest := Geometry3D.get_closest_points_between_segments(from, to, a, b)
-	return closest[0].distance_to(closest[1]) < BODY_RADIUS
+	return LineOfSight.distance_to_body(from, to, target) < BODY_RADIUS
 
 
 ## Liefert das erste Hindernis auf dem Weg, das die Kugel tatsächlich aufhält.

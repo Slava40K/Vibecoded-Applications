@@ -28,6 +28,7 @@ const KEY_ACTIONS: Dictionary = {
 	"rejoin_squad": [KEY_R],
 	"face_order": [KEY_T],
 	"grenade_order": [KEY_G],
+	"smoke_order": [KEY_F],
 	"select_squad_1": [KEY_1],
 	"select_squad_2": [KEY_2],
 	"select_squad_3": [KEY_3],

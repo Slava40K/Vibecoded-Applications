@@ -8,7 +8,7 @@ W, H = 80, 56
 WHITE = (255, 255, 255, 255)
 FILL = (255, 255, 255, 60)
 LW = 3
-KINDS = ["rifle", "assault", "mg", "at", "sniper", "pioneer", "elite", "recon"]
+KINDS = ["rifle", "assault", "mg", "at", "sniper", "pioneer", "elite", "recon", "medic"]
 # Panzer: Kennung aus TankTypes -> Beschriftung im Kettenoval.
 TANKS = {"panzer3": "III", "panzer4": "IV", "t34": "T-34"}
 
@@ -67,6 +67,11 @@ def icon(kind, hostile):
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     r = frame(d, hostile)
+    if kind == "medic":
+        # Sanitätstruppe: gerades Kreuz über das ganze Feld statt der Infanterie-Diagonalen
+        d.line((W / 2, r[1], W / 2, r[3]), fill=WHITE, width=LW + 2)
+        d.line((r[0], H / 2, r[2], H / 2), fill=WHITE, width=LW + 2)
+        return im
     cross(d, r, kind == "recon")
     symbol(d, kind, r, hostile, FILL, 4)
     symbol(d, kind, r, hostile, WHITE, 0)

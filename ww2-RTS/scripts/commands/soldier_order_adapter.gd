@@ -53,10 +53,21 @@ func receive_face(point: Vector3) -> void:
 ## dafür, wenn nötig, auf Wurfweite heran). Ohne Granate oder bei zu nahem
 ## Ziel bleibt der Soldat, wie er ist (auch im Trupp).
 func receive_grenade(point: Vector3) -> void:
+	_throw(point, false)
+
+
+## Wie [method receive_grenade], aber mit einer Rauchgranate.
+func receive_smoke(point: Vector3) -> void:
+	_throw(point, true)
+
+
+## Befiehlt den Wurf auf [param point], wenn der Soldat ihn ausführen kann.
+## [param smoke] = Rauchgranate.
+func _throw(point: Vector3, smoke: bool) -> void:
 	var soldier := get_soldier()
-	if soldier == null or not soldier.is_alive() or not soldier.get_grenadier().can_throw_at(point):
+	if soldier == null or not soldier.is_alive() or not soldier.get_grenadier().can_throw_at(point, smoke):
 		return
-	_detached_soldier().order_grenade(point)
+	_detached_soldier().order_grenade(point, smoke)
 
 
 ## Gliedert den Soldaten wieder in seinen Trupp ein.

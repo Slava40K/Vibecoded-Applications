@@ -408,8 +408,11 @@ func get_bounding_radius() -> float:
 ## Liefert [code]true[/code], wenn von [param from] (ein Punkt am eigenen
 ## Panzer) eine freie Schussbahn zu [param target] besteht. Gelände, Gebäude
 ## und andere Panzer sperren; Bäume und Zäune zählen als durchlässig (ob sie
-## ein Geschoss abfangen, würfelt die Schussausführung).
+## ein Geschoss abfangen, würfelt die Schussausführung). Durch Rauch sieht der
+## Richtschütze sein Ziel nicht.
 func has_line_of_fire(from: Vector3, target: Node3D) -> bool:
+	if LineOfSight.is_smoke_between(from, CombatTarget.aim_point_of(target)):
+		return false
 	var hit := _los.trace_between(from, CombatTarget.aim_point_of(target), get_bounding_radius(),
 			CombatTarget.clear_radius_of(target))
 	return not hit.is_hit or hit.collider is Destructible

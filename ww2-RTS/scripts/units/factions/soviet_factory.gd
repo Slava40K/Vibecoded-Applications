@@ -14,6 +14,7 @@ extends FactionFactory
 ## - Pioniertrupp (6): 6 × Mosin
 ## - Gardesturmtrupp (8): 6 × PPSch-41, 2 × Mosin
 ## - Aufklärungstrupp (4): Mosin und PPSch-41
+## - Sanitätstrupp (4): Truppführer PPSch-41, 3 Sanitäter mit Mosin
 
 ## Waffe je Rolle im klassischen Trupp.
 const LOADOUT: Dictionary = {
@@ -57,5 +58,7 @@ func loadout_for(type_id: StringName) -> Array:
 			return [[R.LEADER, &"ppsh41"]] + repeat(5, R.SUBMACHINE_GUNNER, &"ppsh41") + repeat(2, R.RIFLEMAN, &"mosin")
 		&"recon":
 			return [[R.LEADER, &"ppsh41"], [R.RIFLEMAN, &"mosin"], [R.RIFLEMAN, &"mosin"], [R.SUBMACHINE_GUNNER, &"ppsh41"]]
+		&"medic":
+			return [[R.LEADER, &"ppsh41"]] + repeat(3, R.MEDIC, &"mosin")
 		_:  # rifle
 			return [[R.LEADER, &"mosin"], [R.MACHINE_GUNNER, &"dp28"]] + repeat(8, R.RIFLEMAN, &"mosin")

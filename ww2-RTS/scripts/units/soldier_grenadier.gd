@@ -18,7 +18,10 @@ extends RefCounted
 ## Getroffen wird ungefähr: Die Streuung wächst mit der Entfernung, mit der
 ## Niederhaltung und bei verlorenem Kontakt.
 ##
-## Vertrag mit "Graphics-Modelling" (optional): [code]SoldierModel.play_throw(target)[/code],
+## Rauchgranaten ([member SquadType.smoke_per_soldier]) haben einen eigenen
+## Vorrat und fliegen nur auf Befehl ([method order_throw] mit [code]smoke[/code]).
+##
+## Vertrag mit "Graphics-Modelling" (optional): [code]SoldierModel.play_throw(target, smoke)[/code],
 ## [code]get_hand_position()[/code], Konstante [code]THROW_RELEASE[/code].
 
 ## Granaten je Soldat zu Beginn.
@@ -67,6 +70,12 @@ var _soldier: Soldier
 var _data: GrenadeData
 ## Verbleibende Granaten.
 var _count: int = START_COUNT
+## Rauchgranatentyp der Partei.
+var _smoke_data: GrenadeData
+## Verbleibende Rauchgranaten.
+var _smoke_count: int = 0
+## Ist der laufende Wurf eine Rauchgranate?
+var _throwing_smoke: bool = false
 ## Zufallsgenerator.
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## Restzeit bis zur nächsten Entscheidung (s).
@@ -81,6 +90,8 @@ var _target: Vector3 = Vector3.ZERO
 var _ordered: bool = false
 ## Zielpunkt des befohlenen Wurfs (noch ungestreut).
 var _ordered_target: Vector3 = Vector3.ZERO
+## Gilt der befohlene Wurf einer Rauchgranate?
+var _ordered_smoke: bool = false
 
 
 ## Erzeugt die Granatenverwaltung für [param soldier].
@@ -88,6 +99,8 @@ func _init(soldier: Soldier) -> void:
 	_soldier = soldier
 	_data = Grenades.for_faction(soldier.get_faction())
 	_count = soldier.get_starting_grenades()
+	_smoke_data = Grenades.smoke_for_faction(soldier.get_faction())
+	_smoke_count = soldier.get_starting_smoke()
 	_rng.randomize()
 	_decide_left = _rng.randf_range(0.0, DECISION_INTERVAL)
 
@@ -128,9 +141,14 @@ func get_count() -> int:
 	return _count
 
 
-## Liefert den Granatentyp.
-func get_data() -> GrenadeData:
-	return _data
+## Liefert die Zahl der verbleibenden Rauchgranaten.
+func get_smoke_count() -> int:
+	return _smoke_count
+
+
+## Liefert den Granatentyp, mit [param smoke] den der Rauchgranate.
+func get_data(smoke: bool = false) -> GrenadeData:
+	return _smoke_data if smoke else _data
 
 
 ## Befiehlt einen Wurf auf [param point] (Einzelbefehl des Spielers). Er
@@ -138,8 +156,10 @@ func get_data() -> GrenadeData:
 ## wartet nicht auf den Wurftakt des Trupps. Ausgeführt wird er, sobald der
 ## Soldat steht und nicht festgenagelt ist; liegt [param point] dann außer
 ## Wurfweite, entfällt er. Vorher [method can_throw_at] prüfen.
-func order_throw(point: Vector3) -> void:
+## [param smoke] = Rauchgranate.
+func order_throw(point: Vector3, smoke: bool = false) -> void:
 	_ordered = true
+	_ordered_smoke = smoke
 	_ordered_target = point
 
 
@@ -161,8 +181,9 @@ func get_ordered_target() -> Vector3:
 ## Liefert [code]true[/code], wenn ein Wurf auf [param point] grundsätzlich
 ## möglich ist: noch eine Granate und nicht näher als [method min_throw_distance].
 ## Die Wurfweite zählt nicht (der Soldat kann heranlaufen).
-func can_throw_at(point: Vector3) -> bool:
-	return _count > 0 and _flat_distance(point) >= min_throw_distance()
+## [param smoke] = Rauchgranate.
+func can_throw_at(point: Vector3, smoke: bool = false) -> bool:
+	return _stock(smoke) > 0 and _flat_distance(point) >= min_throw_distance(smoke)
 
 
 ## Bricht einen laufenden Wurf ab (Tod vor dem Loslassen: die Granate bleibt unbenutzt).
@@ -172,9 +193,14 @@ func cancel() -> void:
 	_ordered = false
 
 
-## Kleinste Wurfweite: Todesradius plus Sicherheitsabstand.
-func min_throw_distance() -> float:
-	return _data.kill_radius + SELF_SAFETY_MARGIN
+## Kleinste Wurfweite: Todesradius plus Sicherheitsabstand. [param smoke] = Rauchgranate.
+func min_throw_distance(smoke: bool = false) -> float:
+	return get_data(smoke).kill_radius + SELF_SAFETY_MARGIN
+
+
+## Liefert den Vorrat an Handgranaten, mit [param smoke] den an Rauchgranaten.
+func _stock(smoke: bool) -> int:
+	return _smoke_count if smoke else _count
 
 
 ## Liefert die Abwurfgeschwindigkeit, mit der ein Körper von [param from]
@@ -218,12 +244,13 @@ func _try_start_throw() -> void:
 ## Der Spieler entscheidet, wohin geworfen wird.
 func _try_ordered_throw() -> void:
 	_ordered = false
-	if _count <= 0:
+	if _stock(_ordered_smoke) <= 0:
 		return
 	var distance := _flat_distance(_ordered_target)
-	if distance < min_throw_distance() or distance > _data.max_throw_range + ORDER_RANGE_TOLERANCE:
+	if distance < min_throw_distance(_ordered_smoke) \
+			or distance > get_data(_ordered_smoke).max_throw_range + ORDER_RANGE_TOLERANCE:
 		return
-	_start_throw(_scattered(_ordered_target, false))
+	_start_throw(_scattered(_ordered_target, false), _ordered_smoke)
 
 
 ## Liefert den waagerechten Abstand des Soldaten zu [param point].
@@ -307,12 +334,13 @@ func _scattered(point: Vector3, lost: bool) -> Vector3:
 
 # ================================================================ Wurf
 
-## Beginnt den Wurf auf [param target].
-func _start_throw(target: Vector3) -> void:
+## Beginnt den Wurf auf [param target]. [param smoke] = Rauchgranate.
+func _start_throw(target: Vector3, smoke: bool = false) -> void:
 	_target = target
+	_throwing_smoke = smoke
 	_throw_left = THROW_DURATION
 	_release_left = _release_time()
-	_soldier.call_model(&"play_throw", [target])
+	_soldier.call_model(&"play_throw", [target, smoke])
 	throw_started.emit(target)
 
 
@@ -327,20 +355,25 @@ func _update_throw(delta: float) -> void:
 		_throw_left = 0.0
 
 
-## Lässt die Granate los: erzeugen, abwerfen, melden.
+## Lässt die Granate los: erzeugen, abwerfen, melden. Der Ruf „Handgranate!“
+## ([signal GameEvents.grenade_thrown]) gilt nur Splittergranaten.
 func _release() -> void:
-	if not _soldier.is_alive() or _count <= 0:
+	if not _soldier.is_alive() or _stock(_throwing_smoke) <= 0:
 		return
 	var world := _soldier.get_tree().current_scene
 	if world == null:
 		return
-	_count -= 1
+	if _throwing_smoke:
+		_smoke_count -= 1
+	else:
+		_count -= 1
 	var from := _hand_position()
 	var grenade := Grenade.new()
-	grenade.setup(_data, _soldier.get_faction())
+	grenade.setup(get_data(_throwing_smoke), _soldier.get_faction())
 	world.add_child(grenade)
 	grenade.launch(from, launch_velocity(from, _target, THROW_ANGLE_DEG, _gravity()))
-	GameEvents.grenade_thrown.emit(_soldier, from, _target)
+	if not _throwing_smoke:
+		GameEvents.grenade_thrown.emit(_soldier, from, _target)
 
 
 ## Liefert die Wurfhand: vom Modell, sonst Schulterhöhe vor dem Körper.

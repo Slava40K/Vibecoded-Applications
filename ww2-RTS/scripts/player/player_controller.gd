@@ -27,13 +27,14 @@ extends Node
 ##   Alt + Rechtsklick: ohne Deckungssuche, nur Formation
 ##   Strg + Rechtsklick: auf der Stelle zum Punkt ausrichten (auch Taste T)
 ##   G, dann Linksklick: Handgranate auf den Punkt werfen
+##   F, dann Linksklick: Rauchgranate auf den Punkt werfen (Sanitätstrupp)
 ##   Rechtsklick auf Gegner: Feuer auf diesen Trupp konzentrieren
 ##   Rechtsklick auf feindlichen Panzer: Panzerabwehrschützen bekämpfen ihn
 ##   H: Feuer halten ein/aus      Esc: Befehl aus der Leiste abbrechen
 ##   R: ausgewählte eigenständige Soldaten wieder eingliedern
 ##   V / C / X: stehen / hocken / liegen     1-4: Trupp wählen
 ## Befehle aus der Befehlsleiste, die ein Ziel brauchen (Bewegen, Rennen,
-## Angreifen, Ausrichten, Handgranate), warten auf den nächsten Linksklick in die Welt.
+## Angreifen, Ausrichten, Hand- und Rauchgranate), warten auf den nächsten Linksklick in die Welt.
 
 ## Die Auswahl hat sich geändert (weitergereicht von [SelectionModel]).
 signal selection_changed
@@ -43,7 +44,7 @@ signal pending_order_changed(kind: StringName)
 ## Mindestlänge in Metern, ab der ein Rechtsziehen als Blickrichtung zählt.
 const FACING_DRAG_MIN_M: float = 2.0
 ## Befehle, die auf einen Zielklick warten können.
-const PENDING_ORDERS: Array[StringName] = [&"move", &"run", &"attack", &"face", &"grenade"]
+const PENDING_ORDERS: Array[StringName] = [&"move", &"run", &"attack", &"face", &"grenade", &"smoke"]
 
 ## Pfad zum Auswahlrahmen im HUD.
 @export var selection_box_path: NodePath = ^"../HUD/SelectionBox"
@@ -106,6 +107,9 @@ func _install_views() -> void:
 	var houses := HouseMarkerLayer.new(self)
 	hud.add_child(houses)
 	hud.move_child(houses, 1)  # über den Trupp-Icons (klickbar), unter den Bedienelementen
+	var wounded := WoundedMarkerLayer.new()
+	hud.add_child(wounded)
+	hud.move_child(wounded, 0)  # unter den Trupp-Icons, damit sie lesbar bleiben
 	hud.add_child(CommandBar.new(self))
 
 
@@ -159,7 +163,7 @@ func request_attack(target: Squad) -> void:
 		_issue(AttackCommand.new(target))
 
 
-## Wartet mit dem Befehl [param kind] (move, run, attack, face, grenade) auf den nächsten
+## Wartet mit dem Befehl [param kind] (move, run, attack, face, grenade, smoke) auf den nächsten
 ## Linksklick in die Welt. Erneutes Anfordern desselben Befehls bricht ab.
 func request_pending_order(kind: StringName) -> void:
 	if not PENDING_ORDERS.has(kind) or kind == _pending_order:
@@ -225,6 +229,9 @@ func _on_action(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("grenade_order"):
 		request_pending_order(&"grenade")
+		return
+	if event.is_action_pressed("smoke_order"):
+		request_pending_order(&"smoke")
 		return
 	if event.is_action_pressed("build_fortification"):
 		request_engineering(Squad.TASK_BUILD)
@@ -401,6 +408,8 @@ func _execute_pending_order(screen_pos: Vector2) -> void:
 				_issue(FaceCommand.new(hit.position))
 			&"grenade":
 				_issue(GrenadeCommand.new(hit.position))
+			&"smoke":
+				_issue(SmokeGrenadeCommand.new(hit.position))
 			_:
 				_issue_move(MoveCommand.new(hit.position, Vector3.ZERO, true, _pending_order == &"run"))
 	cancel_pending_order()

@@ -47,7 +47,7 @@ func is_moving() -> bool:
 
 ## Liefert [code]true[/code], wenn der Soldat in diesem Zustand schießen darf.
 ## Standard: ja. In Bewegung entscheidet zusätzlich die Waffe, ob und wie
-## genau geschossen wird ([constant Weapons.MOVING_FIRE]). Gefallene: nein.
+## genau geschossen wird ([constant Weapons.MOVING_FIRE]). Schwer Verwundete und Gefallene: nein.
 func can_engage() -> bool:
 	return true
 

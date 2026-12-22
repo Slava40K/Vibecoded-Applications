@@ -5,8 +5,9 @@ extends RefCounted
 ## Regeln je Soldat (Abstand zur Körpermitte, Deckung über eine Sichtlinie
 ## vom Explosionspunkt zum Körper; Gelände, Gräben und Mauern schützen ganz,
 ## auch aus nächster Nähe, Bäume und Zäune zur Hälfte):
-## - Näher als [constant DISMEMBER_DISTANCE] (waagerecht zu den Füßen): tot,
-##   mit [constant DISMEMBER_CHANCE] reißt es Körperteile ab.
+## - Höchstens [constant DISMEMBER_DISTANCE] vom Körper entfernt: tot, und es
+##   reißt immer Gliedmaßen ab (ein bis drei Teile, mindestens ein Arm oder
+##   Bein). Das Modell zeigt dazu eine doppelt so große Blutlache.
 ## - Bis zum Todesradius: tot mit [constant KILL_CHANCE], sonst verwundet.
 ## - Bis zum Splitterradius: Splittertreffer mit fallender Chance (höchstens
 ##   [constant FRAGMENT_CHANCE]); ein Treffer zählt wie ein Kugeltreffer.
@@ -15,14 +16,11 @@ extends RefCounted
 ## - Bis zum [constant SUPPRESSION_FACTOR]-fachen Splitterradius: Niederhaltung,
 ##   auch hinter Deckung.
 ## Bäume und Zäune im [constant DESTRUCTION_RADIUS] fallen um.
+## Schwer Verwundete am Boden trifft die Explosion wie Liegende.
 ## Die Splitter treffen jede Partei (auch den Werfer und seine Kameraden).
 
-## Unter diesem waagerechten Abstand (m) können Körperteile abreißen.
+## Bis zu diesem Abstand (m) zwischen Explosion und Körper reißen Gliedmaßen ab.
 const DISMEMBER_DISTANCE: float = 1.0
-## Chance auf abgerissene Körperteile unter [constant DISMEMBER_DISTANCE].
-const DISMEMBER_CHANCE: float = 0.75
-## Höchster Höhenunterschied (m) zwischen Explosion und Füßen für Abreißen.
-const DISMEMBER_HEIGHT: float = 1.2
 ## Körperteile, die "Graphics-Modelling" abtrennen kann.
 const BODY_PARTS: Array[StringName] = [&"arm_l", &"arm_r", &"leg_l", &"leg_r", &"head"]
 ## Gewichte der Körperteile beim Auswürfeln (Kopf seltener).
@@ -60,9 +58,9 @@ func _init(space: PhysicsDirectSpaceState3D, rng: RandomNumberGenerator = null) 
 
 ## Wendet die Explosion bei [param point] vom Typ [param data] an.
 func apply(point: Vector3, data: GrenadeData, tree: SceneTree) -> void:
-	for node in tree.get_nodes_in_group(&"soldiers"):
+	for node in tree.get_nodes_in_group(&"soldiers") + tree.get_nodes_in_group(Soldier.DOWNED_GROUP):
 		var soldier := node as Soldier
-		if soldier and soldier.is_alive():
+		if soldier and not soldier.is_dead():
 			_affect(soldier, point, data)
 	_fell_objects(point, tree)
 
@@ -80,11 +78,9 @@ func _affect(soldier: Soldier, point: Vector3, data: GrenadeData) -> void:
 	if exposure <= 0.0:
 		return  # feste Deckung schützt auch aus nächster Nähe (z. B. Mauer dazwischen)
 	var direction := (soldier.global_position - point).normalized() + Vector3.UP * 0.3
-	var feet := soldier.global_position
-	var flat := Vector2(feet.x - point.x, feet.z - point.z).length()
-	if flat < DISMEMBER_DISTANCE and absf(feet.y - point.y) < DISMEMBER_HEIGHT:
-		var parts := _roll_parts(flat) if _rng.randf() < DISMEMBER_CHANCE else ([] as Array[StringName])
-		soldier.receive_blast(direction, true, parts)
+	var gap := LineOfSight.distance_to_body(point, point, soldier) - Soldier.BODY_RADIUS
+	if gap <= DISMEMBER_DISTANCE:
+		soldier.receive_blast(direction, true, _roll_parts(gap))
 		return
 	if distance <= data.kill_radius:
 		soldier.receive_blast(direction, _rng.randf() < KILL_CHANCE * exposure)
@@ -114,12 +110,13 @@ static func _stance_factor(soldier: Soldier) -> float:
 	return 1.0
 
 
-## Würfelt die abgerissenen Körperteile aus; je näher, desto mehr.
-func _roll_parts(flat_distance: float) -> Array[StringName]:
-	var parts: Array[StringName] = [_roll_part([])]
+## Würfelt die abgerissenen Körperteile aus; je näher die Explosion am Körper
+## ([param gap] in Metern), desto mehr. Das erste ist immer ein Arm oder Bein.
+func _roll_parts(gap: float) -> Array[StringName]:
+	var parts: Array[StringName] = [_roll_part([&"head"])]
 	if _rng.randf() < SECOND_PART_CHANCE:
 		parts.append(_roll_part(parts))
-	if flat_distance < DISMEMBER_DISTANCE * 0.5 and _rng.randf() < THIRD_PART_CHANCE:
+	if gap < DISMEMBER_DISTANCE * 0.5 and _rng.randf() < THIRD_PART_CHANCE:
 		parts.append(_roll_part(parts))
 	return parts
 

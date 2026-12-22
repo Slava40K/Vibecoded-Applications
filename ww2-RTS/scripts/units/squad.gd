@@ -35,7 +35,7 @@ var _player_controlled: bool = false
 ## Grobe Richtung zum Feind (waagerecht, normiert). Wird später durch echte
 ## Feindkenntnis ersetzt.
 var _enemy_direction: Vector3 = Vector3.FORWARD
-## Alle Soldaten des Trupps (auch gefallene, ab Schritt 3).
+## Alle Soldaten des Trupps (auch schwer verwundete und gefallene).
 var _soldiers: Array[Soldier] = []
 ## Strategie für die Formation.
 var _formation: FormationStrategy = LineFormation.new()
@@ -69,6 +69,9 @@ const MAX_FORTIFICATIONS: int = 3
 const FORTIFICATION_AHEAD: float = 3.0
 ## Abstand (m) der Pioniere hinter der Baustelle während des Baus.
 const BUILD_STANDOFF: float = 2.5
+## Aufschlag (m) bei der Wahl des Werfers für Sanitäter, die gerade einen
+## Patienten haben: Sie werfen nur, wenn sonst keiner kann.
+const BUSY_MEDIC_PENALTY: float = 1000.0
 ## Pionieraufgaben (siehe [method execute_engineering]).
 const TASK_BUILD: StringName = &"build"
 const TASK_DIG: StringName = &"dig"
@@ -120,7 +123,9 @@ func set_cover_selection(strategy: CoverSelectionStrategy) -> void:
 ## Nimmt [param soldier] in den Trupp auf und fügt ihn als Kindknoten ein.
 func add_soldier(soldier: Soldier) -> void:
 	_soldiers.append(soldier)
-	soldier.died.connect(_on_soldier_died.unbind(1))
+	soldier.died.connect(_on_soldier_lost.unbind(1))
+	soldier.downed.connect(_on_soldier_lost)
+	soldier.treated.connect(_on_soldier_treated)
 	soldier.wounded.connect(roster_changed.emit)
 	add_child(soldier)
 	roster_changed.emit()
@@ -165,7 +170,7 @@ func get_total_strength() -> int:
 	return _soldiers.size()
 
 
-## Liefert alle lebenden Soldaten.
+## Liefert alle lebenden, einsatzfähigen Soldaten (keine schwer Verwundeten).
 func alive_soldiers() -> Array[Soldier]:
 	var result: Array[Soldier] = []
 	for soldier in _soldiers:
@@ -396,19 +401,28 @@ func execute_face(point: Vector3) -> void:
 ## Handgranate auf Befehl: Der Soldat des Trupps (nicht eigenständig) mit
 ## Granate, der [param point] am nächsten ist und dabei weit genug weg steht,
 ## wirft dorthin (siehe [method Soldier.order_grenade]). Liefert
-## [code]true[/code], wenn jemand den Befehl annimmt.
-func execute_grenade(point: Vector3) -> bool:
+## [code]true[/code], wenn jemand den Befehl annimmt. [param smoke] =
+## Rauchgranate; ein Sanitäter mit Patient wirft nur, wenn sonst keiner kann.
+func execute_grenade(point: Vector3, smoke: bool = false) -> bool:
 	var best: Soldier = null
 	var best_distance := INF
 	for soldier in attached_soldiers():
 		var grenadier := soldier.get_grenadier()
-		if grenadier.is_throwing() or not grenadier.can_throw_at(point):
+		if grenadier.is_throwing() or not grenadier.can_throw_at(point, smoke):
 			continue
 		var distance := soldier.global_position.distance_to(point)
+		if soldier.get_medic() and soldier.get_medic().get_patient():
+			distance += BUSY_MEDIC_PENALTY
 		if distance < best_distance:
 			best_distance = distance
 			best = soldier
-	return best != null and best.order_grenade(point)
+	return best != null and best.order_grenade(point, smoke)
+
+
+## Liefert [code]true[/code], wenn ein Soldat, der Truppbefehlen folgt, noch
+## eine Rauchgranate hat.
+func has_smoke() -> bool:
+	return attached_soldiers().any(func(soldier: Soldier) -> bool: return soldier.get_grenadier().get_smoke_count() > 0)
 
 
 ## Lässt alle Soldaten, die Truppbefehlen folgen, sofort stehen bleiben
@@ -511,14 +525,22 @@ func _on_fortification_built(spot: Vector3, facing: Vector3) -> void:
 		execute_move(spot, facing, true)
 
 
-## Ein Soldat ist gefallen: Beobachter informieren. Ist der ganze Trupp
-## gefallen, meldet er sich beim [code]SquadRegistry[/code] ab (Truppleiste,
-## Icons, Höchstzahl der Trupps); die Gefallenen bleiben liegen.
-func _on_soldier_died() -> void:
+## Ein Soldat ist schwer verwundet oder gefallen: Beobachter informieren. Ist
+## niemand mehr einsatzfähig, meldet sich der Trupp beim
+## [code]SquadRegistry[/code] ab (Truppleiste, Icons, Höchstzahl der Trupps);
+## Verwundete und Gefallene bleiben liegen.
+func _on_soldier_lost() -> void:
 	roster_changed.emit()
 	if get_alive_strength() == 0:
 		set_selected(false)
 		SquadRegistry.unregister(self)
+
+
+## Ein schwer Verwundeter ist wieder einsatzfähig: War der Trupp abgemeldet,
+## meldet er sich wieder an.
+func _on_soldier_treated() -> void:
+	SquadRegistry.register(self)
+	roster_changed.emit()
 
 
 ## Liefert alle Deckungsplätze der Szene.

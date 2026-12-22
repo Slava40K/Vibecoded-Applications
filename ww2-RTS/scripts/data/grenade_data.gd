@@ -48,6 +48,21 @@ var power: float:
 	get:
 		return _power
 
+## Radius (m) der Rauchwolke bei voller Ausdehnung; 0 = keine Rauchgranate.
+var smoke_radius: float:
+	get:
+		return _smoke_radius
+
+## Lebensdauer (s) der Rauchwolke vom Zünden bis zum Verwehen.
+var smoke_duration: float:
+	get:
+		return _smoke_duration
+
+## [code]true[/code] bei Rauchgranaten: Statt einer Explosion entsteht eine [SmokeCloud].
+var is_smoke: bool:
+	get:
+		return _smoke_radius > 0.0
+
 var _id: StringName
 var _display_name: String
 var _visual_scene: String
@@ -56,6 +71,8 @@ var _max_throw_range: float
 var _kill_radius: float
 var _wound_radius: float
 var _power: float
+var _smoke_radius: float
+var _smoke_duration: float
 
 
 ## Erzeugt den Typ [param grenade_id] aus den Rohdaten [param data].
@@ -68,3 +85,5 @@ func _init(grenade_id: StringName, data: Dictionary) -> void:
 	_kill_radius = data["kill_radius"]
 	_wound_radius = data["wound_radius"]
 	_power = data["power"]
+	_smoke_radius = data.get("smoke_radius", 0.0)
+	_smoke_duration = data.get("smoke_duration", 0.0)

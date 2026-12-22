@@ -57,6 +57,9 @@ const SHAPES: Dictionary = {
 	# Handgranate: Stielhandgranate im Wurfbogen.
 	&"grenade": "<path d='M3 20Q8 6 19 5' stroke-dasharray='2 3'/>"
 		+ "<rect x='15' y='13' width='6' height='6' rx='1.5' fill='#ffffff'/><path d='M18 13V8'/>",
+	# Rauchgranate: quellende Wolke über einer kleinen Dose.
+	&"smoke": "<path d='M6 14a4 4 0 0 1-.5-7.9A5 5 0 0 1 15 4.5a4.5 4.5 0 0 1 3.5 9.5z'/>"
+		+ "<rect x='9.5' y='17' width='5' height='5' rx='1' fill='#ffffff'/>",
 }
 
 ## Bereits erzeugte Texturen ("kennung@größe" -> Texture2D).

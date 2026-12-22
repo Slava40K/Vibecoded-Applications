@@ -1,0 +1,30 @@
+# Changelog
+
+Alle Änderungen, die auf GitHub gepusht werden, neueste zuerst.
+
+## Noch nicht gepusht
+
+### Icon-Farben nach Seite (22.12.2026)
+
+- Icons eigener Trupps, Panzer und einzeln befehligter Soldaten sind immer blass blau, gegnerische immer blass rot. Vorher waren sie grau und halb durchsichtig.
+- Ausgewählte eigene Einheiten bekommen eine kräftige weiße Umrandung um ihr Icon, die Farbe bleibt gleich. Sind nur einzelne Soldaten eines Trupps ausgewählt, ist die Umrandung dünn.
+- Die Zeichen in Truppleiste und Befehlsleiste sind ebenfalls blass blau.
+- Tests: neue Suite `test_icon_colors`, `test_hud_pictograms` erweitert, `test_controls_and_hud` und `test_tank_map_icons` angepasst.
+
+### Sanitätstrupp, Rauchgranaten und Verwundeten-Markierung (22.12.2026)
+
+- Neuer Trupp im Verstärkungsmenü: Sanitätstrupp, 110 Punkte, vier Mann (Truppführer und drei Sanitäter mit Rotkreuz-Armbinde), für beide Parteien, mit eigenem Icon.
+- Sanitäter finden schwer Verwundete der eigenen Seite im Umkreis von 40 m von selbst, rennen hin und versorgen sie in 6 Sekunden. Währenddessen steht die Blutung. Der Verwundete steht danach leicht verwundet wieder auf, der Sanitäter kehrt auf seinen Posten zurück. Befehle des Spielers gehen vor; nach „Halt“ bleibt er 10 Sekunden stehen.
+- Rauchgranaten: zwei je Mann im Sanitätstrupp, Taste F oder neuer Knopf in der Befehlsleiste, dann Linksklick. Die Wolke (6,5 m Radius, 40 s) sperrt Soldaten und Panzern beider Seiten die Sicht. Kugeln fliegen hindurch, Schaden macht sie nicht.
+- Kleines Zeichen über dem Kopf schwer verwundeter eigener Soldaten (weißes Kreuz auf Rot). Der Ring zeigt die Zeit bis zum Verbluten und ist grün, wenn ein Sanitäter kommt.
+- Verstärkungsmenü kompakter, damit es mit dem neuen Trupp nicht über die Befehlsleiste ragt.
+- Tests: neue Suiten `test_medic_squad` und `test_smoke_grenades`, `test_hud_layout` erweitert.
+
+### Schwer verwundete Soldaten (22.12.2026)
+
+- Ein Treffer, der bisher sofort getötet hätte, verwundet mit 33 % Chance nur schwer (`SoldierHealth.DOWNED_CHANCE`).
+- Schwer Verwundete bleiben liegen, winden sich vor Schmerzen, halten sich die Wunde und verbluten nach 90 Sekunden (`SoldierHealth.BLEED_OUT_TIME`). Die Waffe liegt neben ihnen. Kurz vor dem Tod bewegen sie sich nur noch schwach.
+- Sie zählen nicht zur Truppstärke, nehmen keine Befehle an und werden nicht beschossen. Explosionen und Panzergranaten können sie töten.
+- Leichte Wunden (langsamer, ungenauer) bleiben wie bisher.
+- Anschluss für Sanitäter: `Soldier.treat()`, Gruppe `downed_soldiers`, Signal `GameEvents.soldier_downed`.
+- Tests: neue Suiten `test_wounded_soldiers` und `test_wounded_pose`, `test_soldier_health` erweitert.
