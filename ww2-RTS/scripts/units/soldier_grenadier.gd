@@ -173,11 +173,6 @@ func has_order() -> bool:
 	return _ordered
 
 
-## Liefert den Zielpunkt des befohlenen Wurfs.
-func get_ordered_target() -> Vector3:
-	return _ordered_target
-
-
 ## Liefert [code]true[/code], wenn ein Wurf auf [param point] grundsätzlich
 ## möglich ist: noch eine Granate und nicht näher als [method min_throw_distance].
 ## Die Wurfweite zählt nicht (der Soldat kann heranlaufen).

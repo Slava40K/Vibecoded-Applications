@@ -62,8 +62,6 @@ var _scan_left: float
 var _aim_left: float = 0.0
 ## Zeit ohne Ziel (s).
 var _idle_time: float = 0.0
-## Zahl der abgefeuerten Granaten.
-var _shots: int = 0
 
 
 ## Erzeugt die Feuerleitung von [param owner] mit der Kanone [param gun] und
@@ -80,11 +78,6 @@ func _init(owner: AntiTankGun, gun: TankGunData, selector: AtGunTargetSelector) 
 ## Ersetzt die Zielwahl durch [param selector].
 func set_selector(selector: AtGunTargetSelector) -> void:
 	_selector = selector
-
-
-## Legt den Startwert des Zufalls fest (für Tests).
-func set_seed(seed_value: int) -> void:
-	_rng.seed = seed_value
 
 
 ## Ein Schritt der Feuerleitung. [param may_engage] = das Geschütz darf
@@ -122,11 +115,6 @@ func get_weapon_handler() -> WeaponHandler:
 	return _handler
 
 
-## Liefert die Zahl der bisher abgefeuerten Granaten.
-func get_shot_count() -> int:
-	return _shots
-
-
 ## Beendet den Kampf (Feuerverbot, keine Bedienung).
 func stop() -> void:
 	_set_target(null)
@@ -155,7 +143,6 @@ func _fire_at(target: Node3D) -> void:
 	var visual := _owner.get_visual()
 	var muzzle := visual.get_muzzle_position()
 	visual.play_fire()
-	_shots += 1
 	if target is Tank:
 		_fire_armor_piercing(target as Tank, muzzle)
 	else:

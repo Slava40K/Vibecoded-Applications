@@ -59,16 +59,6 @@ func _ready() -> void:
 	add_to_group(GROUP)
 
 
-## Liefert den Punkt, an dem die Granate einschlägt.
-func get_impact_point() -> Vector3:
-	return _to
-
-
-## Liefert die verbleibende Flugzeit in Sekunden.
-func get_time_left() -> float:
-	return maxf(_flight_time - _elapsed, 0.0)
-
-
 ## Bewegt die Granate, trifft Soldaten in der Flugbahn und löst am Ziel (oder
 ## an einem getroffenen Körper) ihre Wirkung aus.
 func _physics_process(delta: float) -> void:

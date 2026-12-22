@@ -101,11 +101,6 @@ func stop() -> void:
 	_fade_out = 0.0
 
 
-## Liefert [code]true[/code], solange der Motor abgewürgt wird oder aus ist.
-func is_shutting_down() -> bool:
-	return _fade_out >= 0.0
-
-
 ## Liefert [code]true[/code], wenn der Motor ganz aus ist.
 func is_finished() -> bool:
 	return _fade_out == 0.0
@@ -114,21 +109,6 @@ func is_finished() -> bool:
 ## Liefert das Rechenmodell (für Tests und Fehlersuche).
 func get_model() -> EngineSoundModel:
 	return _model
-
-
-## Liefert den Abspieler der Leerlaufschicht (für Tests).
-func get_idle_player() -> AudioStreamPlayer3D:
-	return _idle
-
-
-## Liefert den Abspieler der Fahrschicht (für Tests).
-func get_drive_player() -> AudioStreamPlayer3D:
-	return _drive
-
-
-## Liefert den Abspieler des Kettenrasselns (für Tests).
-func get_tracks_player() -> AudioStreamPlayer3D:
-	return _tracks
 
 
 ## Legt einen Abspieler für [param cue] an.

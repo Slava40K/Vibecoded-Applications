@@ -88,11 +88,6 @@ func get_facing() -> Vector3:
 	return _facing
 
 
-## Liefert die Zahl der bisher ausgehobenen Stufen (0 bis [constant STAGES]).
-func get_stage() -> int:
-	return _stage
-
-
 ## Siehe [method EngineeringWork._get_title].
 func _get_title() -> String:
 	return "Schützengraben"

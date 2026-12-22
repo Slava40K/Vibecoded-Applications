@@ -59,12 +59,6 @@ func can_reach(point: Vector3) -> bool:
 	return elevation >= bp.elevation_min and elevation <= bp.elevation_max
 
 
-## Liefert den Winkel in Grad, um den der Turm noch drehen muss, bis er zum
-## Punkt [param point] zeigt.
-func yaw_error_to(point: Vector3) -> float:
-	return rad_to_deg(absf(angle_difference(_visual.get_turret_yaw(), _visual.aim_angles_to(point).x)))
-
-
 ## Fährt die Winkel [param wanted] (x = Turm, y = Rohr, Bogenmaß) an.
 func _move_to(wanted: Vector2, delta: float) -> void:
 	var bp := _visual.get_blueprint()
