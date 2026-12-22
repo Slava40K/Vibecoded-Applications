@@ -116,7 +116,8 @@ signal flag_contested(contested: bool, position: Vector3)
 
 ## Die Runde ist entschieden. [param winner]: Partei ([enum Faction.Id]) oder
 ## −1 bei Unentschieden. [param reason]: hq_captured (Feldquartier des Gegners
-## eingenommen), elimination (Gegner hat keine Soldaten mehr), draw (beide
+## eingenommen), elimination (Gegner hat keine Soldaten mehr; nur auf
+## Karten ohne Feldquartier, ebenso draw), draw (beide
 ## Seiten zugleich ausgelöscht) oder hq_draw (beide Feldquartiere zugleich
 ## gefallen). Den früheren Grund score (Siegpunkte) gibt es seit 22.12.2026
 ## nicht mehr.

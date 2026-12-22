@@ -5,8 +5,12 @@ extends Node
 ## - [b]Feldquartier:[/b] Wer das Feldquartier ([FieldHQ]) des Gegners
 ##   einnimmt, gewinnt sofort (Grund [code]hq_captured[/code]). Fallen beide
 ##   Feldquartiere im selben Bild, endet die Runde unentschieden
-##   ([code]hq_draw[/code]).
-## - [b]Vernichtung:[/b] Wer keine lebenden Soldaten und keinen fahrbereiten
+##   ([code]hq_draw[/code]). Auf einer Karte mit Feldquartieren ist das die
+##   einzige Siegbedingung (Auftrag vom 22.12.2026): Wer alle Einheiten
+##   verliert, sammelt weiter Punkte und kann neue Trupps anfordern, solange
+##   sein Feldquartier steht.
+## - [b]Vernichtung[/b] (nur auf Karten ohne Feldquartier, die sonst nie
+##   enden würden): Wer keine lebenden Soldaten und keinen fahrbereiten
 ##   Panzer mehr hat und auch keine Verstärkung mehr bekommen kann
 ##   ([method ReinforcementManager.can_recover]), verliert sofort
 ##   ([code]elimination[/code]); trifft es beide zugleich, ist es
@@ -14,8 +18,7 @@ extends Node
 ##
 ## Siegpunkte gibt es nicht mehr (Entscheidung des Nutzers, 22.12.2026):
 ## Flaggen bringen nur noch Punkte für Verstärkung ([ReinforcementManager],
-## [ScoreIncomeRule]). Auf einer Karte ohne Feldquartiere endet die Runde
-## deshalb nur noch durch Vernichtung.
+## [ScoreIncomeRule]).
 ##
 ## Entwurfsmuster: [b]Observer[/b] (hört auf [signal FieldHQ.captured], meldet
 ## [signal match_ended] und [signal GameEvents.match_ended]).
@@ -48,9 +51,10 @@ var _over: bool = false
 var _seen_soldiers: Dictionary = {}
 
 
-## Prüft das Rundenende durch Vernichtung.
+## Prüft das Rundenende durch Vernichtung, aber nur auf Karten ohne
+## Feldquartier: Sonst entscheidet allein dessen Einnahme.
 func _physics_process(_delta: float) -> void:
-	if _over:
+	if _over or has_headquarters():
 		return
 	_check_elimination()
 

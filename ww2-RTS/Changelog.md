@@ -2,6 +2,14 @@
 
 Alle Änderungen, die auf GitHub gepusht werden, neueste zuerst.
 
+## 22.12.2026: Feldquartier als einzige Siegbedingung, faire Lage
+
+- Die Einnahme des gegnerischen Feldquartiers ist jetzt die einzige Siegbedingung. Wer alle Einheiten verliert, ist nicht mehr sofort besiegt, sondern sammelt weiter Punkte und kann Verstärkung anfordern. Nur auf Karten ohne Feldquartier endet die Runde weiter durch Vernichtung.
+- Das feindliche Feldquartier steht jetzt im Nordwesten bei (−100; −450) statt (100; −450), das eigene bleibt im Südosten bei (100; 450). Beide liegen spiegelbildlich zur Kartenmitte, so wie die Flaggen A und C. Der Weg von der nächsten Flagge zum Feldquartier ist damit für beide Seiten fast gleich lang (453 m und 465 m, vorher 289 m und 465 m). Karte neu gebaut.
+- Die Punkteregel mit 1000 Punkten, die Anzeige „0/1000“ und ihre Leiste sind seit PR 20 entfernt. Zusätzlich erscheint der Balken unter den Feldquartier-Zeilen nur noch, solange eine Einnahme läuft oder zurückgeht.
+- Hilfe (F1) angepasst.
+- Tests: neuer Test für gleich lange Wege beider Seiten, Einnahme auf der echten Karte jetzt mit echten Soldaten, Tests für Vernichtung und Balken in `test_field_hq` angepasst.
+
 ## 22.12.2026: Explosionen, Verwundete, Sanitätstrupp, Icon-Farben
 
 Setzt auf dem Stand mit dem Feldquartier als Siegbedingung auf. Schwer Verwundete zählen dort weder als Angreifer noch als Verteidiger.

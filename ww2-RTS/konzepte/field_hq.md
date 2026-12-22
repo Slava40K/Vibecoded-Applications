@@ -16,6 +16,8 @@ Alle Zahlen sind Platzhalter für das spätere Balancing.
 Die erste spielbare Fassung ist umgesetzt: Schritte 1 bis 5 der Reihenfolge in Abschnitt 8.4, mit Platzhalter-Optik. Der Rest dieses Dokuments beschreibt weiter den Entwurf; wo die Umsetzung davon abweicht, steht es hier.
 
 - **Entscheidung des Nutzers (22.12.2026): Die Siegpunkte sind komplett entfernt** (Frage 1). Es gibt nur noch die Punkte für Verstärkung. Das gilt für alle Karten, auch ohne Feldquartier; dort endet die Runde nur durch Vernichtung. Die Aussagen in den Abschnitten 3 und 8.3, alte Karten behielten den Punktesieg, gelten damit nicht mehr.
+- **Auftrag vom 22.12.2026: Die Einnahme des Feldquartiers ist die einzige Siegbedingung.** Vernichtung (Abschnitt 3.2) beendet die Runde nur noch auf Karten ohne Feldquartier.
+- **Lage auf der Testkarte (22.12.2026):** `PlayerHQ` (100; 450), `EnemyHQ` (−100; −450), punktsymmetrisch zur Kartenmitte wie die Flaggen A und C. Vorher stand `EnemyHQ` bei (100; −450) und damit nur 289 m Laufweg von Flagge C, `PlayerHQ` aber 465 m von Flagge A. Jetzt sind es 453 m und 465 m.
 - Umgesetzt: Einnahme durch Anwesenheit (Abschnitt 4), ein Punktestand mit Grundertrag und Vorsprungsbremse (Abschnitte 3 und 7), Besatzung und Sandsäcke als erste Stufe der Verteidigung (Abschnitt 5.2), Platzhalter-Optik mit dem Vertrag aus Abschnitt 8.2, Anzeige und Meldungen (Abschnitt 5.4), Marker `PlayerHQ` und `EnemyHQ` auf der Testkarte, Gegner-KI (Abschnitt 6).
 - Als Vorgabe übernommen, vom Nutzer noch zu bestätigen: alle Werte der Fragen 2, 3 und 7, die Besatzung als MG-Trupp, den der Spieler nicht steuern kann (Frage 5), gleichzeitiger Fall beider Feldquartiere als Unentschieden (Frage 4), Feldquartier immer angreifbar (Frage 6).
 - **Entscheidung des Nutzers (22.12.2026): neue Optik und Befestigung.** Statt Zelt und Funkmast (Abschnitt 7.1) steht jetzt ein befestigtes Haus mit Fahne, Sandsackwällen, zwei MG-Nestern und einer Panzerabwehrkanone. Der Entwurf und der Stand stehen in Abschnitt 11. Damit sind Grafik (Schritt 6) und die Pak aus Schritt 7 umgesetzt.
@@ -98,8 +100,8 @@ Wenn der Nutzer die beiden Systeme getrennt lassen möchte, bleibt der Siegpunkt
 | Ende | Bedingung | Status |
 |---|---|---|
 | Sieg durch HQ | Eine Seite nimmt das HQ der Gegenseite ein | Entscheidung des Nutzers |
-| Sieg durch Vernichtung | Gegenseite hat keine Soldaten, keine Panzer und keine Verstärkung mehr | Vorschlag: bleibt wie heute |
-| Unentschieden | Beide Seiten zugleich vernichtet | Vorschlag: bleibt wie heute |
+| Sieg durch Vernichtung | Gegenseite hat keine Soldaten, keine Panzer und keine Verstärkung mehr | Nur auf Karten ohne Feldquartier (Auftrag vom 22.12.2026) |
+| Unentschieden | Beide Feldquartiere fallen zugleich; auf Karten ohne Feldquartier: beide Seiten zugleich vernichtet | umgesetzt |
 | Kein Sieg durch Punkte | Punktestand erreicht 1000 | Entscheidung des Nutzers: entfällt |
 
 ### 3.3 Zeitlimit und Gleichstand
