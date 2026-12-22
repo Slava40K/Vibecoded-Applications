@@ -18,7 +18,8 @@ Die erste spielbare Fassung ist umgesetzt: Schritte 1 bis 5 der Reihenfolge in A
 - **Entscheidung des Nutzers (22.12.2026): Die Siegpunkte sind komplett entfernt** (Frage 1). Es gibt nur noch die Punkte für Verstärkung. Das gilt für alle Karten, auch ohne Feldquartier; dort endet die Runde nur durch Vernichtung. Die Aussagen in den Abschnitten 3 und 8.3, alte Karten behielten den Punktesieg, gelten damit nicht mehr.
 - Umgesetzt: Einnahme durch Anwesenheit (Abschnitt 4), ein Punktestand mit Grundertrag und Vorsprungsbremse (Abschnitte 3 und 7), Besatzung und Sandsäcke als erste Stufe der Verteidigung (Abschnitt 5.2), Platzhalter-Optik mit dem Vertrag aus Abschnitt 8.2, Anzeige und Meldungen (Abschnitt 5.4), Marker `PlayerHQ` und `EnemyHQ` auf der Testkarte, Gegner-KI (Abschnitt 6).
 - Als Vorgabe übernommen, vom Nutzer noch zu bestätigen: alle Werte der Fragen 2, 3 und 7, die Besatzung als MG-Trupp, den der Spieler nicht steuern kann (Frage 5), gleichzeitiger Fall beider Feldquartiere als Unentschieden (Frage 4), Feldquartier immer angreifbar (Frage 6).
-- Noch nicht umgesetzt: Grafik (Schritt 6), feste Waffen MG-Nest und Pak (Schritt 7), Stacheldraht und Panzersperren, Marke am Bildschirmrand, Klänge, Zeitlimit (Frage 4), Balancing nach Testrunden (Schritt 8), Strategiekarte (Frage 8).
+- **Entscheidung des Nutzers (22.12.2026): neue Optik und Befestigung.** Statt Zelt und Funkmast (Abschnitt 7.1) steht jetzt ein befestigtes Haus mit Fahne, Sandsackwällen, zwei MG-Nestern und einer Panzerabwehrkanone. Der Entwurf und der Stand stehen in Abschnitt 11. Damit sind Grafik (Schritt 6) und die Pak aus Schritt 7 umgesetzt.
+- Noch nicht umgesetzt: MG-Nester als eigene feste Waffen (heute Stellungen für die MG-Schützen der Besatzung), Stacheldraht und Panzersperren, Marke am Bildschirmrand, Klänge, Zeitlimit (Frage 4), Balancing nach Testrunden (Schritt 8), Strategiekarte (Frage 8).
 - Klassen, Verträge und Tests: `HANDOFF.md`, Abschnitt „Feldquartier als Siegbedingung“, und `docs/ARCHITEKTUR.md`.
 
 ## Inhalt
@@ -33,6 +34,7 @@ Die erste spielbare Fassung ist umgesetzt: Schritte 1 bis 5 der Reihenfolge in A
 8. Architektur und Umsetzung
 9. Offene Fragen
 10. Risiken
+11. Befestigtes Feldquartier (umgesetzt)
 
 ---
 
@@ -332,3 +334,45 @@ Tests liegen nach den Projektregeln nur im Repository. Vor neuen Tests wird gepr
 - **KI:** Die KI muss zwischen Flaggen, Verteidigung des HQ und Angriff abwägen. Ohne diese Abwägung verliert sie gegen einen Spieler, der früh das HQ angreift, oder greift selbst nie an.
 - **Leistung:** Zusätzliche Kleinteile am HQ und mehr Einheiten auf der Karte kosten Bildrate. Die Optik sollte wenige Drawcalls haben (zusammengefasste Meshes wie bei den übrigen Prefabs).
 - **Vorhandene Tests:** Tests, die den Sieg bei `score_to_win` prüfen, müssen angepasst werden. Das gilt nur für Karten mit HQ (Abschnitt 8.3).
+
+---
+
+## 11. Befestigtes Feldquartier (umgesetzt am 22.12.2026)
+
+Der Nutzer fand das Zelt mit Funkmast aus Abschnitt 7.1 unansehnlich und hat einen neuen Entwurf vorgegeben. Er ersetzt Abschnitt 7.1 und die erste Stufe der Verteidigung aus Abschnitt 5.2.
+
+### 11.1 Entwurf des Nutzers
+
+- Eines der Hausmodelle, in der Länge verdoppelt (16 m statt 8 m).
+- Eine Fahne auf dem Dach.
+- Sandsäcke direkt an der Hauswand, rund um das Haus.
+- Ein Loch im Dach mit einem MG-Nest, mit Sandsäcken verstärkt.
+- Um das Ganze ein Viereck aus brusthohen Sandsäcken. An der Vorderseite sind die Sandsäcke nur halb so hoch; dort liegen ein weiteres MG-Nest und eine Panzerabwehrkanone.
+
+### 11.2 Umsetzung
+
+| Teil | Maße und Lage (lokal, vorn = −Z) |
+|---|---|
+| Haus | Backstein, 16 × 6 m, First entlang der Front, Tür am Ostgiebel, je 4 Fenster vorn und hinten |
+| Fahne | Mast auf dem First, 4,2 m hoch, Fahne der Partei; sie sinkt mit dem Fortschritt der Einnahme |
+| Sandsäcke am Haus | 3 Lagen rundum, Lücke vor der Tür |
+| MG-Nest im Dach | Öffnung von 3,3 × 2 m in der vorderen Dachfläche, Brüstung aus Sandsäcken, Dachboden als Standfläche |
+| Viereck | 27 × 18 m, Seiten und Rückseite 5 Lagen (1,44 m), unten doppelt dick; Eingang hinten 3,6 m breit, dahinter ein Splitterwall |
+| Vorderseite | 3 Lagen (0,86 m) |
+| MG-Nest vorn | Halbkreis mit 2 m Radius links vor dem Wall, 4 Lagen, in der Mitte eine Scharte |
+| Pak-Stellung | rechts vorn: 2 Lagen Brustwehr vor dem Rohr, 4 Lagen an den Seiten, Pak 40 bzw. ZiS-3 |
+
+Die Besatzung besteht aus zwei MG-Trupps (8 Mann): MG-Schütze und ein Mann im Nest vorn, MG-Schütze und ein Mann im Dach, zwei Mann an der Pak, zwei an der Brustwehr. Hinter allen Wällen liegen weitere Deckungsplätze für Trupps, die das Feldquartier verstärken, dazu Fensterplätze im Haus.
+
+Die Panzerabwehrkanone ist in `PANZERABWEHRKANONE.md` beschrieben: Sie bekämpft zuerst Panzer, sonst Infanterie, und schweigt, wenn ihre Bedienung gefallen ist.
+
+### 11.3 Was das für den Angreifer heißt
+
+- Von vorn trifft er auf zwei MGs und die Pak. Die Pak schwenkt nur rund 30° nach jeder Seite: Panzer, die von der Flanke kommen, bekämpft sie nicht.
+- Die Seiten und die Rückseite sind höher, aber dort stehen anfangs keine Schützen. Der Eingang liegt hinten.
+- Granaten und Sprenggranaten wirken auf die Besatzung in den Nestern wie auf jede Stellung.
+
+### 11.4 Offen
+
+- Balance: Die Befestigung ist viel stärker als die erste Stufe. Ob 8 Mann, zwei MGs und eine Pak richtig sind, zeigen Testrunden.
+- MG-Nester als eigene feste Waffen mit begrenztem Schwenkbereich (Abschnitt 5.1), Wiederbesetzen durch den Angreifer, Zerstören der Pak, Stacheldraht und Panzersperren.
