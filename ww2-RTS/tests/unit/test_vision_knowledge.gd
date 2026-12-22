@@ -29,8 +29,7 @@ func _enemy(position: Vector3 = Vector3.ZERO) -> Soldier:
 
 
 func _kill(s: Soldier) -> void:
-	s.receive_hit(Vector3.FORWARD)
-	s.receive_hit(Vector3.FORWARD)
+	s.receive_blast(Vector3.FORWARD, true)
 
 
 # ---------------------------------------------------------------- Contact

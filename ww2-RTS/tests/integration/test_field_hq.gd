@@ -297,6 +297,26 @@ func test_counts_living_soldiers_inside_the_area() -> void:
 	assert_true(hq.is_under_attack(), "bedrängt")
 
 
+func test_downed_soldiers_neither_capture_nor_defend() -> void:
+	var hq := _hq(GERMAN, Vector3.ZERO, true)
+	var attacker := lone_soldier(SOVIET, Vector3(4, 0, 0))
+	bring_down(attacker)
+	await wait_seconds(0.6)
+	assert_eq(hq.get_present(SOVIET), 0, "ein schwer verwundeter Angreifer zählt nicht")
+	assert_eq(hq.get_progress(), 0.0, "und nimmt nichts ein")
+	attacker.treat()
+	await wait_seconds(0.6)
+	assert_eq(hq.get_present(SOVIET), 1, "nach der Versorgung zählt er wieder")
+	var defender := lone_soldier(GERMAN, Vector3(-5, 0, 0))
+	defender.get_squad().execute_fire_mode(true)
+	attacker.get_squad().execute_fire_mode(true)
+	bring_down(defender)
+	var before := hq.get_progress()
+	await wait_seconds(0.6)
+	assert_false(hq.is_contested(), "ein schwer verwundeter Verteidiger hält nichts auf")
+	assert_true(hq.get_progress() > before, "der Fortschritt steigt weiter")
+
+
 func test_real_time_capture_rate() -> void:
 	var hq := _hq(GERMAN, Vector3.ZERO, true)
 	lone_soldier(SOVIET, Vector3(4, 0, 0))
@@ -577,6 +597,22 @@ func test_garrison_keeps_a_side_alive() -> void:
 		kill(s)
 	await wait_frames(5)
 	assert_false(rules.is_over(), "solange die Besatzung lebt, ist die Seite nicht vernichtet")
+
+
+func test_treated_garrison_stays_a_garrison() -> void:
+	var manager := _reinforcements()
+	var hq := _hq(GERMAN, Vector3.ZERO, true)
+	var garrison := HQDefenseBuilder.new().for_headquarters(hq).build(sandbox)
+	var crew := garrison.alive_soldiers()
+	for soldier in crew:
+		bring_down(soldier)
+	assert_not_has(SquadRegistry.get_all(), garrison, "alle schwer verwundet: abgemeldet")
+	crew[0].treat()
+	assert_has(SquadRegistry.get_all(), garrison, "nach der Versorgung wieder angemeldet")
+	assert_true(garrison.is_garrison(), "weiter feste Besatzung")
+	assert_eq(manager.squad_count(GERMAN), 0, "sie zählt weiter nicht zur Höchstzahl der Trupps")
+	await wait_seconds(0.6)
+	assert_eq(hq.get_present(GERMAN), 1, "der Versorgte verteidigt wieder")
 
 
 # --- Anzeigen ---------------------------------------------------------------------------

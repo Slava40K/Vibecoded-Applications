@@ -63,8 +63,7 @@ func test_attack_is_executable() -> void:
 	var cmd := AttackCommand.new(squad)
 	assert_true(cmd.is_executable(), "lebender Trupp")
 	for s in squad.alive_soldiers():
-		s.receive_hit(Vector3.FORWARD)
-		s.receive_hit(Vector3.FORWARD)
+		s.receive_blast(Vector3.FORWARD, true)
 	assert_false(cmd.is_executable(), "aufgeriebener Trupp")
 	var issued := watch(GameEvents.order_issued)
 	var inv := CommandInvoker.new()

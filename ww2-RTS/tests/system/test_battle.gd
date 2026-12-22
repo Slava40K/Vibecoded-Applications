@@ -93,7 +93,9 @@ func _check_invariants(last_alive: Dictionary) -> void:
 			if t and not t.is_alive():
 				_violate("Ziel ist tot")
 		else:
-			if not (s.get_state() is SoldierDeadState):
+			if s.is_downed() and not (s.get_state() is SoldierDownedState):
+				_violate("Schwer Verwundeter im falschen Zustand (%s)" % s.get_state().get_state_name())
+			if s.is_dead() and not (s.get_state() is SoldierDeadState):
 				_violate("Toter nicht im Zustand Gefallen (%s)" % s.get_state().get_state_name())
 			if cover:
 				_violate("Toter belegt Deckung")

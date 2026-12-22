@@ -29,16 +29,26 @@ func lone_soldier(faction: Faction.Id, position: Vector3, enemy_dir: Vector3 = V
 	for s in squad._soldiers:
 		if s != chosen:
 			sandbox.place(s, Vector3(150, 0, 150 + randf() * 10))
-			s.receive_hit(Vector3.FORWARD)
-			s.receive_hit(Vector3.FORWARD)
+			s.receive_blast(Vector3.FORWARD, true)
 	sandbox.place(chosen, position)
 	return chosen
 
 
-## Tötet einen Soldaten sicher (zwei Treffer).
+## Tötet einen Soldaten sicher und sofort (Kugeln verwunden manchmal nur schwer).
 func kill(soldier: Soldier) -> void:
-	soldier.receive_hit(Vector3.FORWARD)
-	soldier.receive_hit(Vector3.FORWARD)
+	soldier.receive_blast(Vector3.FORWARD, true)
+
+
+## Trifft einen gesunden Soldaten mit einer Kugel, die ihn sicher schwer
+## verwundet (Zufallsgenerator des Soldaten passend gesetzt).
+func bring_down(soldier: Soldier, direction: Vector3 = Vector3.FORWARD) -> void:
+	var rng: RandomNumberGenerator = soldier._rng
+	for candidate in 1000:
+		rng.seed = candidate
+		if rng.randf() < SoldierHealth.LETHAL_CHANCE and rng.randf() < SoldierHealth.DOWNED_CHANCE:
+			rng.seed = candidate
+			soldier.receive_hit(direction)
+			return
 
 
 ## Verwundet einen Soldaten deterministisch.
