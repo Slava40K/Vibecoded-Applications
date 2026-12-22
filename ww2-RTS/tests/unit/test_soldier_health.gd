@@ -58,3 +58,50 @@ func test_lethal_ratio_statistics() -> void:
 		if SoldierHealth.new().apply_hit(rng.randf()) == SoldierHealth.Condition.DEAD:
 			dead += 1
 	assert_between(dead / 2000.0, 0.46, 0.54, "Anteil tödlicher Ersttreffer ≈ 50 %")
+
+
+# ---------------------------------------------------------------- Schwer verwundet
+
+func test_downed_boundary() -> void:
+	assert_eq(SoldierHealth.DOWNED_CHANCE, 0.33, "Vorgabe: 33 % überleben schwer verwundet")
+	assert_eq(SoldierHealth.new().apply_hit(0.0, 0.3299), SoldierHealth.Condition.DOWNED, "knapp unter 0.33")
+	assert_eq(SoldierHealth.new().apply_hit(0.0, 0.33), SoldierHealth.Condition.DEAD, "genau 0.33 tötet")
+	assert_eq(SoldierHealth.new().apply_hit(0.9, 0.0), SoldierHealth.Condition.WOUNDED, "leichte Wunde bleibt leicht")
+
+
+func test_lightly_wounded_can_be_downed() -> void:
+	health.apply_hit(0.9)
+	var died := watch(health.died)
+	assert_eq(health.apply_hit(0.9, 0.0), SoldierHealth.Condition.DOWNED, "zweiter Treffer verwundet schwer")
+	assert_true(health.is_downed(), "schwer verwundet")
+	assert_false(health.is_alive() or health.is_wounded() or health.is_dead(), "nicht einsatzfähig, nicht tot")
+	assert_eq(died["count"], 0, "noch nicht gefallen")
+
+
+func test_hit_on_downed_kills() -> void:
+	health.apply_hit(0.0, 0.0)
+	assert_eq(health.apply_hit(0.99, 0.0), SoldierHealth.Condition.DEAD, "weiterer Treffer tötet immer")
+	assert_eq(health.get_bleed_time_left(), 0.0, "keine Restzeit")
+
+
+func test_bleeding_out() -> void:
+	assert_eq(SoldierHealth.BLEED_OUT_TIME, 90.0, "Vorgabe: 90 s")
+	assert_false(health.bleed(1000.0), "Gesunde bluten nicht")
+	health.apply_hit(0.0, 0.0)
+	var died := watch(health.died)
+	assert_false(health.bleed(89.0), "nach 89 s noch am Leben")
+	assert_almost(health.get_bleed_time_left(), 1.0, 0.001, "Restzeit")
+	assert_true(health.bleed(1.1), "danach verblutet")
+	assert_true(health.is_dead(), "tot")
+	assert_false(health.bleed(1.0), "nur einmal")
+	assert_eq(died["count"], 1, "died einmal")
+
+
+func test_treatment() -> void:
+	assert_false(health.treat(), "Gesunde brauchen keine Hilfe")
+	health.apply_hit(0.0, 0.0)
+	assert_true(health.treat(), "versorgt")
+	assert_true(health.is_alive() and health.is_wounded(), "wieder einsatzfähig, leicht verwundet")
+	assert_false(health.bleed(1000.0), "blutet nicht mehr")
+	health.kill()
+	assert_false(health.treat(), "Tote sind nicht zu retten")

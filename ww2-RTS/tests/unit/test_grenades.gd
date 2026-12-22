@@ -103,6 +103,7 @@ func test_rolled_parts_are_unique_and_known() -> void:
 		var flat := rng.randf_range(0.0, GrenadeBlast.DISMEMBER_DISTANCE)
 		var parts := blast._roll_parts(flat)
 		assert_between(parts.size(), 1, 3, "ein bis drei Teile")
+		assert_ne(parts[0], &"head", "das erste Teil ist immer ein Arm oder Bein")
 		var unique := {}
 		for part in parts:
 			assert_has(GrenadeBlast.BODY_PARTS, part, "bekanntes Körperteil")

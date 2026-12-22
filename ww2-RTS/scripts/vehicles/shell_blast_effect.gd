@@ -23,6 +23,11 @@ func _init(data: GrenadeData, rng: RandomNumberGenerator = null) -> void:
 	_rng = rng
 
 
+## Der Aufschlagzünder löst auch an einem Körper aus.
+func triggers_on_body() -> bool:
+	return true
+
+
 ## Meldet die Explosion und verteilt den Schaden.
 func apply(point: Vector3, _direction: Vector3, world: Node3D) -> void:
 	var center := point + Vector3.UP * BURST_HEIGHT

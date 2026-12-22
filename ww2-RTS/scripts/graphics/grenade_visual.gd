@@ -1,5 +1,6 @@
 extends Node3D
-## Optik einer Handgranate (Graphics-Modelling): 0 = Stielhandgranate M24, 1 = F-1.
+## Optik einer Handgranate (Graphics-Modelling): 0 = Stielhandgranate M24, 1 = F-1,
+## 2 = Rauchgranate.
 ## Ursprung im Schwerpunkt, Längsachse +Y. Physik macht der Eltern-RigidBody3D.
 
 @export var kind: int = 0

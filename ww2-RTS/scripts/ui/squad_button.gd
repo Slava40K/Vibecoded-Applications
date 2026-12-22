@@ -3,7 +3,7 @@ extends Button
 ## Knopf für einen Spieler-Trupp in der Trupp-Leiste unten links.
 ##
 ## Zeigt statt eines Namens das Zeichen des Trupptyps (dasselbe wie über dem
-## Trupp, [method SquadIcon.texture_for]) und daneben die Stärke "(8/10)".
+## Trupp, [method SquadIcon.texture_for], ebenso blass blau) und daneben die Stärke "(8/10)".
 ## Klein in der linken oberen Ecke steht die Zifferntaste; rechts zeigen
 ## Piktogramme ([CommandIcons]) "Feuer halten", ein befohlenes Ziel und
 ## eigenständige Soldaten. Name und Einzelheiten stehen im Tooltip.
@@ -28,6 +28,8 @@ const HOTKEY_FONT_SIZE: int = 11
 const LEFT_PADDING: float = 16.0
 ## Mindestdeckkraft des Hintergrunds (lesbar über Gelände und Hilfetext).
 const MIN_BACKGROUND_ALPHA: float = 0.85
+## Farben des Zeichens je Zustand des Knopfes (alle in der Farbe der Seite).
+const _ICON_COLORS: Array[StringName] = [&"icon_normal_color", &"icon_hover_color", &"icon_pressed_color", &"icon_hover_pressed_color", &"icon_focus_color"]
 ## Hintergründe des Knopfes, deren linker Innenabstand vergrößert wird.
 const _STYLES: Array[StringName] = [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled"]
 
@@ -65,9 +67,12 @@ func _ready() -> void:
 
 
 ## Gibt [param button] die Hintergründe der Trupp-Leiste: Platz links für die
-## Zifferntaste und mindestens [constant MIN_BACKGROUND_ALPHA] Deckkraft (auch
+## Zifferntaste und mindestens [constant MIN_BACKGROUND_ALPHA] Deckkraft; das
+## Zeichen erscheint blass blau wie alle Icons des Spielers (auch
 ## für [TankButton], damit alle Knöpfe der Leiste gleich aussehen).
 static func apply_hud_style(button: Button) -> void:
+	for color_name in _ICON_COLORS:
+		button.add_theme_color_override(color_name, SquadIcon.side_color(false))
 	for style_name in _STYLES:
 		var style := button.get_theme_stylebox(style_name).duplicate() as StyleBox
 		style.content_margin_left = LEFT_PADDING

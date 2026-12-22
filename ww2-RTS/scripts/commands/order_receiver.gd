@@ -82,3 +82,9 @@ func receive_face(_point: Vector3) -> void:
 ## Granaten tun nichts.
 func receive_grenade(_point: Vector3) -> void:
 	pass
+
+
+## Wirft eine Rauchgranate auf [param point] (Regeln wie
+## [method receive_grenade]). Nicht abstrakt: Empfänger ohne Rauchgranaten tun nichts.
+func receive_smoke(_point: Vector3) -> void:
+	pass

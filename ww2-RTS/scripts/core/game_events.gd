@@ -42,11 +42,16 @@ signal bullet_path(from: Vector3, to: Vector3, weapon_id: StringName, tracer: bo
 @warning_ignore("unused_signal")
 signal bullet_impact(position: Vector3, surface: StringName)
 
-## Ein Soldat wurde getroffen und verwundet (nicht tödlich).
+## Ein Soldat wurde getroffen und leicht oder schwer verwundet (nicht tödlich).
 @warning_ignore("unused_signal")
 signal soldier_hit(soldier: Soldier, position: Vector3)
 
-## Ein Soldat ist gefallen.
+## Ein Soldat liegt schwer verwundet am Boden und verblutet (kommt direkt nach
+## [signal soldier_hit]).
+@warning_ignore("unused_signal")
+signal soldier_downed(soldier: Soldier, position: Vector3)
+
+## Ein Soldat ist gefallen, sofort oder nach dem Verbluten.
 @warning_ignore("unused_signal")
 signal soldier_died(soldier: Soldier, position: Vector3)
 
@@ -91,7 +96,8 @@ signal grenade_warning(soldier: Soldier, position: Vector3)
 signal explosion(position: Vector3, power: float)
 
 ## [param soldier] hat durch eine Explosion das Körperteil [param part]
-## verloren (&"head", &"arm_l", &"arm_r", &"leg_l", &"leg_r"). Kommt vor
+## verloren (&"head", &"arm_l", &"arm_r", &"leg_l", &"leg_r") oder wurde von
+## einer Granate direkt getroffen und ganz zerrissen (einmal &"body"). Kommt vor
 ## [signal soldier_died] desselben Soldaten.
 @warning_ignore("unused_signal")
 signal soldier_dismembered(soldier: Soldier, position: Vector3, part: StringName)

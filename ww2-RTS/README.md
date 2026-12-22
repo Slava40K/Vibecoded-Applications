@@ -27,16 +27,18 @@ Beide Seiten beginnen mit einem Schützentrupp. Punkte gibt es laufend (0,5 je S
 - Q / E oder mittlere Maustaste gedrückt halten: drehen und neigen
 - Mausrad: zoomen
 - Linksklick auf Soldat oder Rahmen ziehen: Trupp wählen (Shift = hinzufügen), 1 bis 6 wählt Trupp direkt
-- Doppelklick oder Alt + Klick auf Soldat: nur diesen Soldaten wählen und einzeln befehligen (Shift = dazu/weg). Einzeln befehligte Soldaten werden eigenständig (hellblauer Ring) und folgen Truppbefehlen nicht mehr, bis sie mit R oder „Eingliedern“ zurückkehren. Über jedem eigenständigen Soldaten hängt ein kleines hellblaues Icon mit der Truppnummer; Klick darauf wählt ihn (Shift = dazu/weg). Mehrere einzeln gewählte Soldaten behalten beim Bewegen ihre Aufstellung zueinander (weit verstreute werden in einer Reihe aufgefächert)
+- Doppelklick oder Alt + Klick auf Soldat: nur diesen Soldaten wählen und einzeln befehligen (Shift = dazu/weg). Einzeln befehligte Soldaten werden eigenständig (hellblauer Ring) und folgen Truppbefehlen nicht mehr, bis sie mit R oder „Eingliedern“ zurückkehren. Über jedem eigenständigen Soldaten hängt ein kleines blass blaues Icon mit der Truppnummer; Klick darauf wählt ihn (Shift = dazu/weg). Mehrere einzeln gewählte Soldaten behalten beim Bewegen ihre Aufstellung zueinander (weit verstreute werden in einer Reihe aufgefächert)
 - Trupp auf mehrere Häuser verteilt: Über jedem Haus, in dem Soldaten des Trupps stecken, hängt ein kleines Haus-Zeichen mit Truppnummer und Anzahl der Soldaten darin; Klick wählt genau diese Soldaten (Shift = dazu/weg). Die Befehlsleiste zeigt unter der Auswahl eine Zeile je Haus, z. B. „Haus Nordost bei B: 3“ (Richtung von der nächsten Flagge aus) und „Im Freien: 2“
 - Rechtsklick: hingehen; freie Deckungspunkte in ca. 14 m Umkreis werden automatisch besetzt
 - Doppel-Rechtsklick: hinrennen (aufrecht, schneller)
 - Schießen in Bewegung: MGs schießen nur im Stand, MPs auch im Gehen und Rennen (deutlich ungenauer), Gewehre in Bewegung kaum noch und nur bis rund 100 m
-- Befehlsleiste unten rechts: Bewegen, Rennen, Angreifen, Halt, Feuer halten, Stehen/Hocken/Liegen/Auto, Eingliedern, Ausrichten, Handgranate, Stellung, Graben und Räumen (Pioniere); Esc bricht einen wartenden Befehl ab
-- Icons über den Trupps zeigen den Trupptyp: grau, hervorgehoben bei Auswahl; Raute über entdeckten Feinden
+- Befehlsleiste unten rechts: Bewegen, Rennen, Angreifen, Halt, Feuer halten, Stehen/Hocken/Liegen/Auto, Eingliedern, Ausrichten, Handgranate, Rauchgranate, Stellung, Graben und Räumen (Pioniere); Esc bricht einen wartenden Befehl ab
+- Icons über Trupps und Panzern zeigen den Typ: eigene immer blass blau (Rechteck), entdeckte Feinde immer blass rot (Raute). Ausgewählte eigene Icons haben eine weiße Umrandung
 - Rechte Maustaste ziehen: Blickrichtung festlegen; Alt + Rechtsklick: nur Formation, keine Deckung
 - Strg + Rechtsklick oder T: auf der Stelle zum Punkt ausrichten, ohne zu gehen
 - G, dann Linksklick: Handgranate auf den Punkt werfen (je Trupp der nächste Soldat mit Granate, einzeln gewählte Soldaten werfen selbst; ist das Ziel zu weit, läuft der Werfer heran; auch bei „Feuer halten“)
+- F, dann Linksklick: Rauchgranate auf den Punkt werfen (Sanitätstrupp, zwei je Mann); der Rauch sperrt rund 40 s beiden Seiten die Sicht
+- Sanitätstrupp: versorgt schwer Verwundete im Umkreis von 40 m von selbst; schwer Verwundete tragen ein rotes Zeichen mit weißem Kreuz
 - V / C / X: stehen / hocken / liegen (gilt bis zum nächsten Deckungsbefehl)
 - Soldaten schießen selbst auf entdeckte Gegner in Reichweite; Sichtsystem mit höchstens 120 m Sichtweite (Entdecken stehend ab 85 m, hockend 40 m, liegend 17 m), Gelände sperrt die Sicht, Bäume dämpfen sie; Nebel des Krieges blendet unentdeckte Gegner aus (Debug: F8)
 - Handgranaten: Jeder Soldat hat eine, im Sturmtrupp drei, bei Pionieren und Elite zwei (Wehrmacht Stielhandgranate 24, Rote Armee F-1) und wirft sie selbst auf bekannte Gegner in 8 bis 35 m; wer eine Granate landen sieht, sucht Deckung; Explosionen töten, verwunden und halten nieder, aus unter 1 m Nähe reißen sie oft Körperteile ab

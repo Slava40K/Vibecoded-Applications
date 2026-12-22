@@ -94,6 +94,12 @@ func receive_grenade(point: Vector3) -> void:
 		member.receive_grenade(point)
 
 
+## Alle Mitglieder werfen eine Rauchgranate auf [param point] (wer kann).
+func receive_smoke(point: Vector3) -> void:
+	for member in _members:
+		member.receive_smoke(point)
+
+
 ## Alle Mitglieder gliedern eigenständige Soldaten wieder ein.
 func receive_rejoin() -> void:
 	for member in _members:

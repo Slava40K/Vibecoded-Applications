@@ -96,9 +96,11 @@ func test_clicking_the_own_icon_selects_the_tank_and_highlights_it() -> void:
 	assert_true(tank.is_selected(), "Panzer ausgewählt")
 	assert_true(pc.get_selection().is_empty(), "Trupp-Auswahl aufgehoben")
 	assert_true(icon.is_highlighted(), "Icon hervorgehoben")
+	assert_eq(icon.get_outline_width(), SquadIcon.OUTLINE_FULL, "weiße Umrandung wie bei den Trupps")
 	(get_tree().get_first_node_in_group(TankController.GROUP) as TankController).get_selection().clear()
 	await wait_frames(2)
 	assert_false(icon.is_highlighted(), "nach Abwahl nicht mehr hervorgehoben")
+	assert_eq(icon.get_outline_width(), 0.0, "nach Abwahl keine Umrandung")
 
 
 func test_destroyed_tank_loses_its_icon() -> void:

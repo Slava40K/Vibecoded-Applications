@@ -62,7 +62,7 @@ func _run() -> void:
 	check(alive < 10 or deaths[1] > 0, "Verluste wirken sich aus (Trupp 1: %d/10)" % alive)
 	# Tote sind nicht mehr wählbar / zielbar
 	for s in players[0]._soldiers:
-		if not s.is_alive():
+		if s.is_dead():
 			check(s.collision_layer == 0 and not s.is_in_group(&"soldiers") and s.get_state() is SoldierDeadState, "Gefallener korrekt")
 			break
 	# Feuer frei für Trupp 2

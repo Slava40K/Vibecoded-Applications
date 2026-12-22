@@ -47,11 +47,17 @@ const PART_FIELDS := {
 	&"head": ["helmet", "helmet_band", "hair", "headgear", "cap", "helmet_camo", "helmet_foliage"],
 	&"thigh": ["trousers", "style"],
 	&"shin": ["trousers", "boots", "puttees", "gaiters", "gaiter_color", "boot_style"],
-	&"upper_arm": ["tunic", "camo"],
+	&"upper_arm": ["tunic", "camo", "medic_band"],
 	&"forearm": ["tunic", "camo"],
 	&"forearm_l": ["tunic", "camo"],
 	&"forearm_r": ["tunic", "camo"],
 }
+
+## Heller Kennring der Rauchgranate.
+const SMOKE_BAND := Color(0.72, 0.7, 0.62)
+## Armbinde der Sanitäter: verschmutztes Weiß und dunkles Rot.
+const MEDIC_WHITE := Color(0.74, 0.71, 0.64)
+const MEDIC_RED := Color(0.72, 0.1, 0.08)
 
 ## Modelllängen (m) für Waffen, die in den Spieldaten noch fehlen könnten.
 const WEAPON_LENGTHS := {
@@ -194,7 +200,8 @@ static func weapon(weapon_id: StringName, length: float, _material_for: Callable
 	return _cache[key]
 
 
-## Handgranate: 0 = Stielhandgranate M24, 1 = F-1. Ursprung im Schwerpunkt, Achse +Y.
+## Handgranate: 0 = Stielhandgranate M24, 1 = F-1, 2 = Rauchgranate (Stiel, heller
+## Ring am Kopf). Ursprung im Schwerpunkt, Achse +Y.
 ## [param material_for] wird nicht mehr gebraucht (siehe [method part]).
 static func grenade(kind: int, _material_for: Callable = Callable()) -> ArrayMesh:
 	var key := "g_%d" % kind
@@ -202,8 +209,11 @@ static func grenade(kind: int, _material_for: Callable = Callable()) -> ArrayMes
 		_cache[key] = _lod(func(k: MeshKit) -> void:
 			if kind == 0:
 				_m24(k)
+			elif kind == 1:
+				_f1(k)
 			else:
-				_f1(k))
+				_m24(k)
+				k.lathe(SMOKE_BAND, [[0.0, 0.037], [0.022, 0.037]], Vector3(0.0, 0.012, 0.0), Vector3.UP, Transform3D.IDENTITY, 20))
 	return _cache[key]
 
 
@@ -1318,6 +1328,18 @@ static func _upper_arm(k: MeshKit, u: Dictionary) -> void:
 		[0.013, 0.036, 0.037, 0.0, 0.96],
 		[0.017, 0.016, 0.017, 0.0, 0.95],
 	], Transform3D.IDENTITY, 22)
+	if u.get("medic_band", false):
+		# Armbinde mit rotem Kreuz außen, vorn und hinten
+		k.tube(MEDIC_WHITE, [
+			[-0.2, 0.055, 0.057, 0.002, 0.9],
+			[-0.195, 0.057, 0.059, 0.002, 1.0],
+			[-0.105, 0.061, 0.063, 0.002, 1.0],
+			[-0.1, 0.059, 0.061, 0.002, 0.9],
+		], Transform3D.IDENTITY, 22)
+		for i in 4:
+			var side := Transform3D(Basis(Vector3.UP, i * PI / 2.0), Vector3.ZERO)
+			k.rbox(MEDIC_RED, Vector3(0.0, -0.15, 0.061), Vector3(0.018, 0.062, 0.008), side, 0.2, 1.0, 8)
+			k.rbox(MEDIC_RED, Vector3(0.0, -0.15, 0.061), Vector3(0.054, 0.02, 0.009), side, 0.2, 1.0, 8)
 	# Ellbogen
 	k.ellipsoid(tunic, Vector3(0.0, -0.29, 0.003), Vector3(0.043, 0.043, 0.044), Transform3D.IDENTITY, 14, 8, 0.85)
 	if k.fine:

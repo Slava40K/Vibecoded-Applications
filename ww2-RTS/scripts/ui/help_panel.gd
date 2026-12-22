@@ -24,6 +24,7 @@ const HELP_TEXT: String = "Ziel\n" \
 	+ "  Höchstens 6 Trupps zugleich; Tooltip zeigt Rolle, Bewaffnung und Granaten\n" \
 	+ "  Pioniere: B = Feldstellung bauen (20 s), J = Schützengraben ausheben (40 s, offenes Gelände),\n" \
 	+ "    zusammen höchstens 3; N = Bäume/Zäune räumen\n" \
+	+ "  Sanitätstrupp: versorgt schwer Verwundete im Umkreis von 40 m von selbst, wirft Rauchgranaten (F)\n" \
 	+ "  Panzer (unter den Trupps): trifft nach 25 s ein, höchstens 3 zugleich\n" \
 	+ "  Panzer: Linksklick wählen, Rechtsklick fahren oder Gegner angreifen, H Feuer halten\n" \
 	+ "\n" \
@@ -35,7 +36,7 @@ const HELP_TEXT: String = "Ziel\n" \
 	+ "  Linksklick auf Soldat oder Rahmen ziehen: Trupp wählen (Shift = dazu)\n" \
 	+ "  Doppelklick oder Alt + Klick auf Soldat: nur diesen Soldaten wählen (Shift = dazu)\n" \
 	+ "  Mehrere Einzelne behalten beim Bewegen ihre Aufstellung zueinander\n" \
-	+ "  Eigenständige Soldaten haben ein kleines hellblaues Icon: anklicken zum Auswählen\n" \
+	+ "  Eigenständige Soldaten haben ein kleines blass blaues Icon: anklicken zum Auswählen\n" \
 	+ "  R: eigenständige Soldaten wieder eingliedern\n" \
 	+ "  1 bis 6: Trupp wählen (Reihenfolge der Truppleiste unten links)\n" \
 	+ "  Rechtsklick: hingehen, Deckung in der Nähe wird automatisch besetzt\n" \
@@ -55,12 +56,16 @@ const HELP_TEXT: String = "Ziel\n" \
 	+ "  Unentdeckte Gegner sind ausgeblendet (Nebel des Krieges)\n" \
 	+ "  Panzerabwehr (Panzerfaust bis 60 m, PTRD-41) schießt selbst auf feindliche Panzer;\n" \
 	+ "  Rechtsklick auf einen feindlichen Panzer: gezielt bekämpfen\n" \
+	+ "  Schwer Verwundete tragen ein rotes Zeichen mit weißem Kreuz; der Ring zeigt die Zeit bis zum\n" \
+	+ "  Verbluten (90 s) und ist grün, wenn ein Sanitäter kommt. Halt unterbricht Sanitäter für 10 s\n" \
 	+ "\n" \
 	+ "Handgranaten\n" \
 	+ "  Jeder Soldat hat eine (Sturmtrupp drei, Pioniere und Elite zwei) und wirft sie\n" \
 	+ "  selbst auf bekannte Gegner in 8 bis 35 m\n" \
 	+ "  (nicht bei Feuer halten, nicht im Lauf, nie nahe an Kameraden)\n" \
 	+ "  G, dann Linksklick: Granate auf den Punkt (je Trupp einer, Einzelne selbst; läuft heran)\n" \
+	+ "  F, dann Linksklick: Rauchgranate (nur Sanitätstrupp, zwei je Mann); der Rauch sperrt rund 40 s\n" \
+	+ "  beiden Seiten die Sicht, Kugeln fliegen hindurch\n" \
 	+ "  Wer eine Granate landen sieht, sucht von selbst Deckung\n" \
 	+ "  Rechtsklick auf Gegner: Feuer auf diesen Trupp konzentrieren\n" \
 	+ "  H: Feuer halten ein/aus (zum Anschleichen)\n" \

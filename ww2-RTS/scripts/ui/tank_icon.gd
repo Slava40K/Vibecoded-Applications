@@ -4,8 +4,9 @@ extends Control
 ## Raute, jeweils mit dem Zeichen seines Panzertyps (Kettenoval der
 ## Panzertruppe), im selben Stil wie das [SquadIcon] der Trupps.
 ##
-## Im Ruhezustand halb durchsichtig und grau; ein ausgewählter eigener Panzer
-## wird hervorgehoben. Ein Linksklick auf ein eigenes Icon wählt den Panzer
+## Eigene Panzer sind immer blass blau, feindliche blass rot
+## ([method SquadIcon.side_color]); ein ausgewählter eigener Panzer bekommt
+## eine weiße Umrandung. Ein Linksklick auf ein eigenes Icon wählt den Panzer
 ## (Shift: dazu/weg), ein Rechtsklick auf ein Feind-Icon lässt die
 ## ausgewählten Panzer ihn angreifen. Alles andere geht an die Karte weiter.
 ##
@@ -72,6 +73,11 @@ func is_highlighted() -> bool:
 	return _selected
 
 
+## Liefert die Breite der weißen Umrandung (0 = nicht ausgewählt).
+func get_outline_width() -> float:
+	return SquadIcon.OUTLINE_FULL if _selected else 0.0
+
+
 ## Setzt die Hervorhebung und zeichnet neu, wenn sie sich ändert.
 func set_selected(value: bool) -> void:
 	if value != _selected:
@@ -86,12 +92,13 @@ func place_at(screen_pos: Vector2) -> void:
 
 ## Zeichnet Grafik oder Form (Rechteck bzw. Raute mit Kettenoval).
 func _draw() -> void:
-	var color := SquadIcon.COLOR_SELECTED if _selected else SquadIcon.COLOR_IDLE
+	var color := SquadIcon.side_color(_hostile)
 	var rect := Rect2(Vector2.ZERO, size)
+	SquadIcon.draw_selection_outline(self, rect, get_outline_width())
 	if _texture:
 		draw_texture_rect(_texture, rect, false, color)
 		return
-	var width := 2.5 if _selected else 1.5
+	var width := 1.5
 	var inner := rect.grow(-3.0)
 	var outline: PackedVector2Array
 	if _hostile:

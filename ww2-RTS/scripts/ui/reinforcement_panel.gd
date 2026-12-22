@@ -16,6 +16,8 @@ extends PanelContainer
 const WIDTH: float = 250.0
 ## Abstand zum Bildschirmrand in Pixeln.
 const MARGIN: float = 12.0
+## Schriftgröße der Knöpfe; bestimmt ihre Höhe.
+const BUTTON_FONT_SIZE: int = 13
 
 ## Das Verstärkungssystem.
 var _manager: ReinforcementManager
@@ -53,7 +55,7 @@ func _ready() -> void:
 	offset_right = -MARGIN
 	offset_top = MARGIN
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override(&"separation", 3)
+	box.add_theme_constant_override(&"separation", 1)
 	add_child(box)
 	var title := Label.new()
 	title.text = "Verstärkung anfordern"
@@ -66,13 +68,8 @@ func _ready() -> void:
 	box.add_child(_count_label)
 	var factory := FactionFactory.for_faction(_faction)
 	for type in SquadTypes.all():
-		var button := Button.new()
-		button.focus_mode = Control.FOCUS_NONE
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.text = "%s  (%d)   %d" % [factory.squad_name_for(type.id), factory.loadout_for(type.id).size(), type.cost]
-		button.pressed.connect(_on_request.bind(type.id))
-		box.add_child(button)
-		_buttons[type.id] = button
+		_add_request_button(box, type.id,
+				"%s  (%d)   %d" % [factory.squad_name_for(type.id), factory.loadout_for(type.id).size(), type.cost])
 	_build_tank_section(box)
 	_queue_label = Label.new()
 	_queue_label.add_theme_font_size_override(&"font_size", 12)
@@ -91,13 +88,21 @@ func _build_tank_section(box: VBoxContainer) -> void:
 	_tank_count_label.add_theme_font_size_override(&"font_size", 12)
 	box.add_child(_tank_count_label)
 	for type in types:
-		var button := Button.new()
-		button.focus_mode = Control.FOCUS_NONE
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.text = "%s   %d" % [type.short_name, type.cost]
-		button.pressed.connect(_on_request.bind(type.id))
-		box.add_child(button)
-		_buttons[type.id] = button
+		_add_request_button(box, type.id, "%s   %d" % [type.short_name, type.cost])
+
+
+## Legt in [param box] den Knopf mit der Aufschrift [param text] an, der
+## [param type_id] anfordert. Flach gehalten ([constant BUTTON_FONT_SIZE]),
+## damit das Menü auch mit Warteschlange über der Befehlsleiste endet.
+func _add_request_button(box: VBoxContainer, type_id: StringName, text: String) -> void:
+	var button := Button.new()
+	button.focus_mode = Control.FOCUS_NONE
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.text = text
+	button.add_theme_font_size_override(&"font_size", BUTTON_FONT_SIZE)
+	button.pressed.connect(_on_request.bind(type_id))
+	box.add_child(button)
+	_buttons[type_id] = button
 
 
 ## Aktualisiert Texte und Sperren (Punkte ändern sich laufend).
@@ -143,6 +148,8 @@ func _tooltip(type_id: StringName, reason: StringName) -> String:
 	var text := "%s – %d Punkte\n%s\nBewaffnung: %s\nHandgranaten: %d je Soldat" % [
 		factory.squad_name_for(type_id), type.cost, type.description,
 		weapons_summary(factory.loadout_for(type_id)), type.grenades_per_soldier]
+	if type.smoke_per_soldier > 0:
+		text += "\nRauchgranaten: %d je Soldat" % type.smoke_per_soldier
 	return text + _reason_text(reason)
 
 

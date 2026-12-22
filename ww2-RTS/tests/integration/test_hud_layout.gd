@@ -109,6 +109,19 @@ func test_hud_and_panel_do_not_overlap() -> void:
 		"Flaggenanzeige %s und Verstärkungsmenü %s überdecken sich nicht" % [hud.get_global_rect(), panel.get_global_rect()])
 
 
+## Regression (22.12.2026): Mit dem neunten Trupptyp ragte das Menü über die
+## Befehlsleiste. Es muss auch mit einigen Anforderungen darüber enden.
+func test_panel_ends_above_the_command_bar() -> void:
+	var panel := _new_panel()
+	panel._queue_label.text = "a\nb\nc"
+	panel._queue_label.show()
+	panel.set_process(false)
+	await wait_frames(2)
+	var bar_height := 3 * (CommandBar.BUTTON_SIZE + CommandBar.SPACING) + CommandBar.SELECTION_ICON_SIZE.y
+	var bar_top := float(ProjectSettings.get_setting("display/window/size/viewport_height")) - CommandBar.MARGIN - bar_height
+	assert_true(panel.get_global_rect().end.y <= bar_top, "Menü endet bei %.0f, Leiste beginnt bei %.0f" % [panel.get_global_rect().end.y, bar_top])
+
+
 func test_layout_follows_a_window_resize() -> void:
 	var hud := _new_hud()
 	var panel := _new_panel()

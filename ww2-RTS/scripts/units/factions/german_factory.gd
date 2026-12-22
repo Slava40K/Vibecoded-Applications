@@ -14,6 +14,7 @@ extends FactionFactory
 ## - Pioniertrupp (6): 6 × Kar98k
 ## - Fallschirmjägertrupp (8): FG 42, MP 40, Kar98k
 ## - Aufklärungstrupp (4): Kar98k und MP 40
+## - Sanitätstrupp (4): Truppführer MP 40, 3 Sanitäter mit Kar98k
 
 ## Waffe je Rolle im klassischen Trupp.
 const LOADOUT: Dictionary = {
@@ -58,5 +59,7 @@ func loadout_for(type_id: StringName) -> Array:
 			return [[R.LEADER, &"fg42"]] + repeat(4, R.RIFLEMAN, &"fg42") + repeat(3, R.SUBMACHINE_GUNNER, &"mp40")
 		&"recon":
 			return [[R.LEADER, &"mp40"], [R.RIFLEMAN, &"kar98k"], [R.RIFLEMAN, &"kar98k"], [R.SUBMACHINE_GUNNER, &"mp40"]]
+		&"medic":
+			return [[R.LEADER, &"mp40"]] + repeat(3, R.MEDIC, &"kar98k")
 		_:  # rifle
 			return [[R.LEADER, &"mp40"]] + repeat(9, R.RIFLEMAN, &"kar98k")

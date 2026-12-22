@@ -142,3 +142,22 @@ func test_squad_panel_stacks_bottom_left() -> void:
 	for filler in extra:
 		panel.remove_child(filler)
 		filler.free()
+
+
+# --- Icons über den Trupps ---------------------------------------------------------
+
+func _icon_of(squad: Squad) -> SquadIcon:
+	var layer := pc._selection_box.get_parent().get_node("SquadIcons") as SquadIconLayer
+	return layer._icons[squad] as SquadIcon
+
+
+## Vorgabe vom 22.12.2026: Auswahl zeigt sich nur an der weißen Umrandung.
+func test_selecting_a_squad_outlines_its_map_icon() -> void:
+	var icon := _icon_of(s1)
+	assert_eq(icon.get_outline_width(), 0.0, "nicht ausgewählt: keine Umrandung")
+	pc.get_selection().select_only(s1)
+	assert_eq(icon.get_outline_width(), SquadIcon.OUTLINE_FULL, "Trupp ausgewählt: kräftige Umrandung")
+	pc.get_selection().select_soldier_only(s1.alive_soldiers()[0])
+	assert_eq(icon.get_outline_width(), SquadIcon.OUTLINE_PARTIAL, "nur ein Soldat ausgewählt: dünne Umrandung")
+	pc.get_selection().clear()
+	assert_eq(icon.get_outline_width(), 0.0, "abgewählt: keine Umrandung")

@@ -20,6 +20,7 @@ enum Id {
 	SPOTTER,            ## Beobachter des Scharfschützen
 	ANTI_TANK,          ## Panzerabwehrschütze (Panzerfaust, Panzerbüchse)
 	PIONEER,            ## Pionier
+	MEDIC,              ## Sanitäter, versorgt schwer Verwundete ([SoldierMedic])
 }
 
 ## Deutsche Bezeichnungen der Rollen für die Oberfläche.
@@ -32,6 +33,7 @@ const DISPLAY_NAMES: Dictionary = {
 	Id.SPOTTER: "Beobachter",
 	Id.ANTI_TANK: "Panzerabwehrschütze",
 	Id.PIONEER: "Pionier",
+	Id.MEDIC: "Sanitäter",
 }
 
 

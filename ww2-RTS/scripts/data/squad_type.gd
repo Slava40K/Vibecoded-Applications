@@ -36,6 +36,11 @@ var grenades_per_soldier: int:
 	get:
 		return _grenades_per_soldier
 
+## Rauchgranaten je Soldat beim Eintreffen (geworfen nur auf Befehl).
+var smoke_per_soldier: int:
+	get:
+		return _smoke_per_soldier
+
 ## Kürzester Abstand (s) zwischen zwei Granatenwürfen des Trupps.
 var grenade_interval: float:
 	get:
@@ -76,6 +81,7 @@ var _display_name: String
 var _short_name: String
 var _cost: int
 var _grenades_per_soldier: int
+var _smoke_per_soldier: int
 var _grenade_interval: float
 var _spotting: float
 var _concealment: float
@@ -93,6 +99,7 @@ func _init(p_id: StringName, data: Dictionary) -> void:
 	_short_name = data.get("short", data["name"])
 	_cost = data["cost"]
 	_grenades_per_soldier = data.get("grenades", 1)
+	_smoke_per_soldier = data.get("smoke", 0)
 	_grenade_interval = data.get("grenade_interval", Squad.GRENADE_INTERVAL)
 	_spotting = data.get("spotting", 1.0)
 	_concealment = data.get("concealment", 1.0)

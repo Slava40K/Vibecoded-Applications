@@ -497,9 +497,11 @@ func test_icon_highlight_none_partial_full() -> void:
 	sel.select_only(s1)
 	assert_eq(icon._highlight, SquadIcon.Highlight.FULL, "Trupp gewählt: ganz")
 	assert_eq(_icon_of(s2)._highlight, SquadIcon.Highlight.NONE, "anderer Trupp: keine")
-	assert_eq(icon._current_color(), SquadIcon.COLOR_SELECTED, "Farbe der vollen Hervorhebung")
+	assert_eq(icon.get_outline_width(), SquadIcon.OUTLINE_FULL, "Trupp gewählt: kräftige weiße Umrandung")
+	assert_eq(_icon_of(s2).get_outline_width(), 0.0, "anderer Trupp: keine Umrandung")
 	sel.clear()
 	assert_eq(icon._highlight, SquadIcon.Highlight.NONE, "abgewählt")
+	assert_eq(icon.get_outline_width(), 0.0, "abgewählt: keine Umrandung")
 
 
 func test_icon_click_selects_squad() -> void:
@@ -629,8 +631,7 @@ func test_soldier_icon_disappears_on_rejoin_and_death() -> void:
 	await wait_frames(3)
 	assert_null(_soldier_icon(a), "eingegliedert: Icon weg")
 	var icon_b := _soldier_icon(b)
-	b.receive_hit(Vector3.FORWARD)
-	b.receive_hit(Vector3.FORWARD)
+	b.receive_blast(Vector3.FORWARD, true)
 	await wait_frames(3)
 	assert_null(_soldier_icon(b), "gefallen: Icon weg")
 	assert_true(not is_instance_valid(icon_b) or icon_b.is_queued_for_deletion(), "Icon wird freigegeben")

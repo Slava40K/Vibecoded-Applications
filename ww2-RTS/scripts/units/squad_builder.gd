@@ -133,7 +133,7 @@ func _spawn_soldiers(squad: Squad) -> void:
 		var soldier: Soldier
 		if _type:
 			soldier = factory.create_armed_soldier(loadout[i][0], loadout[i][1], squad)
-			soldier.set_starting_grenades(_type.grenades_per_soldier)
+			soldier.set_starting_grenades(_type.grenades_per_soldier, _type.smoke_per_soldier)
 		else:
 			soldier = factory.create_soldier(role_for_index(i), squad)
 		soldier.name = "Soldat%d" % (i + 1)

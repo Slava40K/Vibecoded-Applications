@@ -101,18 +101,17 @@ func test_dismemberment_reported_before_death() -> void:
 		log.append("tot")
 	GameEvents.soldier_dismembered.connect(on_part)
 	GameEvents.soldier_died.connect(on_died)
-	var attempts := 0
-	while parts.is_empty() and attempts < 10:
-		attempts += 1
+	for attempts in range(1, 6):
+		parts.clear()
 		log.clear()
 		var s := lone_soldier(Faction.Id.SOVIET, Vector3(attempts * 20.0, 0, 0.3))
 		await wait_frames(2)
 		log.clear()  # Tote aus lone_soldier nicht mitzählen
 		_blast(Vector3(attempts * 20.0, 0.15, 0), &"f1", attempts)
 		assert_false(s.is_alive(), "unter 1 m: immer tot (Versuch %d)" % attempts)
+		assert_false(parts.is_empty(), "unter 1 m: immer Gliedmaßen ab (Versuch %d)" % attempts)
 	GameEvents.soldier_dismembered.disconnect(on_part)
 	GameEvents.soldier_died.disconnect(on_died)
-	assert_false(parts.is_empty(), "in 10 Versuchen mindestens einmal Körperteile (Chance je 75 %)")
 	assert_eq(log.back(), "tot", "soldier_died kommt nach allen soldier_dismembered (%s)" % [log])
 	assert_eq(log.count("tot"), 1, "genau ein Tod")
 	for part in parts:

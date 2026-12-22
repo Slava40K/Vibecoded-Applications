@@ -58,6 +58,13 @@ func receive_grenade(point: Vector3) -> void:
 		squad.execute_grenade(point)
 
 
+## Leitet als Rauchgranate an [method Squad.execute_grenade] weiter.
+func receive_smoke(point: Vector3) -> void:
+	var squad := get_squad()
+	if squad:
+		squad.execute_grenade(point, true)
+
+
 ## Leitet an [method Squad.execute_stop] weiter.
 func receive_stop() -> void:
 	var squad := get_squad()
