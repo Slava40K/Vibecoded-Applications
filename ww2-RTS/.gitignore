@@ -5,3 +5,10 @@
 # Python
 __pycache__/
 *.pyc
+
+# Lokale Sicherungen und Transferarchive (siehe HANDOFF.md)
+_backup_*/
+_transfer*/
+
+# Vom Kartengenerator erzeugte Vorschau (tools/map_builder)
+maps_src/*/vorschau.png
