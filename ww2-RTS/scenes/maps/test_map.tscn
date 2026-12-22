@@ -953,36 +953,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 254, 0, -244)
 [node name="Sandbags19" parent="Navigation/Fortifications" instance=ExtResource("249")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 246, 0, -264)
 
-[node name="Sandbags20" parent="Navigation/Fortifications" instance=ExtResource("249")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 91, 0, 439)
-
-[node name="Sandbags21" parent="Navigation/Fortifications" instance=ExtResource("249")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 109, 0, 439)
-
-[node name="Sandbags22" parent="Navigation/Fortifications" instance=ExtResource("249")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 87, 0, 451)
-
-[node name="Sandbags23" parent="Navigation/Fortifications" instance=ExtResource("249")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 113, 0, 451)
-
-[node name="Sandbags24" parent="Navigation/Fortifications" instance=ExtResource("249")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 100, 0, 462)
-
-[node name="Sandbags25" parent="Navigation/Fortifications" instance=ExtResource("249")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 91, 0, -439)
-
-[node name="Sandbags26" parent="Navigation/Fortifications" instance=ExtResource("249")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 109, 0, -439)
-
-[node name="Sandbags27" parent="Navigation/Fortifications" instance=ExtResource("249")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 87, 0, -451)
-
-[node name="Sandbags28" parent="Navigation/Fortifications" instance=ExtResource("249")]
-transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 113, 0, -451)
-
-[node name="Sandbags29" parent="Navigation/Fortifications" instance=ExtResource("249")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 100, 0, -462)
-
 [node name="Trees" type="Node3D" parent="Navigation"]
 
 [node name="Tree1" parent="Navigation/Trees" instance=ExtResource("247")]
