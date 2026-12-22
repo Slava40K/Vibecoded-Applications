@@ -4,7 +4,7 @@ extends Node3D
 ## Ausbau der Gräben (Graphics-Modelling): Laufroste, Bretterverschalung,
 ## Sandsäcke, Stacheldraht, Spanische Reiter und Unterstand-Eingänge.
 ## Reine Optik ohne Kollision, als MultiMesh je Typ (wenige Draw-Calls).
-## Die Positionen erzeugt tools/scene_gen/trenches.py; [member instances]
+## Die Positionen erzeugt tools/map_builder/trenches.py; [member instances]
 ## enthält je Typ 12 Zahlen pro Exemplar (MultiMesh-Pufferformat: Zeilen der
 ## Basis plus Ursprung). Die Knoten werden beim Start gebaut und nicht gespeichert.
 

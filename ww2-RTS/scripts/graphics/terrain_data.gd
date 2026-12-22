@@ -2,7 +2,7 @@
 class_name TerrainData
 extends Resource
 ## Höhen und Farbmasken eines Geländes auf einem quadratischen Raster.
-## Wird von tools/scene_gen/terrain_gen.py erzeugt (Graphics-Modelling).
+## Wird von tools/map_builder erzeugt (Terrain-Builder).
 
 ## Kantenlänge in Metern.
 @export var size: float = 400.0
