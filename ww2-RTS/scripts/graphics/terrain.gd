@@ -56,16 +56,14 @@ func _ready() -> void:
 
 
 ## Bodenhöhe an der Weltposition (x, z). Außerhalb des Geländes: Randhöhe.
+## Die feine Kachel sucht [method _patch_at] (über das Kachelraster, wenn es
+## eines gibt): Ohne Treffer dort werden nicht noch einmal alle Kacheln
+## durchsucht, das kostete auf der Testkarte 239 Vergleiche je Abfrage.
 func height_at(x: float, z: float) -> float:
 	var local := to_local(Vector3(x, 0.0, z))
-	if _patch_size > 0.0:
-		var key := Vector2i(floori(local.x / _patch_size), floori(local.z / _patch_size))
-		var hit: TerrainData = _patch_index.get(key)
-		if hit:
-			return hit.height_at(local.x, local.z) + global_position.y
-	for p in patches:
-		if p and p.contains(local.x, local.z):
-			return p.height_at(local.x, local.z) + global_position.y
+	var patch := _patch_at(local.x, local.z)
+	if patch:
+		return patch.height_at(local.x, local.z) + global_position.y
 	if data == null:
 		return global_position.y
 	return data.height_at(local.x, local.z) + global_position.y
