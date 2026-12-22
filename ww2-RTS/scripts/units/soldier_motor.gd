@@ -60,6 +60,11 @@ var _navigation_seen: bool = false
 ## Soldat darin gerade zuläuft (siehe [method _steering_point]).
 var _path: PackedVector3Array = PackedVector3Array()
 var _path_index: int = 0
+## [code]true[/code], wenn der Agent einen neuen Pfad hat, den [member _path]
+## noch nicht kennt (gemeldet über [signal NavigationAgent3D.path_changed]).
+var _path_dirty: bool = true
+## [code]false[/code], solange der Agent keinen Pfad hat (dann geht es direkt zum Ziel).
+var _agent_has_path: bool = false
 ## Bisherige Befreiungsversuche für das aktuelle Ziel.
 var _recoveries: int = 0
 ## Restzeit (s) des laufenden Zurückweichens.
@@ -73,6 +78,7 @@ var _stall_time: float = 0.0
 func _init(body: CharacterBody3D, agent: NavigationAgent3D) -> void:
 	_body = body
 	_agent = agent
+	_agent.path_changed.connect(_on_path_changed)
 
 
 ## Setzt ein neues Ziel und beginnt die Fahrt.
@@ -85,6 +91,7 @@ func set_destination(destination: Vector3) -> void:
 	_recoveries = 0
 	_backoff_time = 0.0
 	_path = PackedVector3Array()
+	_path_dirty = true
 	_agent.target_position = destination
 
 
@@ -159,17 +166,27 @@ func compute_velocity(delta: float, max_speed: float) -> Vector3:
 ## hochliegenden Wegpunkt stehen. Ein Wegpunkt gilt als erreicht, wenn er
 ## waagerecht näher als [constant CORNER_REACH] ist oder der Soldat schon über
 ## ihn hinaus ist (gemessen in Richtung des Wegstücks, das zu ihm führt).
+## Der Pfad wird nur vom Agenten geholt, wenn dieser einen neuen gemeldet hat,
+## statt ihn in jedem Physikschritt zu kopieren und Punkt für Punkt zu vergleichen.
 func _steering_point() -> Vector3:
 	_agent.get_next_path_position()  # hält den Pfad des Agenten aktuell
-	var path := _agent.get_current_navigation_path()
-	if path.is_empty():
+	if _path_dirty:
+		_path_dirty = false
+		var path := _agent.get_current_navigation_path()
+		_agent_has_path = not path.is_empty()
+		if _agent_has_path and path != _path:
+			_path = path
+			_path_index = mini(1, path.size() - 1)
+	if not _agent_has_path:
 		return _destination
-	if path != _path:
-		_path = path
-		_path_index = mini(1, path.size() - 1)
 	while _path_index < _path.size() - 1 and _is_waypoint_reached(_path_index):
 		_path_index += 1
 	return _path[_path_index]
+
+
+## Der Agent hat einen neuen Pfad berechnet.
+func _on_path_changed() -> void:
+	_path_dirty = true
 
 
 ## Befreiungsversuch: Der Soldat läuft kurz zum vorigen Wegpunkt zurück und
