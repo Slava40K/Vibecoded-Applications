@@ -1,12 +1,15 @@
 class_name ObjectiveHud
 extends VBoxContainer
 ## Anzeige oben in der Mitte: je Flagge ein Kästchen mit Halter, Kontrolle
-## und Soldaten im Umkreis, darunter der Siegpunktestand beider Seiten und am
-## Ende der Runde Sieg oder Niederlage mit "Neu starten".
+## und Soldaten im Umkreis, darunter je Feldquartier eine Zeile mit dem Stand
+## der Einnahme (damit man ihn auch sieht, wenn das Feldquartier nicht im
+## Bild ist) und am Ende der Runde Sieg oder Niederlage mit "Neu starten".
+## Siegpunkte zeigt sie nicht mehr: Die gibt es seit dem Feldquartier nicht
+## mehr, den Punktestand für Verstärkung zeigt das [ReinforcementPanel].
 ##
-## Entwurfsmuster: [b]Observer[/b]. Liest [CapturePoint]s und [ConquestRules]
-## nur über deren Signale bzw. Abfragen; ändert nichts am Spiel außer dem
-## Anhalten nach Rundenende.
+## Entwurfsmuster: [b]Observer[/b]. Liest [CapturePoint]s, [FieldHQ]s und
+## [ConquestRules] nur über deren Signale bzw. Abfragen; ändert nichts am
+## Spiel außer dem Anhalten nach Rundenende.
 
 ## Breite der Anzeige in Pixeln.
 const WIDTH: float = 460.0
@@ -23,10 +26,10 @@ var _points: Array[CapturePoint] = []
 var _rules: ConquestRules
 ## Je Flagge: {label: Label, bar: ProgressBar}.
 var _flag_rows: Array[Dictionary] = []
-## Punktebalken je Partei.
-var _score_bars: Dictionary = {}
-## Punktetext je Partei.
-var _score_labels: Dictionary = {}
+## Die Feldquartiere, das eigene zuerst.
+var _headquarters: Array[FieldHQ] = []
+## Je Feldquartier: {label: Label, bar: ProgressBar}.
+var _hq_rows: Array[Dictionary] = []
 ## Ende-Anzeige (erst bei Rundenende sichtbar).
 var _end_panel: PanelContainer
 ## Text der Ende-Anzeige.
@@ -34,8 +37,9 @@ var _end_label: Label
 
 
 ## Erzeugt die Anzeige für [param points] (eine [CapturePoint] oder ein Array
-## davon) und [param rules] aus Sicht von [param player_faction].
-func _init(points: Variant, rules: ConquestRules, player_faction: Faction.Id) -> void:
+## davon), [param rules] und die Feldquartiere [param headquarters] aus Sicht
+## von [param player_faction].
+func _init(points: Variant, rules: ConquestRules, player_faction: Faction.Id, headquarters: Array = []) -> void:
 	if points is CapturePoint:
 		_points.append(points)
 	else:
@@ -43,6 +47,12 @@ func _init(points: Variant, rules: ConquestRules, player_faction: Faction.Id) ->
 			_points.append(point)
 	_rules = rules
 	_player_faction = player_faction
+	for hq: FieldHQ in headquarters:
+		# Das eigene Feldquartier steht oben.
+		if hq.faction == player_faction:
+			_headquarters.push_front(hq)
+		else:
+			_headquarters.append(hq)
 	name = "ObjectiveHud"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -75,9 +85,8 @@ func _ready() -> void:
 		var bar := _new_bar(-1.0, 1.0, box_width)
 		cell.add_child(bar)
 		_flag_rows.append({"label": label, "bar": bar})
-	for faction: Faction.Id in [_player_faction, Faction.opponent_of(_player_faction)]:
-		_score_labels[faction] = _add_label(14)
-		_score_bars[faction] = _add_bar(0.0, _rules.score_to_win)
+	for hq in _headquarters:
+		_hq_rows.append({"label": _add_label(14), "bar": _add_bar(0.0, 1.0)})
 	_build_end_panel()
 	_rules.match_ended.connect(_on_match_ended)
 	_refresh()
@@ -106,23 +115,56 @@ func _refresh() -> void:
 		label.modulate = NEUTRAL_COLOR if holder == CapturePoint.NEUTRAL else _color_of(holder)
 		bar.value = point.get_control()
 		bar.modulate = _color_of(Faction.Id.GERMAN if point.get_control() >= 0.0 else Faction.Id.SOVIET)
-	for faction: Faction.Id in _score_bars:
-		var score := _rules.get_score(faction)
-		(_score_labels[faction] as Label).text = "%s%s: %d / %d Siegpunkte" % [Faction.display_name(faction), " (du)" if faction == _player_faction else "", int(score), int(_rules.score_to_win)]
-		(_score_bars[faction] as ProgressBar).value = score
-		(_score_bars[faction] as ProgressBar).modulate = _color_of(faction)
+	for i in _headquarters.size():
+		var hq := _headquarters[i]
+		if not is_instance_valid(hq):
+			continue
+		var hq_label: Label = _hq_rows[i]["label"]
+		var hq_bar: ProgressBar = _hq_rows[i]["bar"]
+		hq_label.text = hq_text(hq, _player_faction)
+		hq_label.modulate = _color_of(hq.faction)
+		hq_bar.value = hq.get_progress()
+		# Die Füllung hat die Farbe des Angreifers.
+		hq_bar.modulate = _color_of(hq.get_attacker_faction())
+
+
+## Liefert die Zeile für [param hq] aus Sicht von [param player_faction], z. B.
+## "Eigenes Feldquartier: wird eingenommen 34 %  2:3" (Verteidiger:Angreifer).
+static func hq_text(hq: FieldHQ, player_faction: Faction.Id) -> String:
+	var own := hq.faction == player_faction
+	var percent := int(round(hq.get_progress() * 100.0))
+	var state := "sicher"
+	if hq.is_captured():
+		state = "gefallen"
+	elif hq.is_contested():
+		state = "umkämpft! %d %%" % percent
+	elif hq.get_progress() > 0.0:
+		state = "%s %d %%" % ["wird eingenommen" if hq.get_present(hq.get_attacker_faction()) > 0 else "erholt sich", percent]
+	return "%s Feldquartier: %s  %d:%d" % ["Eigenes" if own else "Feindliches", state,
+		hq.get_present(hq.faction), hq.get_present(hq.get_attacker_faction())]
 
 
 ## Rundenende: Ergebnis zeigen und das Spiel anhalten.
 func _on_match_ended(winner: int, reason: StringName) -> void:
-	if reason == &"draw":
-		_end_label.text = "Unentschieden\nBeide Seiten haben alle Soldaten verloren"
-	else:
-		var won := winner == _player_faction
-		var why := "Siegpunkte erreicht" if reason == &"score" else "Gegner ausgeschaltet" if won else "alle Soldaten gefallen, keine Verstärkung mehr bezahlbar"
-		_end_label.text = "%s\n%s gewinnt (%s)" % ["Sieg!" if won else "Niederlage", Faction.display_name(winner), why]
+	_end_label.text = end_text(winner, reason, _player_faction)
 	_end_panel.visible = true
 	get_tree().paused = true
+
+
+## Liefert den Text der Ende-Anzeige für [param winner] und [param reason]
+## (siehe [signal GameEvents.match_ended]) aus Sicht von [param player_faction].
+static func end_text(winner: int, reason: StringName, player_faction: Faction.Id) -> String:
+	if reason == ConquestRules.REASON_DRAW:
+		return "Unentschieden\nBeide Seiten haben alle Soldaten verloren"
+	if reason == ConquestRules.REASON_HQ_DRAW:
+		return "Unentschieden\nBeide Feldquartiere sind zugleich gefallen"
+	var won := winner == player_faction
+	var why := ""
+	if reason == ConquestRules.REASON_HQ_CAPTURED:
+		why = "feindliches Feldquartier eingenommen" if won else "eigenes Feldquartier verloren"
+	else:
+		why = "Gegner ausgeschaltet" if won else "alle Soldaten gefallen, keine Verstärkung mehr bezahlbar"
+	return "%s\n%s gewinnt (%s)" % ["Sieg!" if won else "Niederlage", Faction.display_name(winner), why]
 
 
 ## "Neu starten": Spiel fortsetzen und die Szene neu laden.

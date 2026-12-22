@@ -1,13 +1,17 @@
 class_name ReinforcementManager
 extends Node
-## Verstärkungssystem: Nachschubpunkte aus gehaltenen Flaggen, Anfordern von
-## Trupps und Panzern und ihr Eintreffen an den Verstärkungspunkten der Partei.
+## Verstärkungssystem: der Punktestand jeder Seite, Anfordern von Trupps und
+## Panzern und ihr Eintreffen an den Verstärkungspunkten der Partei.
 ##
 ## Regeln (Spielwerte, nach eigenem Ermessen, siehe Exporte):
-## - Jede Partei erhält je gehaltener Flagge [member points_per_flag]
-##   Punkte pro Sekunde, dazu einen kleinen Grundnachschub
-##   [member base_points_per_second], damit eine Seite ohne Flagge nicht
-##   endgültig festsitzt. Höchstens [member max_points] Punkte.
+## - Es gibt nur diesen einen Punktestand; Siegpunkte gibt es nicht mehr
+##   (Entscheidung des Nutzers, 22.12.2026). Den Ertrag je Sekunde berechnet
+##   die [member income_rule] (Entwurfsmuster [b]Strategy[/b], Vorgabe
+##   [LeadBrakeIncomeRule]): 0,5 Punkte Grundertrag, damit eine Seite ohne
+##   Flagge nicht endgültig festsitzt, dazu 1 Punkt je gehaltener Flagge,
+##   gebremst bei großem Vorsprung. Höchstens [member max_points] Punkte.
+## - Feste Besatzungen ([method Squad.is_garrison], z. B. am Feldquartier)
+##   zählen nicht zur Höchstzahl der Trupps.
 ## - Ein Trupp kostet die Punkte seines Typs ([member SquadType.cost]) und
 ##   trifft nach [member delivery_time] Sekunden am nächsten
 ##   Verstärkungspunkt ein (abwechselnd; stehen dort noch Soldaten, weiter hinten).
@@ -48,10 +52,6 @@ const TANK_LIMIT: StringName = &"tank_limit"
 ## Den Typ gibt es nicht oder nicht für diese Partei (z. B. T-34 für die Deutschen).
 const UNKNOWN_TYPE: StringName = &"unknown"
 
-## Punkte je Sekunde und gehaltener Flagge.
-@export var points_per_flag: float = 1.25
-## Grundnachschub je Sekunde, auch ohne Flagge.
-@export var base_points_per_second: float = 0.5
 ## Punkte zu Beginn der Runde.
 @export var start_points: float = 0.0
 ## Höchststand der Punkte.
@@ -75,12 +75,18 @@ const CLEAR_DISTANCE: float = 9.0
 ## stehen (halbe Länge eines Panzers plus Abstand).
 const TANK_CLEAR_DISTANCE: float = 12.0
 
+## Regel für den Ertrag je Sekunde (austauschbar, z. B. [FlagIncomeRule] mit
+## 0 und 0 für "kein Ertrag" auf der Testmap).
+var income_rule: ScoreIncomeRule = LeadBrakeIncomeRule.new()
+
 ## Partei des Spielers (deren Trupps steuert der Spieler).
 var _player_faction: Faction.Id = Faction.Id.GERMAN
 ## Knoten, unter dem die Trupps angelegt werden.
 var _units_root: Node3D
 ## Punkte je Partei.
 var _points: Dictionary = {}
+## Seit Rundenbeginn verdiente Punkte je Partei (ohne Abzug der Ausgaben).
+var _earned: Dictionary = {}
 ## Angeforderte Trupps und Panzer: je Eintrag {faction, type, time_left};
 ## type ist ein [SquadType] oder ein [TankType].
 var _queue: Array[Dictionary] = []
@@ -99,6 +105,7 @@ func setup(units_root: Node3D, player_faction: Faction.Id) -> void:
 	_player_faction = player_faction
 	for faction: Faction.Id in [Faction.Id.GERMAN, Faction.Id.SOVIET]:
 		_points[faction] = start_points
+		_earned[faction] = 0.0
 		_spawn_turn[faction] = 0
 
 
@@ -119,16 +126,33 @@ func add_points(faction: Faction.Id, amount: float) -> void:
 	points_changed.emit(faction, _points[faction])
 
 
-## Liefert den aktuellen Nachschub von [param faction] in Punkten je Sekunde.
+## Liefert den aktuellen Ertrag von [param faction] in Punkten je Sekunde
+## (nach der [member income_rule]; ohne Regel 0).
 func get_income(faction: Faction.Id) -> float:
-	return base_points_per_second + points_per_flag * _flags_held(faction)
+	if income_rule == null:
+		return 0.0
+	return income_rule.income_per_second(_flags_held(faction), get_lead(faction))
 
 
-## Liefert die Zahl der Trupps von [param faction]: lebende und angeforderte.
+## Liefert die Punkte, die [param faction] seit Rundenbeginn verdient hat
+## (der Ertrag über die ganze Runde, nicht der Kontostand, der durch
+## Anforderungen sinkt).
+func get_earned(faction: Faction.Id) -> float:
+	return _earned.get(faction, 0.0)
+
+
+## Liefert den Vorsprung von [param faction] an verdienten Punkten vor der
+## Gegenseite (negativ = Rückstand).
+func get_lead(faction: Faction.Id) -> float:
+	return get_earned(faction) - get_earned(Faction.opponent_of(faction))
+
+
+## Liefert die Zahl der Trupps von [param faction]: lebende und angeforderte
+## (ohne feste Besatzungen).
 func squad_count(faction: Faction.Id) -> int:
 	var count := 0
 	for squad in SquadRegistry.get_squads_of(faction):
-		if squad.get_alive_strength() > 0:
+		if squad.get_alive_strength() > 0 and not squad.is_garrison():
 			count += 1
 	return count + pending_count(faction)
 
@@ -257,9 +281,15 @@ func spawn_tank_now(faction: Faction.Id, type_id: StringName, position: Vector3,
 
 ## Zählt Punkte und lässt angeforderte Trupps eintreffen.
 func _physics_process(delta: float) -> void:
+	# Erst alle Erträge berechnen, dann gutschreiben: Der Vorsprung soll für
+	# beide Seiten vom selben Stand ausgehen.
+	var gains: Dictionary = {}
+	for faction: Faction.Id in _points:
+		gains[faction] = get_income(faction) * delta
 	for faction: Faction.Id in _points:
 		var before := floorf(get_points(faction))
-		_points[faction] = minf(get_points(faction) + get_income(faction) * delta, max_points)
+		_earned[faction] = get_earned(faction) + float(gains[faction])
+		_points[faction] = minf(get_points(faction) + float(gains[faction]), max_points)
 		if floorf(_points[faction]) != before:
 			points_changed.emit(faction, _points[faction])
 	var arrived: Array[Dictionary] = []

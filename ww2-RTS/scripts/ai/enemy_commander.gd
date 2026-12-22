@@ -23,6 +23,14 @@ extends Node
 ## - Panzer (21.12.2026): Jeder Panzer hat eine [TankAI]. Er unterstützt an
 ##   der nächsten Flagge, die nicht sicher in eigener Hand ist
 ##   ([method tank_objective_for]), und schießt selbstständig.
+## - Feldquartiere (22.12.2026, [code]konzepte/field_hq.md[/code]): Wird das
+##   eigene Feldquartier bedrängt ([method FieldHQ.is_under_attack]), gehen
+##   die [constant HQ_DEFENDERS] nächsten Trupps dorthin zurück, bis es wieder
+##   sicher ist; Panzer ebenso. Ist die KI stark genug
+##   ([method _assault_size]: Mehrheit der Flaggen und mindestens
+##   [constant HQ_ASSAULT_MIN_SQUADS] Trupps mehr, als es Flaggen gibt),
+##   greifen diese überzähligen Trupps das feindliche Feldquartier an. Die
+##   feste Besatzung des eigenen Feldquartiers führt der Kommandeur nicht.
 ## - Die KI startet erst, wenn die Wegfindung fertig ist, und nach
 ##   [member start_delay] Sekunden.
 
@@ -42,6 +50,12 @@ const TANK_ENTRY: StringName = &"tank"
 const PURCHASE_PLAN: Array[StringName] = [&"rifle", &"assault", &"mg", TANK_ENTRY, &"rifle", &"sniper", &"at",
 	&"rifle", TANK_ENTRY, &"elite", &"recon", &"assault", &"pioneer", &"mg"]
 
+## So viele Trupps schickt die KI zurück, wenn ihr Feldquartier bedrängt wird.
+const HQ_DEFENDERS: int = 2
+## Ab so vielen überzähligen Trupps (über einen je Flagge hinaus) beginnt der
+## Angriff auf das feindliche Feldquartier.
+const HQ_ASSAULT_MIN_SQUADS: int = 2
+
 ## Wartezeit nach dem Start der Karte (s).
 @export var start_delay: float = 5.0
 
@@ -53,6 +67,10 @@ var _tank_ais: Array[TankAI] = []
 var _tank_index: int = 0
 ## Alle Flaggen.
 var _objectives: Array[CapturePoint] = []
+## Eigenes Feldquartier (verteidigen) oder [code]null[/code].
+var _own_hq: FieldHQ = null
+## Feldquartier des Gegners (angreifen) oder [code]null[/code].
+var _enemy_hq: FieldHQ = null
 ## Läuft die KI schon?
 var _running: bool = false
 ## Partei der KI (aus dem ersten Trupp bzw. [method set_reinforcements]).
@@ -78,6 +96,30 @@ func set_objective(objective: CapturePoint) -> void:
 ## Legt alle Flaggen als mögliche Ziele fest.
 func set_objectives(objectives: Array[CapturePoint]) -> void:
 	_objectives = objectives.duplicate()
+
+
+## Legt das eigene Feldquartier fest: Wird es bedrängt, schickt die KI
+## Trupps zurück.
+func set_own_headquarters(hq: FieldHQ) -> void:
+	_own_hq = hq
+	if not GameEvents.hq_attacked.is_connected(_on_hq_attacked):
+		GameEvents.hq_attacked.connect(_on_hq_attacked)
+
+
+## Legt das Feldquartier des Gegners fest: Ist die KI stark genug, greift
+## sie es an.
+func set_enemy_headquarters(hq: FieldHQ) -> void:
+	_enemy_hq = hq
+
+
+## Liefert das eigene Feldquartier oder [code]null[/code].
+func get_own_headquarters() -> FieldHQ:
+	return _own_hq if is_instance_valid(_own_hq) else null
+
+
+## Liefert das Feldquartier des Gegners oder [code]null[/code].
+func get_enemy_headquarters() -> FieldHQ:
+	return _enemy_hq if is_instance_valid(_enemy_hq) else null
 
 
 ## Verbindet die KI mit dem Verstärkungssystem: sie kauft für [param faction]
@@ -125,13 +167,19 @@ func get_tank_ais() -> Array[TankAI]:
 	return _tank_ais
 
 
-## Liefert die Flagge für einen Panzer bei [param from]: die nächste, die
-## nicht sicher in eigener Hand ist, sonst die eigene Flagge, die dem Gegner
-## am nächsten liegt ([code]null[/code] ohne Flaggen).
-func tank_objective_for(from: Vector3) -> CapturePoint:
+## Liefert das Ziel für einen Panzer bei [param from]: das eigene
+## Feldquartier, solange es bedrängt wird, sonst die nächste Flagge, die
+## nicht sicher in eigener Hand ist, sonst das feindliche Feldquartier, wenn
+## dort schon Trupps angreifen, sonst die eigene Flagge, die dem Gegner am
+## nächsten liegt ([code]null[/code] ohne Ziele).
+func tank_objective_for(from: Vector3) -> ObjectiveZone:
+	if _own_hq_threatened():
+		return _own_hq
 	var targets := _targets()
 	if not targets.is_empty():
 		return _nearest(targets, from)
+	if get_enemy_headquarters() != null and not _group_of(_enemy_hq).is_empty():
+		return _enemy_hq
 	return _front_objective()
 
 
@@ -214,7 +262,7 @@ func _physics_process(delta: float) -> void:
 # ================================================================ Ziele
 
 ## Liefert die lebenden KIs, deren Ziel [param objective] ist.
-func _group_of(objective: CapturePoint) -> Array[SquadAI]:
+func _group_of(objective: ObjectiveZone) -> Array[SquadAI]:
 	var result: Array[SquadAI] = []
 	for ai in _living():
 		if ai.get_objective() == objective:
@@ -282,13 +330,16 @@ func _front_objective() -> CapturePoint:
 	return front
 
 
-## Verteilt die Ziele neu (siehe Klassenbeschreibung).
+## Verteilt die Ziele neu (siehe Klassenbeschreibung): zuerst die Aufgaben
+## an den Feldquartieren, dann die Flaggen unter den übrigen Trupps.
 func _reassign() -> void:
+	if _assign_hq_duties():
+		_assign_lanes()
 	var targets := _targets()
 	if targets.is_empty():
 		_balance_defenders()
 		return
-	var living := _living()
+	var living := _flag_squads()
 	var attackers := 0
 	for ai in living:
 		if ai.get_objective() == null or targets.has(ai.get_objective()):
@@ -352,13 +403,133 @@ func _assign_lanes() -> void:
 		if not groups.has(objective):
 			groups[objective] = []
 		groups[objective].append(ai)
-	for objective: CapturePoint in groups:
+	for objective: ObjectiveZone in groups:
 		var ordered: Array = groups[objective]
 		ordered.sort_custom(func(a: SquadAI, b: SquadAI) -> bool:
 			return a.lateral_of(a.get_squad().get_center()) < b.lateral_of(b.get_squad().get_center()))
 		var count := ordered.size()
 		for i in count:
 			(ordered[i] as SquadAI).set_lane_offset((i - (count - 1) / 2.0) * LANE_SPACING)
+
+
+# ================================================================ Feldquartiere
+
+## Liefert [code]true[/code], wenn das eigene Feldquartier bedrängt wird.
+func _own_hq_threatened() -> bool:
+	var hq := get_own_headquarters()
+	return hq != null and hq.is_under_attack()
+
+
+## Liefert [code]true[/code], wenn [param ai] eine Aufgabe an einem
+## Feldquartier hat (verteidigen oder angreifen).
+func _has_hq_duty(ai: SquadAI) -> bool:
+	return ai.get_objective() is FieldHQ
+
+
+## Liefert die lebenden KIs ohne Aufgabe an einem Feldquartier (sie teilen
+## sich die Flaggen).
+func _flag_squads() -> Array[SquadAI]:
+	var result: Array[SquadAI] = []
+	for ai in _living():
+		if not _has_hq_duty(ai):
+			result.append(ai)
+	return result
+
+
+## Zählt die Flaggen, die die KI hält.
+func _flags_held() -> int:
+	var count := 0
+	for objective in _objectives:
+		if is_instance_valid(objective) and objective.get_owner_faction() == _faction:
+			count += 1
+	return count
+
+
+## Zählt die gültigen Flaggen.
+func _flag_count() -> int:
+	var count := 0
+	for objective in _objectives:
+		if is_instance_valid(objective):
+			count += 1
+	return count
+
+
+## Liefert, wie viele Trupps das feindliche Feldquartier angreifen sollen
+## (0 = kein Angriff). "Stark genug" heißt: Die KI hält die Mehrheit der
+## Flaggen und hat nach Abzug der Verteidiger des eigenen Feldquartiers mehr
+## Trupps, als es Flaggen gibt; ein Trupp je Flagge bleibt zurück. Begonnen
+## wird erst mit [constant HQ_ASSAULT_MIN_SQUADS] überzähligen Trupps; ein
+## laufender Angriff geht weiter, solange noch einer überzählig ist.
+func _assault_size(defenders: int) -> int:
+	var hq := get_enemy_headquarters()
+	if hq == null or hq.is_captured():
+		return 0
+	var flags := _flag_count()
+	if flags > 0 and _flags_held() * 2 <= flags:
+		return 0
+	var surplus := _living().size() - defenders - flags
+	var running := not _group_of(hq).is_empty()
+	return surplus if surplus >= (1 if running else HQ_ASSAULT_MIN_SQUADS) else 0
+
+
+## Verteilt die Aufgaben an den Feldquartieren: Verteidiger für das eigene,
+## solange es bedrängt wird, und Angreifer für das feindliche, wenn die KI
+## stark genug ist. Liefert [code]true[/code], wenn sich ein Ziel geändert hat.
+func _assign_hq_duties() -> bool:
+	var defenders := mini(HQ_DEFENDERS, _living().size()) if _own_hq_threatened() else 0
+	var changed := _fill_duty(get_own_headquarters(), defenders)
+	return _fill_duty(get_enemy_headquarters(), _assault_size(defenders)) or changed
+
+
+## Sorgt dafür, dass genau [param wanted] Trupps das Feldquartier [param hq]
+## als Ziel haben: Fehlen welche, kommen die nächsten Trupps von den Flaggen
+## dazu (zuletzt solche, die allein eine Flagge halten); sind es zu viele,
+## bekommen die entferntesten wieder eine Flagge. Liefert [code]true[/code]
+## bei einer Änderung.
+func _fill_duty(hq: FieldHQ, wanted: int) -> bool:
+	if hq == null:
+		return false
+	var current := _group_of(hq)
+	var here := hq.global_position
+	var by_distance := func(a: SquadAI, b: SquadAI) -> bool:
+		return a.get_squad().get_center().distance_to(here) < b.get_squad().get_center().distance_to(here)
+	if current.size() > wanted:
+		current.sort_custom(by_distance)
+		for i in range(wanted, current.size()):
+			current[i].set_objective(null)
+			_assign_new(current[i])
+		return true
+	if current.size() == wanted:
+		return false
+	var free: Array[SquadAI] = []
+	var holders: Array[SquadAI] = []
+	for ai in _flag_squads():
+		if _is_sole_holder(ai):
+			holders.append(ai)
+		else:
+			free.append(ai)
+	free.sort_custom(by_distance)
+	holders.sort_custom(by_distance)
+	var candidates := free + holders
+	var changed := false
+	for i in mini(wanted - current.size(), candidates.size()):
+		candidates[i].set_objective(hq)
+		changed = true
+	return changed
+
+
+## Liefert [code]true[/code], wenn [param ai] als einziger Trupp eine sichere
+## Flagge hält.
+func _is_sole_holder(ai: SquadAI) -> bool:
+	var flag := ai.get_objective() as CapturePoint
+	return flag != null and _is_secure(flag) and _group_of(flag).size() == 1
+
+
+## Das Feldquartier von [param faction] wird angegriffen: Ist es das eigene,
+## werden die Ziele sofort neu verteilt (nicht erst im nächsten Takt).
+func _on_hq_attacked(faction: int) -> void:
+	if faction == _faction:
+		_reassign_left = 0.0
 
 
 # ================================================================ Verstärkung
@@ -400,7 +571,7 @@ func _on_tank_arrived(tank: Tank) -> void:
 
 ## Ein Trupp ist eingetroffen: eigene übernehmen.
 func _on_squad_arrived(squad: Squad) -> void:
-	if squad.get_faction() != _faction or squad.is_player_controlled():
+	if squad.get_faction() != _faction or squad.is_player_controlled() or squad.is_garrison():
 		return
 	for ai in _ais:
 		if ai.get_squad() == squad:

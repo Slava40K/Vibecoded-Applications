@@ -1,8 +1,10 @@
 class_name SquadAICaptureState
 extends SquadAIState
-## Flagge einnehmen: in den Eroberungsradius gehen (Deckungsplätze dort
-## werden automatisch besetzt) und bleiben, bis die Flagge der eigenen Partei
-## gehört und nicht umkämpft ist.
+## Ziel einnehmen: in den Einnahmebereich gehen (Deckungsplätze dort
+## werden automatisch besetzt) und bleiben, bis das Ziel für die eigene
+## Partei sicher ist ([method ObjectiveZone.is_secure_for]): Die Flagge gehört
+## ihr und ist nicht umkämpft, bzw. das eigene Feldquartier wird nicht mehr
+## bedrängt. Im feindlichen Feldquartier bleibt der Trupp, bis es fällt.
 
 ## Nach so vielen Sekunden wird der Marschbefehl erneuert, falls noch Soldaten
 ## außerhalb des Radius sind.
@@ -25,7 +27,7 @@ func decide(ai: SquadAI) -> SquadAIState:
 	if objective == null:
 		return null
 	var faction := ai.get_squad().get_faction()
-	if objective.get_owner_faction() == faction and not objective.is_contested():
+	if objective.is_secure_for(faction):
 		return SquadAIHoldState.new()
 	ai.update_stance()
 	_reorder_left -= SquadAI.DECISION_INTERVAL
@@ -44,7 +46,7 @@ func _order(ai: SquadAI) -> void:
 
 
 ## Zählt die Soldaten außerhalb des Radius.
-static func _outside_count(ai: SquadAI, objective: CapturePoint) -> int:
+static func _outside_count(ai: SquadAI, objective: ObjectiveZone) -> int:
 	var count := 0
 	for soldier in ai.get_squad().attached_soldiers():
 		if not objective.contains(soldier.global_position):

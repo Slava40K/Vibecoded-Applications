@@ -1,34 +1,45 @@
 class_name ConquestRules
 extends Node
-## Spielregeln "Flaggen halten": Jede gehaltene Flagge bringt Siegpunkte
-## ([member points_per_second] je Flagge). Wer zuerst [member score_to_win]
-## Punkte hat, gewinnt die Runde. Wer keine lebenden Soldaten und keinen fahrbereiten
-## Panzer mehr hat und auch keine Verstärkung mehr bekommen kann ([method ReinforcementManager.can_recover]),
-## verliert sofort.
+## Spielregeln: Wie eine Runde endet.
 ##
-## Entwurfsmuster: [b]Observer[/b] (liest die [CapturePoint]s, meldet
-## [signal score_changed] und [signal GameEvents.match_ended]).
+## - [b]Feldquartier:[/b] Wer das Feldquartier ([FieldHQ]) des Gegners
+##   einnimmt, gewinnt sofort (Grund [code]hq_captured[/code]). Fallen beide
+##   Feldquartiere im selben Bild, endet die Runde unentschieden
+##   ([code]hq_draw[/code]).
+## - [b]Vernichtung:[/b] Wer keine lebenden Soldaten und keinen fahrbereiten
+##   Panzer mehr hat und auch keine Verstärkung mehr bekommen kann
+##   ([method ReinforcementManager.can_recover]), verliert sofort
+##   ([code]elimination[/code]); trifft es beide zugleich, ist es
+##   unentschieden ([code]draw[/code]).
+##
+## Siegpunkte gibt es nicht mehr (Entscheidung des Nutzers, 22.12.2026):
+## Flaggen bringen nur noch Punkte für Verstärkung ([ReinforcementManager],
+## [ScoreIncomeRule]). Auf einer Karte ohne Feldquartiere endet die Runde
+## deshalb nur noch durch Vernichtung.
+##
+## Entwurfsmuster: [b]Observer[/b] (hört auf [signal FieldHQ.captured], meldet
+## [signal match_ended] und [signal GameEvents.match_ended]).
 
-## Ein Punktestand hat sich geändert.
-signal score_changed(faction: Faction.Id, score: float)
-## Die Runde ist entschieden (winner −1 = unentschieden, reason score, elimination oder draw).
+## Die Runde ist entschieden (winner −1 = unentschieden, reason hq_captured,
+## elimination, draw oder hq_draw).
 signal match_ended(winner: int, reason: StringName)
 
-## Punkte je Sekunde und gehaltener Flagge.
-@export var points_per_second: float = 1.0
-## Punkte zum Sieg (1000 = knapp 17 Minuten mit einer Flagge, gut acht mit
-## zwei; 21.12.2026 auf Wunsch des Nutzers von 500 verdoppelt).
-@export var score_to_win: float = 1000.0
+## Kein Sieger: Runde läuft noch oder endete unentschieden.
+const NO_WINNER: int = -1
+## Gründe für das Rundenende.
+const REASON_HQ_CAPTURED: StringName = &"hq_captured"
+const REASON_HQ_DRAW: StringName = &"hq_draw"
+const REASON_ELIMINATION: StringName = &"elimination"
+const REASON_DRAW: StringName = &"draw"
 
 ## Verstärkungssystem (optional): Wer noch Verstärkung bekommen kann, ist
 ## ohne lebende Soldaten nicht besiegt.
 var reinforcements: ReinforcementManager = null
 
-## Punkte je Partei.
-var _scores: Dictionary = { Faction.Id.GERMAN: 0.0, Faction.Id.SOVIET: 0.0 }
-## Kein Sieger: Runde läuft noch oder endete unentschieden.
-const NO_WINNER: int = -1
-
+## Die Feldquartiere, deren Einnahme die Runde entscheidet.
+var _headquarters: Array[FieldHQ] = []
+## Parteien, die in diesem Bild ein Feldquartier eingenommen haben.
+var _hq_winners: Array[int] = []
 ## Sieger oder [constant NO_WINNER].
 var _winner: int = NO_WINNER
 ## Ist die Runde vorbei?
@@ -37,30 +48,29 @@ var _over: bool = false
 var _seen_soldiers: Dictionary = {}
 
 
-## Zählt Punkte und prüft das Rundenende.
-func _physics_process(delta: float) -> void:
+## Prüft das Rundenende durch Vernichtung.
+func _physics_process(_delta: float) -> void:
 	if _over:
 		return
-	for node in get_tree().get_nodes_in_group(&"capture_points"):
-		var point := node as CapturePoint
-		if point and point.get_owner_faction() != CapturePoint.NEUTRAL:
-			add_score(point.get_owner_faction(), points_per_second * delta)
 	_check_elimination()
 
 
-## Schreibt [param faction] [param amount] Punkte gut und prüft den Sieg.
-func add_score(faction: Faction.Id, amount: float) -> void:
-	if _over:
+## Meldet [param hq] bei den Regeln an: Seine Einnahme beendet die Runde.
+func add_headquarters(hq: FieldHQ) -> void:
+	if hq == null or _headquarters.has(hq):
 		return
-	_scores[faction] = minf(float(_scores[faction]) + amount, score_to_win)
-	score_changed.emit(faction, _scores[faction])
-	if _scores[faction] >= score_to_win:
-		_end(faction, &"score")
+	_headquarters.append(hq)
+	hq.captured.connect(_on_hq_captured)
 
 
-## Liefert den Punktestand von [param faction].
-func get_score(faction: Faction.Id) -> float:
-	return _scores[faction]
+## Liefert die angemeldeten Feldquartiere.
+func get_headquarters() -> Array[FieldHQ]:
+	return _headquarters
+
+
+## Liefert [code]true[/code], wenn die Karte Feldquartiere hat.
+func has_headquarters() -> bool:
+	return not _headquarters.is_empty()
 
 
 ## Liefert den Sieger oder [constant NO_WINNER] (Runde läuft oder unentschieden).
@@ -71,6 +81,31 @@ func get_winner() -> int:
 ## Liefert [code]true[/code], wenn die Runde entschieden ist.
 func is_over() -> bool:
 	return _over
+
+
+## Ein Feldquartier ist gefallen. Entschieden wird erst am Ende des Bildes
+## ([method _resolve_hq_captures]), damit zwei Feldquartiere, die im selben
+## Bild fallen, als Unentschieden zählen und nicht die Reihenfolge der Knoten
+## den Sieger bestimmt.
+func _on_hq_captured(by_faction: Faction.Id) -> void:
+	if _over:
+		return
+	if not _hq_winners.has(by_faction):
+		_hq_winners.append(by_faction)
+	if _hq_winners.size() == 1:
+		_resolve_hq_captures.call_deferred()
+
+
+## Beendet die Runde nach den in diesem Bild gefallenen Feldquartieren.
+func _resolve_hq_captures() -> void:
+	var winners := _hq_winners.duplicate()
+	_hq_winners.clear()
+	if _over or winners.is_empty():
+		return
+	if winners.size() >= 2:
+		_end(NO_WINNER, REASON_HQ_DRAW)
+	else:
+		_end(winners[0], REASON_HQ_CAPTURED)
 
 
 ## Eine Partei ohne lebende Soldaten und ohne fahrbereiten Panzer (nachdem
@@ -92,9 +127,9 @@ func _check_elimination() -> void:
 		if alive[faction] == 0 and _seen_soldiers.has(faction) and not _can_recover(faction):
 			beaten.append(faction)
 	if beaten.size() >= 2:
-		_end(NO_WINNER, &"draw")
+		_end(NO_WINNER, REASON_DRAW)
 	elif beaten.size() == 1:
-		_end(Faction.opponent_of(beaten[0]), &"elimination")
+		_end(Faction.opponent_of(beaten[0]), REASON_ELIMINATION)
 
 
 ## Liefert [code]true[/code], wenn [param faction] noch Verstärkung bekommen kann.

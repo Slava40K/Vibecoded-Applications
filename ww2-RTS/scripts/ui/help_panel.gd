@@ -8,14 +8,18 @@ extends PanelContainer
 
 ## Hilfetext (Spielziel, Verstärkung, Kamera, Trupps, Kampf, Handgranaten, Test).
 const HELP_TEXT: String = "Ziel\n" \
-	+ "  Drei Flaggen A, B, C einnehmen und halten (allein im Umkreis von 15 m)\n" \
-	+ "  Je Flagge und Sekunde 1 Siegpunkt, 1000 Siegpunkte gewinnen; Anzeige oben in der Mitte\n" \
+	+ "  Das feindliche Feldquartier einnehmen: Wer es einnimmt, gewinnt sofort\n" \
+	+ "  Einnahme durch Infanterie im Umkreis von 20 m, 90 s mit einem Soldaten (bis 4 beschleunigen);\n" \
+	+ "    Verteidiger im Umkreis halten sie an, ohne Angreifer geht der Fortschritt zurück\n" \
+	+ "  Jedes Feldquartier hat eine feste Besatzung, die man nicht wegschicken kann\n" \
+	+ "  Drei Flaggen A, B, C einnehmen und halten (allein im Umkreis von 15 m):\n" \
+	+ "    Sie bringen Punkte für Verstärkung, entscheiden die Runde aber nicht; Anzeige oben in der Mitte\n" \
 	+ "  Verloren hat auch, wer keine Soldaten und Panzer mehr hat und keinen Trupp mehr bezahlen kann\n" \
 	+ "  Die Gegner steuert eine KI, die nur weiß, was ihre Soldaten sehen\n" \
 	+ "\n" \
 	+ "Verstärkung (oben rechts)\n" \
 	+ "  Beide Seiten beginnen mit einem Schützentrupp\n" \
-	+ "  Nachschubpunkte: 0,5 je Sekunde, dazu 1,25 je gehaltener Flagge\n" \
+	+ "  Punkte: 0,5 je Sekunde, dazu 1 je gehaltener Flagge (bei großem Vorsprung weniger)\n" \
 	+ "  Trupp anklicken zum Anfordern; er trifft nach 15 s am eigenen Kartenrand ein\n" \
 	+ "  Höchstens 6 Trupps zugleich; Tooltip zeigt Rolle, Bewaffnung und Granaten\n" \
 	+ "  Pioniere: B = Feldstellung bauen (20 s), J = Schützengraben ausheben (40 s, offenes Gelände),\n" \
