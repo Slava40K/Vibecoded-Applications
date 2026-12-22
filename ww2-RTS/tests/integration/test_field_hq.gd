@@ -3,8 +3,8 @@ extends "res://tests/framework/integration_case.gd"
 ## [FieldHQ] (Einnahme durch Anwesenheit, Rücklauf, Warnungen, Zählung echter
 ## Soldaten), [ConquestRules] (Sieg durch Einnahme, Unentschieden),
 ## [ReinforcementManager] mit [ScoreIncomeRule] (ein Punktestand, verdiente
-## Punkte, Bremse), [HQDefenseBuilder] (feste Besatzung), die Platzhalter-Optik
-## [FieldHQPlaceholder] sowie die Anzeigen [ObjectiveHud] und [HQNotice].
+## Punkte, Bremse), [HQDefenseBuilder] (feste Besatzung), die Optik ([FieldHQVisual],
+## [FieldHQPlaceholder]) sowie die Anzeigen [ObjectiveHud] und [HQNotice].
 ## Spezifikation: konzepte/field_hq.md (Abschnitte 3 bis 8) und die
 ## Klassenbeschreibungen in scripts/objectives.
 
@@ -325,37 +325,60 @@ func test_tanks_do_not_count() -> void:
 	assert_eq(hq.get_progress(), 0.0, "Infanterie muss hinein")
 
 
-# --- Platzhalter-Optik (Abschnitte 7.3 und 8.2) -------------------------------------------
+# --- Optik (Abschnitte 7.3 und 8.2) ---------------------------------------------------------
 
-func test_placeholder_fulfils_the_visual_contract() -> void:
+func test_visual_fulfils_the_contract() -> void:
 	var hq := _hq(SOVIET)
-	var visual: Node3D = hq._visual
-	assert_true(visual is FieldHQPlaceholder, "ohne Szene von Graphics steht der Platzhalter")
+	var visual := hq._visual as FieldHQVisual
+	assert_not_null(visual, "die Szene von Graphics-Modelling steht (FieldHQVisual)")
+	if visual == null:
+		return
 	for method: StringName in [&"set_faction", &"set_progress", &"set_contested"]:
 		assert_true(visual.has_method(method), "Vertrag: %s" % method)
-	var placeholder := visual as FieldHQPlaceholder
-	assert_eq(placeholder._faction, SOVIET, "Optik kennt die Partei")
-	assert_false(placeholder.is_bar_visible(), "Balken nur sichtbar, wenn der Fortschritt über 0 liegt")
+	assert_eq(visual.get_flag_faction(), SOVIET, "auf dem Dach weht die Fahne der Partei")
+	assert_false(visual.is_bar_visible(), "Balken nur sichtbar, wenn der Fortschritt über 0 liegt")
+	var flag_up := visual.get_cloth_height()
 	_hold(hq, 0, 1, 45.0)
-	assert_true(placeholder.is_bar_visible(), "Balken erscheint mit dem Fortschritt")
-	assert_almost(placeholder._progress, 0.5, 0.0001, "Optik kennt den Fortschritt")
-	assert_eq(placeholder._attacker, GERMAN, "Füllung in der Farbe des Angreifers")
-	assert_almost(placeholder._bar_fill.region_rect.size.x, FieldHQPlaceholder.BAR_PIXELS.x * 0.5, 0.01, "Füllung halb so breit wie der Balken")
+	assert_true(visual.is_bar_visible(), "Balken erscheint mit dem Fortschritt")
+	assert_almost(visual.get_bar().get_progress(), 0.5, 0.0001, "Optik kennt den Fortschritt")
+	assert_eq(visual._attacker, GERMAN, "Füllung in der Farbe des Angreifers")
+	assert_almost(visual.get_bar().get_fill_width(), CaptureProgressBar.PIXELS.x * 0.5, 0.01, "Füllung halb so breit wie der Balken")
+	assert_true(visual.get_cloth_height() < flag_up - 1.0, "mit dem Fortschritt sinkt die Fahne am Mast")
 	_hold(hq, 1, 1, 1.0)
-	assert_true(placeholder._contested, "Optik kennt den Zustand umkämpft")
+	assert_true(visual.get_bar()._contested, "Optik kennt den Zustand umkämpft")
 	_hold(hq, 4, 0, 200.0)
-	assert_false(placeholder.is_bar_visible(), "bei 0 verschwindet der Balken wieder")
+	assert_false(visual.is_bar_visible(), "bei 0 verschwindet der Balken wieder")
+	assert_almost(visual.get_cloth_height(), flag_up, 0.001, "und die Fahne steht wieder oben")
 
 
-func test_placeholder_is_only_decoration() -> void:
+func test_visual_is_only_decoration() -> void:
 	var hq := _hq()
 	var bodies := hq.find_children("*", "CollisionObject3D", true, false)
-	assert_eq(bodies.size(), 0, "keine Kollision: das HQ ist kein Ziel für Beschuss")
+	assert_eq(bodies.size(), 0, "keine Kollision am Modell: Körper und Deckung stellt die HQFortification")
+	var visual := hq._visual as FieldHQVisual
+	for part: String in ["House", "Attic", "Sandbags", "Dressing", "Flag/Mast", "Flag/Cloth", "ProgressBar"]:
+		assert_not_null(visual.get_node_or_null(part), "Bauteil %s" % part)
+	assert_true(FieldHQVisual.mast_top() > FieldHQLayout.ATTIC_HEIGHT + HouseMeshBuilder.RIDGE_HEIGHT + 3.0,
+		"der Fahnenmast überragt den First deutlich")
+	assert_true(visual.get_bar()._back.fixed_size, "Balken in fester Bildschirmgröße")
+	assert_eq(visual.get_bar()._back.billboard, BaseMaterial3D.BILLBOARD_ENABLED, "Balken immer zur Kamera gedreht")
+
+
+func test_placeholder_still_fulfils_the_contract() -> void:
+	var placeholder := FieldHQPlaceholder.new()
+	sandbox.add_child(placeholder)
+	placeholder.set_faction(SOVIET)
+	assert_eq(placeholder._faction, SOVIET, "Platzhalter kennt die Partei")
+	assert_false(placeholder.is_bar_visible(), "Balken nur sichtbar, wenn der Fortschritt über 0 liegt")
+	placeholder.set_progress(0.5, GERMAN)
+	assert_true(placeholder.is_bar_visible(), "Balken erscheint mit dem Fortschritt")
+	assert_almost(placeholder.get_bar().get_fill_width(), CaptureProgressBar.PIXELS.x * 0.5, 0.01, "Füllung halb so breit wie der Balken")
+	placeholder.set_contested(true)
+	assert_true(placeholder.get_bar()._contested, "umkämpft")
+	placeholder.set_progress(0.0, GERMAN)
+	assert_false(placeholder.is_bar_visible(), "bei 0 verschwindet der Balken wieder")
 	assert_true(FieldHQPlaceholder.MAST_HEIGHT > FieldHQPlaceholder.TENT_WALL_HEIGHT + FieldHQPlaceholder.TENT_ROOF_HEIGHT + 3.0,
 		"der Funkmast überragt das Zelt deutlich")
-	var placeholder := hq._visual as FieldHQPlaceholder
-	assert_true(placeholder._bar_back.fixed_size, "Balken in fester Bildschirmgröße")
-	assert_eq(placeholder._bar_back.billboard, BaseMaterial3D.BILLBOARD_ENABLED, "Balken immer zur Kamera gedreht")
 
 
 # --- ConquestRules: Sieg durch das Feldquartier (Abschnitt 3.2) ----------------------------
