@@ -3,10 +3,17 @@ class_name TrenchProps
 extends Node3D
 ## Ausbau der Gräben (Graphics-Modelling): Laufroste, Bretterverschalung,
 ## Sandsäcke, Stacheldraht, Spanische Reiter und Unterstand-Eingänge.
-## Reine Optik ohne Kollision, als MultiMesh je Typ (wenige Draw-Calls).
-## Die Positionen erzeugt tools/map_builder/trenches.py; [member instances]
-## enthält je Typ 12 Zahlen pro Exemplar (MultiMesh-Pufferformat: Zeilen der
-## Basis plus Ursprung). Die Knoten werden beim Start gebaut und nicht gespeichert.
+## Reine Optik ohne Kollision, als MultiMesh je Typ und Kartenkachel
+## ([constant CHUNK_SIZE]). Die Positionen erzeugt tools/map_builder/trenches.py;
+## [member instances] enthält je Typ 12 Zahlen pro Exemplar
+## (MultiMesh-Pufferformat: Zeilen der Basis plus Ursprung). Die Knoten werden
+## beim Start gebaut und nicht gespeichert.
+##
+## Warum Kacheln: Godot blendet ein MultiMesh nur als Ganzes aus. Ein MultiMesh
+## je Typ über die ganze Karte lag immer im Bild und in allen Schattenstufen,
+## also wurden in jedem Bild alle Exemplare aller Gräben gezeichnet (auf der
+## Testkarte rund 11 von 14 Millionen Dreiecken je Bild), auch wenn kein
+## Graben zu sehen war. Mit Kacheln zeichnet Godot nur die Gräben in Sicht.
 
 const GRIME_SHADER: Shader = preload("res://assets/shaders/grime.gdshader")
 const WOOD := Color(0.44, 0.33, 0.21)
@@ -15,6 +22,13 @@ const BAG := Color(0.52, 0.45, 0.32)
 const BAG_DARK := Color(0.42, 0.36, 0.25)
 const WIRE := Color(0.2, 0.18, 0.16)
 const VOID := Color(0.02, 0.02, 0.02)
+
+## Kantenlänge (m) der Kacheln, in die die Exemplare eines Typs aufgeteilt werden.
+const CHUNK_SIZE: float = 50.0
+## Zahlen je Exemplar in [member instances] und die Stellen von x und z des Ursprungs.
+const FLOATS_PER_INSTANCE: int = 12
+const ORIGIN_X: int = 3
+const ORIGIN_Z: int = 11
 
 @export var instances: Dictionary = {}
 
@@ -28,24 +42,41 @@ func _ready() -> void:
 	_built.clear()
 	for key: String in instances:
 		var buf: PackedFloat32Array = instances[key]
-		var count := buf.size() / 12
-		if count == 0:
+		if buf.size() < FLOATS_PER_INSTANCE:
 			continue
 		var mesh := _mesh(key)
 		if mesh == null:
 			continue
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = mesh
-		mm.instance_count = count
-		mm.buffer = buf
-		var mmi := MultiMeshInstance3D.new()
-		mmi.name = "Props_%s" % key
-		mmi.multimesh = mm
-		if key == "wire":
-			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(mmi)  # ohne owner: wird nicht gespeichert
-		_built.append(mmi)
+		var chunks := split_by_chunk(buf)
+		for cell: Vector2i in chunks:
+			var chunk: PackedFloat32Array = chunks[cell]
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = mesh
+			mm.instance_count = chunk.size() / FLOATS_PER_INSTANCE
+			mm.buffer = chunk
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "Props_%s_%d_%d" % [key, cell.x, cell.y]
+			mmi.multimesh = mm
+			if key == "wire":
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mmi)  # ohne owner: wird nicht gespeichert
+			_built.append(mmi)
+
+
+## Teilt den Puffer [param buffer] (12 Zahlen je Exemplar) nach der Kachel
+## auf, in der der Ursprung jedes Exemplars liegt: Kachel (x, z) -> Puffer.
+## Jedes Exemplar landet unverändert in genau einer Kachel.
+static func split_by_chunk(buffer: PackedFloat32Array) -> Dictionary[Vector2i, PackedFloat32Array]:
+	var chunks: Dictionary[Vector2i, PackedFloat32Array] = {}
+	var count := buffer.size() / FLOATS_PER_INSTANCE
+	for i in count:
+		var at := i * FLOATS_PER_INSTANCE
+		var cell := Vector2i(floori(buffer[at + ORIGIN_X] / CHUNK_SIZE), floori(buffer[at + ORIGIN_Z] / CHUNK_SIZE))
+		var chunk: PackedFloat32Array = chunks.get(cell, PackedFloat32Array())
+		chunk.append_array(buffer.slice(at, at + FLOATS_PER_INSTANCE))
+		chunks[cell] = chunk
+	return chunks
 
 
 static func material_for(c: Color) -> ShaderMaterial:
