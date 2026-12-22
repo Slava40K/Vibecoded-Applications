@@ -1,8 +1,9 @@
 extends "res://tests/framework/map_case.gd"
 ## Feldquartiere auf der echten Karte (22.12.2026, konzepte/field_hq.md).
 ## GameSetup stellt an den Markern PlayerHQ und EnemyHQ je ein [FieldHQ] mit
-## Besatzung auf und verbindet es mit Spielregeln, Anzeige und Gegner-KI; die
-## Marker und die Sandsäcke kommen aus dem Kartengenerator
+## Befestigung ([HQFortification]: Haus, Sandsackwälle, MG-Nester,
+## Panzerabwehrkanone) und Besatzung auf und verbindet es mit Spielregeln,
+## Anzeige und Gegner-KI; die Marker kommen aus dem Kartengenerator
 ## (maps_src/test_map/karte.json).
 ## Der letzte Test beendet die Runde (Feldquartier fällt) und muss am Ende stehen.
 
@@ -42,6 +43,24 @@ func _garrison_of(faction: Faction.Id) -> Squad:
 	for squad in garrison_squads():
 		if squad.get_faction() == faction:
 			return squad
+	return null
+
+
+## Alle Trupps der Besatzung von [param faction].
+func _garrisons_of(faction: Faction.Id) -> Array[Squad]:
+	var result: Array[Squad] = []
+	for squad in garrison_squads():
+		if squad.get_faction() == faction:
+			result.append(squad)
+	return result
+
+
+## Die Befestigung am Feldquartier [param hq].
+func _fortification_of(hq: FieldHQ) -> HQFortification:
+	for node in get_tree().get_nodes_in_group(HQFortification.GROUP):
+		var fortification := node as HQFortification
+		if fortification and _flat(fortification.global_position, hq.global_position) < 1.0:
+			return fortification
 	return null
 
 
@@ -98,20 +117,75 @@ func test_headquarters_lie_behind_the_start_points_far_from_the_flags() -> void:
 
 
 func test_each_headquarters_has_a_garrison_inside_its_radius() -> void:
-	assert_eq(garrison_squads().size(), 2, "je Seite eine Besatzung")
+	assert_eq(garrison_squads().size(), 2 * FieldHQLayout.SECTIONS, "je Seite zwei Abteilungen der Besatzung")
 	for hq: FieldHQ in [_player_hq(), _enemy_hq()]:
-		var garrison := _garrison_of(hq.faction as Faction.Id)
-		assert_not_null(garrison, "Besatzung für %s" % hq.name)
-		if garrison == null:
+		var garrisons := _garrisons_of(hq.faction as Faction.Id)
+		assert_eq(garrisons.size(), FieldHQLayout.SECTIONS, "Besatzung für %s" % hq.name)
+		var men := 0
+		for garrison in garrisons:
+			assert_false(garrison.is_player_controlled(), "Besatzung ist nicht steuerbar")
+			assert_has(HQDefenseBuilder.SECTION_NAMES, garrison.get_display_name(), "Name der Besatzung")
+			assert_true(garrison.get_alive_strength() > 0, "Besatzung lebt")
+			men += garrison.get_alive_strength()
+			for soldier in garrison.alive_soldiers():
+				assert_true(hq.contains(soldier.global_position),
+					"%s steht im Radius (%.1f m von der Mitte)" % [soldier.name, _flat(soldier.global_position, hq.global_position)])
+				assert_not_null(soldier.get_current_cover(), "%s sitzt auf einem Deckungsplatz" % soldier.name)
+		assert_eq(men, 8, "%s: acht Mann" % hq.name)
+	for garrison in _garrisons_of(_setup().player_faction):
+		assert_false(player_squads().has(garrison), "eigene Besatzung gehört nicht zu den steuerbaren Trupps")
+
+
+func test_each_headquarters_is_fortified_with_a_manned_gun() -> void:
+	assert_true(_setup().hq_fortified, "Vorbedingung: Feldquartiere werden befestigt")
+	for hq: FieldHQ in [_player_hq(), _enemy_hq()]:
+		var fortification := _fortification_of(hq)
+		assert_not_null(fortification, "%s hat eine Befestigung" % hq.name)
+		if fortification == null:
 			continue
-		assert_false(garrison.is_player_controlled(), "Besatzung ist nicht steuerbar")
-		assert_eq(garrison.get_display_name(), HQDefenseBuilder.GARRISON_NAME, "Name der Besatzung")
-		assert_true(garrison.get_alive_strength() > 0, "Besatzung lebt")
-		for soldier in garrison.alive_soldiers():
-			assert_true(hq.contains(soldier.global_position),
-				"%s steht im Radius (%.1f m von der Mitte)" % [soldier.name, _flat(soldier.global_position, hq.global_position)])
-			assert_true(_nav_gap(soldier.global_position) < 1.0, "%s steht auf dem Wegnetz" % soldier.name)
-	assert_false(player_squads().has(_garrison_of(_setup().player_faction)), "eigene Besatzung gehört nicht zu den steuerbaren Trupps")
+		assert_true(_setup().get_node(_setup().nav_region_path).is_ancestor_of(fortification), "die Befestigung hängt unter der Wegfindung")
+		assert_true(hq._visual is FieldHQVisual, "%s zeigt das befestigte Haus" % hq.name)
+		assert_eq((hq._visual as FieldHQVisual).get_flag_faction(), hq.faction, "mit der Fahne der Partei")
+		var gun := fortification.get_at_gun()
+		assert_eq(gun.get_faction(), hq.faction, "Panzerabwehrkanone der Partei")
+		assert_true(gun.is_manned(), "%s: die Panzerabwehrkanone ist bedient" % hq.name)
+		var to_enemy := -hq.global_basis.z
+		assert_true(gun.get_visual().get_muzzle_direction().dot(to_enemy) > 0.95, "sie schaut zum Feind")
+		assert_true(absf(gun.global_position.y - hq.global_position.y) < 0.6, "sie steht auf dem ebenen Platz")
+		for post_name: StringName in [&"RoofNestMg", &"FrontNestMg"]:
+			var cover := fortification.get_cover(post_name)
+			var holder: Soldier = null
+			for garrison in _garrisons_of(hq.faction as Faction.Id):
+				for soldier in garrison.alive_soldiers():
+					if cover.is_held_by(soldier):
+						holder = soldier
+			assert_not_null(holder, "%s: %s ist besetzt" % [hq.name, post_name])
+			if holder:
+				assert_eq(holder.get_weapon().kind, &"mg", "%s: mit einem MG" % post_name)
+				assert_true(absf(holder.global_position.y - cover.global_position.y) < 0.4, "%s: der Schütze steht am Platz" % post_name)
+
+
+func test_paths_lead_around_the_walls_and_through_the_gate() -> void:
+	var map := scene.get_viewport().world_3d.navigation_map
+	for hq: FieldHQ in [_player_hq(), _enemy_hq()]:
+		var inside := hq.to_global(Vector3(-11.0, 0.0, 6.0))
+		var outside_front := hq.to_global(Vector3(0.0, 0.0, -18.0))
+		var outside_back := hq.to_global(Vector3(0.0, 0.0, 15.0))
+		assert_true(_nav_gap(inside) < 0.5, "%s: der Hof ist begehbar" % hq.name)
+		assert_true(_nav_gap(hq.to_global(Vector3(-FieldHQLayout.RING.x, 0.0, 0.0))) > 0.25, "%s: auf dem Wall läuft niemand" % hq.name)
+		var from_back := NavigationServer3D.map_get_path(map, outside_back, inside, true)
+		assert_true(from_back.size() >= 2, "%s: Weg von hinten in den Hof" % hq.name)
+		if from_back.size() >= 2:
+			assert_true(_flat(from_back[from_back.size() - 1], inside) < 0.6, "%s: der Weg endet im Hof" % hq.name)
+		var from_front := NavigationServer3D.map_get_path(map, outside_front, inside, true)
+		assert_true(from_front.size() >= 2, "%s: Weg von vorn in den Hof" % hq.name)
+		if from_front.size() >= 2:
+			assert_true(_flat(from_front[from_front.size() - 1], inside) < 0.6, "%s: auch von vorn kommt man hinein" % hq.name)
+			var length := 0.0
+			for i in range(1, from_front.size()):
+				length += from_front[i - 1].distance_to(from_front[i])
+			assert_true(length > outside_front.distance_to(inside) * 1.3,
+					"%s: von vorn führt der Weg um den Wall herum (%.0f m statt %.0f m Luftlinie)" % [hq.name, length, outside_front.distance_to(inside)])
 
 
 func test_garrison_does_not_count_against_the_squad_limit() -> void:

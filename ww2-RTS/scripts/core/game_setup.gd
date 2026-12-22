@@ -55,6 +55,9 @@ extends Node
 ## Trupptyp der festen Besatzung an jedem Feldquartier (Kennung aus
 ## [SquadTypes]; leer = keine Besatzung).
 @export var hq_garrison_type: StringName = &"mg"
+## Feldquartiere befestigen: langes Haus, Sandsackwälle, MG-Nester und eine
+## Panzerabwehrkanone ([HQFortification]). Aus = nur das Modell und die Besatzung.
+@export var hq_fortified: bool = true
 ## Gegner von der KI steuern lassen (aus = Gegner bleiben im Graben).
 @export var enemy_ai_enabled: bool = true
 ## Gegner beginnen im Graben statt am eigenen Startpunkt (EnemySquad1).
@@ -216,13 +219,16 @@ func _build_headquarters() -> Array[FieldHQ]:
 	return result
 
 
-## Stellt an jedem Feldquartier die feste Besatzung auf ([HQDefenseBuilder],
-## Trupptyp [member hq_garrison_type]); sie schaut in Blickrichtung des
-## Feldquartiers.
+## Stellt an jedem Feldquartier die feste Verteidigung auf
+## ([HQDefenseBuilder]): mit [member hq_fortified] die Befestigung (Haus,
+## Sandsackwälle, MG-Nester, Panzerabwehrkanone) unter der Wegfindung, dazu
+## die Besatzung (Trupptyp [member hq_garrison_type]). Alles schaut in
+## Blickrichtung des Feldquartiers.
 func _build_hq_defenses(headquarters: Array[FieldHQ]) -> void:
 	for hq in headquarters:
 		var forward := -hq.global_basis.z
 		HQDefenseBuilder.new().for_headquarters(hq).facing(forward) \
+			.with_fortification(_nav_region if hq_fortified else null) \
 			.with_garrison(hq_garrison_type).build(_units_root)
 
 

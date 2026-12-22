@@ -96,6 +96,13 @@ var _hit_radius: float = 0.0
 var _hit_depth: float = 0.0
 ## Vorhandene Dachfelder: Vector3i(Seite, Feld zur Traufe, Feld entlang First) -> true.
 var _roof_cells: Dictionary = {}
+## Länge des Hauses in Abschnitten von [constant DEPTH] Metern (1 = normales
+## Haus), daraus die Tiefe in Metern und die Dachfelder entlang des Firsts.
+var _bays: int = 1
+var _depth: float = DEPTH
+var _roof_cells_z: int = ROOF_CELLS_Z
+## Dachfelder, die für eine Dachöffnung ausgespart werden (wie [member _roof_cells]).
+var _roof_opening: Dictionary = {}
 
 
 ## Legt den Bauplan fest. [param style] leer = erste Bauweise.
@@ -108,9 +115,50 @@ func _init(style: HouseStyle = null, damage: Damage = Damage.INTACT, seed_value:
 		# Treffer an einer Ecke oder Wand; bei der Ruine als zusätzliche Bresche
 		var side_x := -1.0 if _rng.randf() < 0.5 else 1.0
 		var side_z := -1.0 if _rng.randf() < 0.5 else 1.0
-		_hit = Vector2(side_x * WIDTH * 0.5 * _rng.randf_range(0.45, 1.0), side_z * DEPTH * 0.5 * _rng.randf_range(0.35, 1.0))
+		_hit = Vector2(side_x * WIDTH * 0.5 * _rng.randf_range(0.45, 1.0), side_z * _depth * 0.5 * _rng.randf_range(0.35, 1.0))
 		_hit_radius = _rng.randf_range(2.3, 3.0)
 		_hit_depth = _rng.randf_range(1.3, 1.9)
+
+
+## Verlängert das Haus auf [param bays] Abschnitte von je [constant DEPTH]
+## Metern entlang des Firsts (2 = doppelt so lang). Fenster und Dachfelder
+## wiederholen sich je Abschnitt; die Giebel mit der Tür bleiben gleich.
+## Die Kollision dazu baut, wer das lange Haus aufstellt ([method walls_for]).
+func with_length(bays: int) -> HouseMeshBuilder:
+	_bays = maxi(bays, 1)
+	_depth = DEPTH * float(_bays)
+	_roof_cells_z = ROOF_CELLS_Z * _bays
+	return self
+
+
+## Spart eine Öffnung im Dach aus (z. B. für ein MG-Nest im Dachstuhl): auf
+## der Seite [param side] (−1 = −X, +1 = +X) die Felder [param from_eave] bis
+## [param to_eave] von der Traufe aus und [param from_ridge] bis
+## [param to_ridge] entlang des Firsts (jeweils einschließlich).
+func with_roof_opening(side: int, from_eave: int, to_eave: int, from_ridge: int, to_ridge: int) -> HouseMeshBuilder:
+	for i in range(from_eave, to_eave + 1):
+		for j in range(from_ridge, to_ridge + 1):
+			_roof_opening[Vector3i(side, i, j)] = true
+	return self
+
+
+## Liefert die Tiefe des Hauses in Metern (entlang des Firsts).
+func get_depth() -> float:
+	return _depth
+
+
+## Liefert die Zahl der Dachfelder entlang des Firsts.
+func get_roof_cells_z() -> int:
+	return _roof_cells_z
+
+
+## Liefert die Ecke [param i], [param j] des Dachrasters der Seite
+## [param side] ohne Durchhang (i = 0 an der Traufe, j entlang des Firsts).
+func roof_grid_point(side: int, i: int, j: int) -> Vector3:
+	var half_w := WIDTH * 0.5 + ROOF_OVERHANG
+	var half_d := _depth * 0.5 + ROOF_OVERHANG
+	var x := float(side) * half_w * (1.0 - float(i) / float(ROOF_CELLS_X))
+	return Vector3(x, roof_height_at(x), -half_d + 2.0 * half_d * float(j) / float(_roof_cells_z))
 
 
 ## Baut das ganze Haus und liefert den Geometrie-Sammler
@@ -119,7 +167,7 @@ func build() -> PropMeshBuilder:
 	_b = PropMeshBuilder.new()
 	_decide_roof_cells()
 	_build_floor()
-	for wall in walls():
+	for wall in walls_for(_bays):
 		_build_wall(wall)
 		_build_plinth(wall)
 		for opening in wall.openings:
@@ -143,30 +191,39 @@ func build_mesh() -> ArrayMesh:
 
 ## Liefert die vier Wände mit ihren Öffnungen (wie die Kollision des Bausteins).
 static func walls() -> Array[Wall]:
+	return walls_for(1)
+
+
+## Liefert die vier Wände eines Hauses mit [param bays] Abschnitten Länge
+## (siehe [method with_length]). Die Traufwände bekommen je Abschnitt zwei
+## Fenster, die Giebel bleiben wie beim normalen Haus.
+static func walls_for(bays: int) -> Array[Wall]:
+	var depth := DEPTH * float(maxi(bays, 1))
 	var inner := WALL_THICKNESS * 0.5
 	var front := Wall.new()
 	front.out = Vector3.BACK
-	front.offset = DEPTH * 0.5 - inner
+	front.offset = depth * 0.5 - inner
 	front.length = WIDTH
 	front.is_gable = true
 	front.openings = [Opening.new(0.0, DOOR_WIDTH, 0.0, DOOR_HEIGHT, true), _window(-1.8), _window(1.8)]
 	var back := Wall.new()
 	back.out = Vector3.FORWARD
-	back.offset = DEPTH * 0.5 - inner
+	back.offset = depth * 0.5 - inner
 	back.length = WIDTH
 	back.is_gable = true
 	back.openings = [_window(-1.4), _window(1.4)]
-	var left := Wall.new()
-	left.out = Vector3.LEFT
-	left.offset = WIDTH * 0.5 - inner
-	left.length = DEPTH - 2.0 * WALL_THICKNESS
-	left.openings = [_window(-2.0), _window(2.0)]
-	var right := Wall.new()
-	right.out = Vector3.RIGHT
-	right.offset = WIDTH * 0.5 - inner
-	right.length = DEPTH - 2.0 * WALL_THICKNESS
-	right.openings = [_window(-2.0), _window(2.0)]
-	return [front, back, left, right]
+	var result: Array[Wall] = [front, back]
+	for out: Vector3 in [Vector3.LEFT, Vector3.RIGHT]:
+		var side := Wall.new()
+		side.out = out
+		side.offset = WIDTH * 0.5 - inner
+		side.length = depth - 2.0 * WALL_THICKNESS
+		for bay in maxi(bays, 1):
+			var center := (float(bay) - float(maxi(bays, 1) - 1) * 0.5) * DEPTH
+			side.openings.append(_window(center - 2.0))
+			side.openings.append(_window(center + 2.0))
+		result.append(side)
+	return result
 
 
 ## Höhe der Dachfläche über dem Punkt x (Hauskoordinaten), ohne Durchhang.
@@ -352,7 +409,7 @@ func _build_plinth(wall: Wall) -> void:
 ## Dielenboden im Haus.
 func _build_floor() -> void:
 	var x := WIDTH * 0.5 - WALL_THICKNESS
-	var z := DEPTH * 0.5 - WALL_THICKNESS
+	var z := _depth * 0.5 - WALL_THICKNESS
 	var key: StringName = &"charred" if _damage == Damage.BURNT else &"wood_floor"
 	_b.quad(key, Vector3(-x, 0.11, z), Vector3(x, 0.11, z), Vector3(x, 0.11, -z), Vector3(-x, 0.11, -z), 0.85)
 
@@ -453,13 +510,13 @@ func _decide_roof_cells() -> void:
 	if _damage == Damage.BURNT:
 		return
 	var half_w := WIDTH * 0.5 + ROOF_OVERHANG
-	var half_d := DEPTH * 0.5 + ROOF_OVERHANG
+	var half_d := _depth * 0.5 + ROOF_OVERHANG
 	var loose: float = [0.0, 0.05, 0.08, 1.0][_damage]
 	for side: int in [-1, 1]:
 		for i in ROOF_CELLS_X:
-			for j in ROOF_CELLS_Z:
+			for j in _roof_cells_z:
 				var x := float(side) * half_w * (1.0 - (float(i) + 0.5) / float(ROOF_CELLS_X))
-				var z := -half_d + 2.0 * half_d * (float(j) + 0.5) / float(ROOF_CELLS_Z)
+				var z := -half_d + 2.0 * half_d * (float(j) + 0.5) / float(_roof_cells_z)
 				var roll := _rng.randf()
 				if roll < loose:
 					continue
@@ -467,15 +524,16 @@ func _decide_roof_cells() -> void:
 					var distance := Vector2(x, z).distance_to(_hit)
 					if distance < _hit_radius or (distance < _hit_radius + 0.8 and roll < 0.55):
 						continue
-				_roof_cells[Vector3i(side, i, j)] = true
+				if not _roof_opening.has(Vector3i(side, i, j)):
+					_roof_cells[Vector3i(side, i, j)] = true
 
 
 ## Eckpunkt des Dachrasters: i = 0 an der Traufe, [constant ROOF_CELLS_X] am First.
 func _roof_point(side: int, i: int, j: int) -> Vector3:
 	var half_w := WIDTH * 0.5 + ROOF_OVERHANG
-	var half_d := DEPTH * 0.5 + ROOF_OVERHANG
+	var half_d := _depth * 0.5 + ROOF_OVERHANG
 	var ti := float(i) / float(ROOF_CELLS_X)
-	var tj := float(j) / float(ROOF_CELLS_Z)
+	var tj := float(j) / float(_roof_cells_z)
 	var x := float(side) * half_w * (1.0 - ti)
 	var y := roof_height_at(x)
 	if i < ROOF_CELLS_X:
@@ -491,12 +549,12 @@ func _build_roof() -> void:
 	if _roof_cells.is_empty():
 		return
 	var thick := Vector3(0.0, _style.roof_thickness, 0.0)
-	var half_d := DEPTH * 0.5 + ROOF_OVERHANG
+	var half_d := _depth * 0.5 + ROOF_OVERHANG
 	var slope := Vector2(WIDTH * 0.5 + ROOF_OVERHANG, RIDGE_HEIGHT).length() / float(ROOF_CELLS_X)
 	var edge_key: StringName = _style.roof if _style.roof_thickness > 0.15 else _style.trim
 	for side: int in [-1, 1]:
 		for i in ROOF_CELLS_X:
-			for j in ROOF_CELLS_Z:
+			for j in _roof_cells_z:
 				if not has_roof_cell(side, i, j):
 					continue
 				var p00 := _roof_point(side, i, j)
@@ -526,7 +584,7 @@ func _build_roof() -> void:
 	_b.set_variation(0.5)
 	# Firstziegel, wo beide Dachseiten anschließen
 	var ridge_size := Vector2(0.5, 0.16) if _style.roof_thickness > 0.15 else Vector2(0.3, 0.09)
-	for j in ROOF_CELLS_Z:
+	for j in _roof_cells_z:
 		if has_roof_cell(-1, ROOF_CELLS_X - 1, j) and has_roof_cell(1, ROOF_CELLS_X - 1, j):
 			var a := _roof_point(1, ROOF_CELLS_X, j)
 			var c := _roof_point(1, ROOF_CELLS_X, j + 1)
@@ -554,8 +612,8 @@ func _build_timbers() -> void:
 	var under := _style.roof_thickness + 0.1
 	var eave_x := WIDTH * 0.5 - 0.05
 	var ridge_y := roof_height_at(0.0) - under
-	for j in range(1, ROOF_CELLS_Z, 2):
-		var z := -(DEPTH * 0.5 + ROOF_OVERHANG) + 2.0 * (DEPTH * 0.5 + ROOF_OVERHANG) * float(j) / float(ROOF_CELLS_Z)
+	for j in range(1, _roof_cells_z, 2):
+		var z := -(_depth * 0.5 + ROOF_OVERHANG) + 2.0 * (_depth * 0.5 + ROOF_OVERHANG) * float(j) / float(_roof_cells_z)
 		for side: float in [-1.0, 1.0]:
 			var foot := Vector3(side * eave_x, roof_height_at(eave_x) - under, z)
 			var head := Vector3(0.0, ridge_y, z)
@@ -569,7 +627,7 @@ func _build_timbers() -> void:
 				continue
 			_beam(key, foot, head, 0.1, 0.15)
 	if not burnt:
-		_beam(key, Vector3(0.0, ridge_y - 0.04, -DEPTH * 0.5 + 0.2), Vector3(0.0, ridge_y - 0.04, DEPTH * 0.5 - 0.2), 0.12, 0.16)
+		_beam(key, Vector3(0.0, ridge_y - 0.04, -_depth * 0.5 + 0.2), Vector3(0.0, ridge_y - 0.04, _depth * 0.5 - 0.2), 0.12, 0.16)
 	# Deckenbalken quer durchs Haus
 	for z: float in [-2.6, -0.9, 0.9, 2.6]:
 		var a := Vector3(-WIDTH * 0.5 + 0.1, WALL_HEIGHT - 0.1, z)
@@ -608,7 +666,7 @@ func _beam(key: StringName, from: Vector3, to: Vector3, width: float, height: fl
 
 ## Gemauerter Schornstein innen an der Rückwand, mit Herdsockel und Kranz.
 func _build_chimney() -> void:
-	var z := -DEPTH * 0.5 + WALL_THICKNESS + 0.26
+	var z := -_depth * 0.5 + WALL_THICKNESS + 0.26
 	var top := roof_height_at(0.0) + 0.7
 	if _damage == Damage.BURNT and _rng.randf() < 0.45:
 		top = _rng.randf_range(3.6, 5.2)   # oben abgebrochen
@@ -628,13 +686,13 @@ func _build_rubble() -> void:
 	var inward := Vector2(_hit.x, _hit.y).normalized()
 	spots.append(Vector3(_hit.x - inward.x * 0.9, 0.1, _hit.y - inward.y * 0.9))
 	spots.append(Vector3(clampf(_hit.x + inward.x * 0.9, -WIDTH * 0.5 - 0.9, WIDTH * 0.5 + 0.9), 0.0,
-			clampf(_hit.y + inward.y * 0.9, -DEPTH * 0.5 - 0.9, DEPTH * 0.5 + 0.9)))
+			clampf(_hit.y + inward.y * 0.9, -_depth * 0.5 - 0.9, _depth * 0.5 + 0.9)))
 	if _damage == Damage.BURNT:
 		for i in 5:
 			var along_x := _rng.randf() < 0.5
 			var sign_value := -1.0 if _rng.randf() < 0.5 else 1.0
 			if along_x:
-				spots.append(Vector3(_rng.randf_range(-2.0, 2.0), 0.1, sign_value * (DEPTH * 0.5 - WALL_THICKNESS - 0.5)))
+				spots.append(Vector3(_rng.randf_range(-2.0, 2.0), 0.1, sign_value * (_depth * 0.5 - WALL_THICKNESS - 0.5)))
 			else:
 				spots.append(Vector3(sign_value * (WIDTH * 0.5 - WALL_THICKNESS - 0.5), 0.1, _rng.randf_range(-3.0, 3.0)))
 		for i in 3:
