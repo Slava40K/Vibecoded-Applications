@@ -66,7 +66,11 @@ cloud_shadow_scale={
 "type": "float",
 "value": 0.008
 }
-cloud_shadow_speed={
+cloud_shadow_coverage={
 "type": "float",
-"value": 0.012
+"value": 0.5
+}
+cloud_drift={
+"type": "vec2",
+"value": Vector2(0, 0)
 }
