@@ -20,7 +20,7 @@ from spec import MapSpec, res_to_path
 from tscn import SceneWriter, TscnDocument, fmt, transform
 
 #: Knoten (mit allen Kindern), die aus der Vorlage übernommen werden, und wem sie gehören.
-PRESERVED_BEFORE = ("WorldEnvironment", "Sun")              # Graphics: Himmel, Licht
+PRESERVED_BEFORE = ("WorldEnvironment", "Sun", "Weather")   # Graphics: Himmel, Licht, Wetter
 PRESERVED_POSTFX = ("PostFX",)                              # Graphics: Farbkorrektur
 PRESERVED_AFTER = ("Units", "HUD", "PlayerController", "GameSetup", "DebugTools")   # Gameplay-Logic
 PRESERVED_NAVIGATION = "Navigation"                         # Gameplay: NavigationMesh-Einstellungen, Skript

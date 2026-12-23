@@ -21,6 +21,12 @@ func advance(wind: Vector2, delta: float) -> void:
 	_offset += wind * delta
 
 
+## Versetzt die Wolken auf einen Schlag um [param offset] Meter, etwa damit
+## jeder Kartenstart ein anderes Wolkenbild zeigt.
+func shift(offset: Vector2) -> void:
+	_offset += offset
+
+
 ## Liefert die bisherige Verschiebung in Metern.
 func get_offset() -> Vector2:
 	return _offset

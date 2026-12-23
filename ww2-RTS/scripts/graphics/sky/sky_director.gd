@@ -12,7 +12,7 @@ extends WorldEnvironment
 ## [method transition_to] oder [method set_mood] auf und kennt weder Shader
 ## noch Nebel) und [b]Observer[/b] nach innen (jede Änderung geht an alle
 ## [SkyMoodReceiver]).[br][br]
-## Beispiel für später:
+## Das Wetter der Karte ([WeatherDirector]) nutzt genau diese Schnittstelle:
 ## [codeblock]
 ## var sky := SkyDirector.find_for(self)
 ## sky.transition_to(load("res://assets/environment/moods/bedeckt.tres"), 120.0)
@@ -111,6 +111,14 @@ func is_transitioning() -> bool:
 ## Liefert, wie weit der Wind die Wolken bisher verschoben hat (Meter).
 func get_cloud_offset() -> Vector2:
 	return _drift.get_offset()
+
+
+## Versetzt Wolken und Wolkenschatten auf einen Schlag um [param offset]
+## Meter (x nach Osten, y nach Süden). Das Wetter nutzt das beim Start der
+## Karte, damit nicht jedes Mal dasselbe Wolkenbild am Himmel steht.
+func shift_clouds(offset: Vector2) -> void:
+	_drift.shift(offset)
+	_drift.publish()
 
 
 ## Meldet einen weiteren Abnehmer an. Er bekommt sofort die aktuelle Stimmung

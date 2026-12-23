@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="WeatherType" format=3]
+
+[ext_resource type="Script" path="res://scripts/graphics/weather/weather_type.gd" id="1"]
+[ext_resource type="Resource" path="res://assets/environment/moods/heiter.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"heiter"
+title = "Heiter"
+mood = ExtResource("2")
+weight = 1.6
+follow_ups = Array[StringName]([&"aufgelockert"])

@@ -40,6 +40,12 @@ extends Resource
 ## Umgebungslicht der Karte, weil es aus dem Himmel kommt.
 @export_range(0.0, 4.0) var sky_energy: float = 1.0
 
+@export_group("Niederschlag")
+## Stärke des Regens (0 = trocken, rund 0,35 = leichter Regen, 1 = Wolkenbruch).
+## Der Himmel selbst wertet den Wert nicht aus; ihn lesen die Wettereffekte
+## ([RainEffect] für die Tropfen, [GroundWetness] für den nassen Boden).
+@export_range(0.0, 1.0) var rain: float = 0.0
+
 @export_group("Wind")
 ## Wind in Wolkenhöhe in Metern je Sekunde (x nach Osten, y nach Süden, also
 ## die z-Achse der Karte). Wolken und Wolkenschatten ziehen mit ihm.

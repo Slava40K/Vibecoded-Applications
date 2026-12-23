@@ -2,6 +2,18 @@
 
 Alle Änderungen, die auf GitHub gepusht werden, neueste zuerst.
 
+## 23.12.2026: Dynamisches Wetter mit leichtem Regen
+
+Jeder Kartenstart hat jetzt sein eigenes Wetter, und im Lauf der Runde ändert es sich langsam. Spielregeln sind unverändert: Das Wetter ändert weder Sicht noch Trefferchancen.
+
+- Sechs Wetterlagen: heiter, aufgelockert, bedeckt, trüb mit Bodennebel, leichter Regen, düster. Beim Start wird eine gewürfelt (aufgelockert am häufigsten, Regen in rund jedem sechsten Spiel).
+- Dieselbe Wetterlage sieht nie zweimal gleich aus: Bewölkung, Dunst, Windrichtung, Windstärke und das Wolkenbild streuen bei jedem Start.
+- Nach 4 bis 9 Minuten geht das Wetter in zweieinhalb Minuten weich in eine passende Nachbarlage über. Auf heiteres Wetter folgt nie direkt Regen.
+- Leichter Regen: fallende Tropfen, die mit dem Wind treiben, unter geschlossener grauer Decke. Boden, Häuser, Soldaten und Panzer werden in gut einer Minute nass und dunkel, auf den Wegen stehen mehr Pfützen. Nach dem Regen trocknet alles in rund 7 Minuten ab.
+- Taste F6 (nur Debug) wechselt sofort zur nächsten Wetterlage.
+- Für Messläufe und Vergleichsbilder lässt sich das Wetter am Knoten `Weather` der Karte festlegen (`start_weather`, `fixed_seed`, `changes_during_match`).
+- Der Regen hat noch keinen Klang und keine Spritzer am Boden. Was er auf einer echten Grafikkarte kostet, ist nicht gemessen. Einzelheiten stehen in `HANDOFF.md`, Abschnitt „Wetter“.
+
 ## 23.12.2026: Realistischer Himmel
 
 Der beige Farbverlauf am Himmel ist durch einen gerechneten Himmel ersetzt. Spielregeln sind unverändert. Die normale Spielsicht von oben ist so hell und kontrastreich wie vorher (nach der Grauschleier-Korrektur gemessen, Abweichung unter 5 %).

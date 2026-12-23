@@ -14,6 +14,7 @@
 
 #include "res://assets/shaders/pixel_common.gdshaderinc"
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
+#include "res://assets/shaders/wetness.gdshaderinc"
 
 // Kennzahlen der Muster (siehe PropMaterials.Pattern in prop_materials.gd).
 const int PATTERN_PLAIN = 0;
@@ -297,8 +298,8 @@ void fragment() {
 	col = mix(col, flat_col, far_fade);
 	light_dither = mix(d, 0.5, far_fade);
 
-	ALBEDO = col;
-	ROUGHNESS = roughness_value;
+	ALBEDO = wet_albedo(col, 0.75);   // Regen: nasse Flächen sind dunkler
+	ROUGHNESS = wet_roughness(roughness_value, 0.75);
 	SPECULAR = 0.2;
 #ifdef FOLIAGE
 	// Blätter und Halme von hinten nicht schwarz: Normale zur Kamera drehen

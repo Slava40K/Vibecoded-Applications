@@ -75,6 +75,7 @@ const HELP_TEXT: String = "Ziel\n" \
 	+ "  Strg + Linksklick auf Baum/Zaun: umwerfen\n" \
 	+ "  F8: Nebel des Krieges aus/an (nur Debug)\n" \
 	+ "  F7: Testmap (Sandbox) öffnen bzw. zur Hauptkarte zurück\n" \
+	+ "  F6: zur nächsten Wetterlage wechseln (nur Debug)\n" \
 	+ "  F1: diese Hilfe ein-/ausblenden"
 
 

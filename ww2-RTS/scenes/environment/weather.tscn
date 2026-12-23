@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/graphics/weather/weather_director.gd" id="1"]
+[ext_resource type="Resource" path="res://assets/environment/weather/katalog.tres" id="2"]
+[ext_resource type="Script" path="res://scripts/graphics/weather/rain_effect.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/graphics/weather/ground_wetness.gd" id="4"]
+
+[node name="Weather" type="Node"]
+script = ExtResource("1")
+catalog = ExtResource("2")
+
+[node name="Rain" type="Node3D" parent="."]
+script = ExtResource("3")
+
+[node name="Wetness" type="Node3D" parent="."]
+script = ExtResource("4")
