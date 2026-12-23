@@ -74,3 +74,7 @@ cloud_drift={
 "type": "vec2",
 "value": Vector2(0, 0)
 }
+ground_wetness={
+"type": "float",
+"value": 0.0
+}

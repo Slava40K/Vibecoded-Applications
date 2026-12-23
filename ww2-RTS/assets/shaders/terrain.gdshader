@@ -15,6 +15,7 @@ shader_type spatial;
 
 #include "res://assets/shaders/pixel_common.gdshaderinc"
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
+#include "res://assets/shaders/wetness.gdshaderinc"
 
 group_uniforms Pixel;
 uniform float texel_density = 12.0;         // Pixel pro Meter
@@ -159,7 +160,8 @@ vec4 terrain_level(vec2 xz, float height, float dens, vec3 masks, float wall, fl
 		float mud_tone = tone - smoothstep(0.55, 0.75, rut) * 0.2 * detail;
 		mud_tone += (px_hash2(floor(fine / 2.0) + 2.0) - 0.5) * 0.1 * detail;
 		col = px_palette6(mud0, mud1, mud2, mud3, mud_tone, d, dither_amount);
-		wet = step(mud_tone, 0.26);
+		// Bei Regen (ground_wetness) füllen sich auch flachere Spuren.
+		wet = step(mud_tone, 0.26 + ground_wetness * 0.06);
 	}
 	if (is_crater > 0.5) {
 		float depth_tone = tone - masks.b * 0.2;
@@ -201,7 +203,7 @@ void fragment() {
 	vec4 b = terrain_level(world_pos.xz, world_pos.y, texel_density / exp2(l0 + 1.0), masks, wall, slope, d1);
 	vec4 c = mix(a, b, blend);
 	light_dither = mix(d0, d1, blend);
-	ALBEDO = c.rgb;
+	ALBEDO = wet_albedo(c.rgb, 1.0 - c.a);   // Regen: nasser Boden ist dunkler
 	if (relief_amount > 0.0) {
 		// Bodenrelief: Gefälle der mittleren und kleinen Flecken an der Pixelmitte.
 		// Je Pixel eine Normale, damit auch das Relief im Pixelraster bleibt. In der
@@ -218,7 +220,7 @@ void fragment() {
 		vec3 n_ws = normalize(normalize(world_normal) + vec3(-hx, 0.0, -hz) * relief_amount * fade);
 		NORMAL = normalize((VIEW_MATRIX * vec4(n_ws, 0.0)).xyz);
 	}
-	ROUGHNESS = mix(1.0, 0.25, c.a);   // Pfützen spiegeln den Himmel
+	ROUGHNESS = mix(wet_roughness(1.0, 1.0), 0.25, c.a);   // Pfützen spiegeln den Himmel
 	SPECULAR = mix(0.2, 0.6, c.a);
 }
 

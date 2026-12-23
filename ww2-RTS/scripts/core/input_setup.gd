@@ -24,6 +24,7 @@ const KEY_ACTIONS: Dictionary = {
 	"hold_fire": [KEY_H],
 	"toggle_fog_of_war": [KEY_F8],
 	"toggle_sandbox": [KEY_F7],
+	"next_weather": [KEY_F6],
 	"cancel_order": [KEY_ESCAPE],
 	"rejoin_squad": [KEY_R],
 	"face_order": [KEY_T],

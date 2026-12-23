@@ -7,6 +7,7 @@ shader_type spatial;
 
 #include "res://assets/shaders/pixel_common.gdshaderinc"
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
+#include "res://assets/shaders/wetness.gdshaderinc"
 
 uniform vec3 albedo : source_color = vec3(0.5, 0.5, 0.5);
 uniform float saturation : hint_range(0.0, 1.5) = 0.65;
@@ -125,9 +126,10 @@ void fragment() {
 	}
 	light_dither = d;
 
+	col = wet_albedo(col, 0.5);   // Regen: nasser Stoff und nasses Blech sind dunkler
 	ALBEDO = col;
 	EMISSION = col * self_light;
-	ROUGHNESS = roughness_value;
+	ROUGHNESS = wet_roughness(roughness_value, 0.5);
 	SPECULAR = 0.25;
 }
 
