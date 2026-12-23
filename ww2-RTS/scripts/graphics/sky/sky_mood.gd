@@ -5,9 +5,9 @@ extends Resource
 ##
 ## Eine Stimmung ist reine Beschreibung ohne Verhalten. [SkyDirector] liest
 ## sie und verteilt die Werte an den Himmel-Shader
-## ([code]assets/shaders/sky.gdshader[/code]), an die Wolkenschatten am Boden
-## und an den Nebel. Fertige Stimmungen liegen als Ressourcen in
-## [code]assets/environment/moods/[/code].[br][br]
+## ([code]assets/shaders/sky.gdshader[/code]), an die Wolkenschatten am Boden,
+## an den Nebel und an das Umgebungslicht. Fertige Stimmungen liegen als
+## Ressourcen in [code]assets/environment/moods/[/code].[br][br]
 ## Ein künftiges Wettersystem braucht nur diese Klasse und
 ## [method SkyDirector.transition_to]: Es wählt eine Stimmung (oder mischt
 ## zwei mit [method blended]) und lässt den Himmel dorthin überblenden.[br][br]
@@ -57,6 +57,13 @@ extends Resource
 ## Wie stark der Dunst auch den Himmel selbst zudeckt (0 = gar nicht,
 ## 1 = der Himmel verschwindet im Nebel).
 @export_range(0.0, 1.0) var fog_sky_affect: float = 0.0
+## Farbe des festen Aufhelllichts. Es steht für das Licht, das vom
+## sonnenbeschienenen Boden zurückkommt, und hält Schattenseiten warm. Unter
+## geschlossener Decke grauer und dunkler wählen.
+@export var fill_color: Color = Color(0.75, 0.6, 0.38)
+## Anteil des Aufhelllichts am Umgebungslicht (0 = alles Umgebungslicht kommt
+## aus dem Himmel, 1 = nur Aufhelllicht).
+@export_range(0.0, 1.0) var fill_amount: float = 0.4
 
 ## Typen, die [method blended] überblenden kann.
 const BLENDABLE_TYPES: Array[int] = [TYPE_FLOAT, TYPE_VECTOR2, TYPE_COLOR]

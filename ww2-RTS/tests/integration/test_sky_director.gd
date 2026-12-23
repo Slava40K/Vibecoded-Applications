@@ -55,6 +55,8 @@ func _overcast() -> SkyMood:
 	mood.fog_color = Color(0.4, 0.45, 0.5)
 	mood.fog_density = 0.004
 	mood.fog_sky_affect = 0.3
+	mood.fill_color = Color(0.3, 0.35, 0.4)
+	mood.fill_amount = 0.25
 	return mood
 
 
@@ -98,6 +100,24 @@ func test_set_mood_reaches_shader_and_fog() -> void:
 	assert_almost(_sky.environment.fog_light_color.b, 0.5, 0.0001, "Nebelfarbe")
 	assert_almost(_sky.environment.fog_density, 0.004, 0.00001, "Nebeldichte")
 	assert_almost(_sky.environment.fog_sky_affect, 0.3, 0.0001, "Nebel über dem Himmel")
+
+
+func test_set_mood_reaches_ambient_light() -> void:
+	_sky.set_mood(_overcast())
+	assert_almost(_sky.environment.ambient_light_color.b, 0.4, 0.0001, "Farbe des Aufhelllichts")
+	assert_almost(_sky.environment.ambient_light_sky_contribution, 0.75, 0.0001, "Anteil des Himmels")
+	var only_fill := _overcast()
+	only_fill.fill_amount = 3.0
+	_sky.set_mood(only_fill)
+	assert_almost(_sky.environment.ambient_light_sky_contribution, 0.0, 0.0001, "Anteil bleibt im gültigen Bereich")
+
+
+func test_shared_environment_matches_the_start_mood() -> void:
+	var shared := load("res://assets/environment/world_environment.tres") as Environment
+	var start := load("res://assets/environment/moods/aufgelockert.tres") as SkyMood
+	assert_almost(shared.ambient_light_sky_contribution, 1.0 - start.fill_amount, 0.0001,
+			"ohne SkyDirector gilt dasselbe Aufhelllicht")
+	assert_almost(shared.ambient_light_color.r, start.fill_color.r, 0.0001, "Farbe des Aufhelllichts")
 
 
 func test_get_mood_returns_a_copy() -> void:

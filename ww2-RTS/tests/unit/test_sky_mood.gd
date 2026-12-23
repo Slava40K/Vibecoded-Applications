@@ -24,6 +24,8 @@ func _stormy() -> SkyMood:
 	mood.fog_color = Color(0.2, 0.3, 0.4)
 	mood.fog_density = 0.008
 	mood.fog_sky_affect = 0.5
+	mood.fill_color = Color(0.3, 0.3, 0.35)
+	mood.fill_amount = 0.2
 	return mood
 
 
@@ -88,7 +90,8 @@ func test_every_exported_value_is_blended() -> void:
 	var names := SkyMood.blendable_names()
 	for expected: StringName in [&"cloud_coverage", &"cloud_density", &"cloud_erosion", &"cloud_base",
 			&"cloud_thickness", &"cirrus_amount", &"haze", &"ground_haze", &"sky_energy", &"wind",
-			&"cloud_shadow_strength", &"fog_color", &"fog_density", &"fog_sky_affect"]:
+			&"cloud_shadow_strength", &"fog_color", &"fog_density", &"fog_sky_affect",
+			&"fill_color", &"fill_amount"]:
 		assert_has(names, expected, "wird überblendet: %s" % expected)
 	assert_not_has(names, &"resource_name", "Felder der Basisklasse gehören nicht dazu")
 

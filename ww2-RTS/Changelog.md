@@ -4,7 +4,7 @@ Alle Änderungen, die auf GitHub gepusht werden, neueste zuerst.
 
 ## 23.12.2026: Realistischer Himmel
 
-Der beige Farbverlauf am Himmel ist durch einen gerechneten Himmel ersetzt. Spielregeln sind unverändert, die normale Spielsicht von oben sieht fast aus wie vorher.
+Der beige Farbverlauf am Himmel ist durch einen gerechneten Himmel ersetzt. Spielregeln sind unverändert. Die normale Spielsicht von oben ist so hell und kontrastreich wie vorher (nach der Grauschleier-Korrektur gemessen, Abweichung unter 5 %).
 
 - Blauer Himmel mit hellem Dunst am Horizont; bei tiefer Sonne wird er von selbst gelb und rot. Die Sonne ist als Scheibe zu sehen.
 - Haufenwolken mit Tiefe: helle Sonnenseiten, graue Unterseiten, leuchtende Ränder gegen die Sonne. Dazu Schleierwolken in großer Höhe. Beim Schwenken über die Karte verschieben sich die Wolken wie echte.

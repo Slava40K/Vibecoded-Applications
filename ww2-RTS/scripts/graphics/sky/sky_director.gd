@@ -152,6 +152,7 @@ func _adopt_environment() -> void:
 		return
 	environment = environment.duplicate()
 	_receivers.append(FogReceiver.new(environment))
+	_receivers.append(AmbientReceiver.new(environment))
 	if environment.sky == null:
 		return
 	environment.sky = environment.sky.duplicate()

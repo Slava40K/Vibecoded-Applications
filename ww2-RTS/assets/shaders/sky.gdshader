@@ -48,7 +48,12 @@ uniform float ground_haze : hint_range(0.0, 2.0) = 0.35;
 // Farbton unter dem Horizont, bezogen auf die Helligkeit des Horizonts. Dort
 // ist kein Gelände mehr zu sehen, nur Dunst; der Ton färbt aber den Nebel
 // über dem Gelände, wenn die Kamera nach unten schaut, und das Licht von unten.
-uniform vec3 ground_color : source_color = vec3(0.6, 0.55, 0.46);
+// Der Wert ist so gewählt, dass die Spielsicht von oben so hell bleibt wie mit
+// dem früheren Himmel.
+uniform vec3 ground_color : source_color = vec3(0.68, 0.6, 0.47);
+// Wie weit unter dem Horizont der Dunst in den Bodenton übergegangen ist
+// (Sinus des Winkels; 0,12 sind rund 7 Grad).
+uniform float ground_blend : hint_range(0.02, 0.6) = 0.12;
 // Größe der Sonnenscheibe (1 = echt, etwa ein halbes Grad).
 uniform float sun_disc_scale : hint_range(0.0, 6.0) = 1.6;
 // Helligkeit der Sonnenscheibe (begrenzt, damit das Bild nicht ausbrennt).
@@ -456,7 +461,7 @@ void sky() {
 		march_air(ro, hd, sun_dir, 0.0, sphere_exit(ro, hd, RT), air_steps, sun_steps, under_clouds, light, transmit);
 		vec3 horizon = light * (PI * sun_energy);
 		vec3 below = ground_color * dot(horizon, vec3(0.3, 0.5, 0.2));
-		light = mix(horizon, below, smoothstep(0.0, 0.3, -rd.y));
+		light = mix(horizon, below, smoothstep(0.0, ground_blend, -rd.y));
 	} else {
 		// Vor und hinter den Wolken getrennt, damit ferne Wolken im Dunst
 		// verblassen.
