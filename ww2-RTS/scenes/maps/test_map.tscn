@@ -261,6 +261,7 @@
 [ext_resource type="Script" path="res://scripts/player/player_controller.gd" id="259"]
 [ext_resource type="Script" path="res://scripts/core/game_setup.gd" id="260"]
 [ext_resource type="Script" path="res://scripts/debug/debug_tools.gd" id="261"]
+[ext_resource type="PackedScene" path="res://scenes/environment/sun.tscn" id="sun"]
 
 [sub_resource type="NavigationMesh" id="NavigationMesh_1"]
 geometry_parsed_geometry_type = 1
@@ -293,16 +294,7 @@ size = Vector2(2000, 1000)
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = ExtResource("1")
 
-[node name="Sun" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.8762, -0.3098, 0.3692, 0, 0.766, 0.6428, -0.4819, -0.5632, 0.6712, 0, 50, 0)
-light_color = Color(0.95, 0.93, 0.88, 1)
-light_energy = 1.15
-light_angular_distance = 2.0
-shadow_enabled = true
-shadow_opacity = 0.8
-shadow_blur = 1.2
-directional_shadow_blend_splits = true
-directional_shadow_max_distance = 250.0
+[node name="Sun" parent="." instance=ExtResource("sun")]
 
 [node name="Navigation" type="NavigationRegion3D" parent="."]
 navigation_mesh = SubResource("NavigationMesh_1")

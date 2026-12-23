@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/graphics/sun_light.gd" id="1"]
+
+[node name="Sun" type="DirectionalLight3D"]
+transform = Transform3D(0.6428, 0.3596, -0.6764, 0, 0.8829, 0.4695, 0.766, -0.3018, 0.5675, 0, 50, 0)
+light_color = Color(1, 0.84, 0.62, 1)
+light_energy = 1.6
+shadow_enabled = true
+shadow_opacity = 0.85
+shadow_blur = 0.6
+directional_shadow_blend_splits = true
+directional_shadow_max_distance = 160.0
+script = ExtResource("1")

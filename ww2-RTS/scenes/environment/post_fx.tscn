@@ -4,6 +4,9 @@
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_1"]
 shader = ExtResource("1")
+shader_parameter/saturation = 0.72
+shader_parameter/shadow_tint = Color(0.3, 0.36, 0.42, 1)
+shader_parameter/highlight_tint = Color(0.66, 0.56, 0.4, 1)
 
 [node name="PostFX" type="CanvasLayer"]
 layer = 0
