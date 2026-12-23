@@ -6,6 +6,7 @@ shader_type spatial;
 // Keine UVs und keine Bilddateien nötig.
 
 #include "res://assets/shaders/pixel_common.gdshaderinc"
+#include "res://assets/shaders/cloud_shadow.gdshaderinc"
 
 uniform vec3 albedo : source_color = vec3(0.5, 0.5, 0.5);
 uniform float saturation : hint_range(0.0, 1.5) = 0.65;
@@ -132,6 +133,9 @@ void fragment() {
 
 void light() {
 	float ndl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION;
+	if (LIGHT_IS_DIRECTIONAL) {
+		ndl *= cloud_shade(wp.xz);   // ziehende Wolkenschatten
+	}
 	float steps = float(light_steps);
 	float q = clamp(floor(ndl * steps + mix(0.5, light_dither, dither_amount * 0.4)), 0.0, steps) / steps;
 	DIFFUSE_LIGHT += q * LIGHT_COLOR / PI;

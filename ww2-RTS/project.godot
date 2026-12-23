@@ -55,3 +55,18 @@ joypads/ignore_joypad_on_unfocused_application=true
 
 rendering_device/driver.windows="d3d12"
 lights_and_shadows/multi_bounce_occlusion/enabled=true
+
+[shader_globals]
+
+cloud_shadow_strength={
+"type": "float",
+"value": 0.55
+}
+cloud_shadow_scale={
+"type": "float",
+"value": 0.008
+}
+cloud_shadow_speed={
+"type": "float",
+"value": 0.012
+}
