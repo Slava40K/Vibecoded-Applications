@@ -15,7 +15,8 @@ extends Node3D
 ## ├─ House (StaticBody3D)      Mauern mit Fenstern und Tür, Dachboden; Stein
 ## ├─ Sandbags (StaticBody3D)   ein Kasten je Wall; Gruppe "sandbags" (Erde)
 ## ├─ Posts                     Plätze der Besatzung und freie Deckung (CoverPoint)
-## └─ AtGun (AntiTankGun)       Pak 40 bzw. ZiS-3, schaut nach vorn
+## ├─ AtGun0, AtGun1            Pak 40 bzw. ZiS-3 auf erhöhten Ständen, drehen sich im Kreis
+## └─ Wire … (BarbedWire)       Drahtverhau um den Ring, Lücke am Eingang hinten
 ## [/codeblock]
 ## Der Knoten gehört unter die Wegfindung ([NavRegion]), damit die Wege um
 ## Haus und Wälle herumführen; [method announce] meldet die neue Geometrie.
@@ -37,8 +38,8 @@ var faction: Faction.Id = Faction.Id.GERMAN
 ## Körper von Haus und Wällen.
 var _house: StaticBody3D
 var _sandbags: StaticBody3D
-## Die Panzerabwehrkanone.
-var _at_gun: AntiTankGun
+## Die Panzerabwehrkanonen.
+var _at_guns: Array[AntiTankGun] = []
 ## Deckungsplätze nach Name des Platzes im Grundriss.
 var _covers: Dictionary = {}
 
@@ -59,7 +60,9 @@ func _ready() -> void:
 	_build_house()
 	_build_sandbags()
 	_build_posts()
-	_build_at_gun()
+	_build_platforms()
+	_build_at_guns()
+	_build_wire()
 
 
 ## Meldet der Wegfindung die neue Geometrie, damit sie den Bereich neu rechnet.
@@ -67,9 +70,9 @@ func announce() -> void:
 	GameEvents.world_geometry_changed_at.emit(global_transform * FieldHQLayout.bounds())
 
 
-## Liefert die Panzerabwehrkanone.
-func get_at_gun() -> AntiTankGun:
-	return _at_gun
+## Liefert die Panzerabwehrkanonen (West, Ost).
+func get_at_guns() -> Array[AntiTankGun]:
+	return _at_guns.duplicate()
 
 
 ## Liefert den Körper des Hauses bzw. der Sandsackwälle (für Tests).
@@ -114,6 +117,14 @@ func _build_house() -> void:
 		for piece in _wall_pieces(wall):
 			_add_box(_house, "Wall%d" % index, turn * wall.frame() * Transform3D(Basis.IDENTITY, piece.get_center()), piece.size)
 			index += 1
+	for wing in FieldHQLayout.WINGS:
+		var place := Transform3D(Basis.IDENTITY, Vector3(wing.x, 0.0, wing.y))
+		for wall in HouseMeshBuilder.walls_for(1):
+			for piece in _wall_pieces(wall):
+				var xf := place * wall.frame() * Transform3D(Basis.IDENTITY, piece.get_center())
+				if xf.origin.z > FieldHQLayout.HOUSE_HALF_WIDTH:  # der vordere Teil steckt im Haupthaus
+					_add_box(_house, "Wall%d" % index, xf, piece.size)
+					index += 1
 	var attic := Vector3(FieldHQLayout.HOUSE_HALF_LENGTH * 2.0 - 0.6, ATTIC_THICKNESS, FieldHQLayout.HOUSE_HALF_WIDTH * 2.0 - 0.6)
 	_add_box(_house, "Attic", Transform3D(Basis.IDENTITY, Vector3(0.0, FieldHQLayout.ATTIC_HEIGHT - ATTIC_THICKNESS * 0.5, 0.0)), attic)
 
@@ -163,6 +174,16 @@ func _build_sandbags() -> void:
 		_add_box(_sandbags, String(wall.name), Transform3D(Basis(along, Vector3.UP, along.cross(Vector3.UP)), center), size)
 
 
+## Stellt den Drahtverhau um den Ring auf. Er sperrt Soldaten den Weg bis auf die
+## Lücke hinten; Panzer und Sprengladungen reißen neue Lücken ([BarbedWire]).
+func _build_wire() -> void:
+	for section in FieldHQLayout.wire_sections():
+		var wire := BarbedWire.create(section.length())
+		var along := section.inward.rotated(Vector3.UP, PI * 0.5)
+		wire.transform = Transform3D(Basis(along, Vector3.UP, section.inward), (section.from + section.to) * 0.5)
+		add_child(wire, true)
+
+
 # ================================================================ Plätze
 
 ## Legt die Deckungsplätze an: die Plätze der Besatzung, freie Plätze hinter
@@ -201,21 +222,38 @@ func _add_cover(parent: Node3D, cover_name: String, at: Vector3, facing: Vector3
 	return cover
 
 
-# ================================================================ Geschütz
+# ================================================================ Geschütze
 
-## Stellt die Panzerabwehrkanone der Partei in ihre Stellung und trägt die
+## Baut die Standflächen der Geschützstände (Erde) und ihre Rampen in den Hof.
+func _build_platforms() -> void:
+	for gun in FieldHQLayout.AT_GUN_POSITIONS:
+		var height := FieldHQLayout.PLATFORM_HEIGHT
+		var shape := CollisionShape3D.new()
+		var cylinder := CylinderShape3D.new()
+		cylinder.height = height
+		cylinder.radius = FieldHQLayout.PLATFORM_RADIUS
+		shape.name = "Platform"
+		shape.shape = cylinder
+		shape.position = Vector3(gun.x, height * 0.5, gun.z)
+		_sandbags.add_child(shape, true)
+		_add_box(_sandbags, "Ramp", FieldHQLayout.ramp_frame(gun), FieldHQLayout.RAMP_SIZE)
+
+
+## Stellt die Panzerabwehrkanonen der Partei auf ihre Stände und trägt die
 ## Plätze ihrer Bedienung ein.
-func _build_at_gun() -> void:
-	_at_gun = AntiTankGun.create_for(faction)
-	_at_gun.name = "AtGun"
-	_at_gun.position = FieldHQLayout.AT_GUN_POSITION
-	add_child(_at_gun)
-	var crew := _at_gun.get_crew_posts()
-	var index := 0
+func _build_at_guns() -> void:
+	var crew: Array[CoverPoint] = []
+	for spot in FieldHQLayout.AT_GUN_POSITIONS:
+		var gun := AntiTankGun.create_for(faction)
+		gun.name = "AtGun%d" % _at_guns.size()
+		gun.full_circle = true
+		gun.position = spot
+		add_child(gun)
+		_at_guns.append(gun)
+		crew.append_array(gun.get_crew_posts())
 	for post in FieldHQLayout.posts():
-		if post.role == FieldHQLayout.Role.GUN_CREW and index < crew.size():
-			_covers[post.name] = crew[index]
-			index += 1
+		if post.role == FieldHQLayout.Role.GUN_CREW and not crew.is_empty():
+			_covers[post.name] = crew.pop_front()
 
 
 # ================================================================ Hilfen

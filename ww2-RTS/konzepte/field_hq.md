@@ -21,7 +21,7 @@ Die erste spielbare Fassung ist umgesetzt: Schritte 1 bis 5 der Reihenfolge in A
 - Umgesetzt: Einnahme durch Anwesenheit (Abschnitt 4), ein Punktestand mit Grundertrag und Vorsprungsbremse (Abschnitte 3 und 7), Besatzung und Sandsäcke als erste Stufe der Verteidigung (Abschnitt 5.2), Platzhalter-Optik mit dem Vertrag aus Abschnitt 8.2, Anzeige und Meldungen (Abschnitt 5.4), Marker `PlayerHQ` und `EnemyHQ` auf der Testkarte, Gegner-KI (Abschnitt 6).
 - Als Vorgabe übernommen, vom Nutzer noch zu bestätigen: alle Werte der Fragen 2, 3 und 7, die Besatzung als MG-Trupp, den der Spieler nicht steuern kann (Frage 5), gleichzeitiger Fall beider Feldquartiere als Unentschieden (Frage 4), Feldquartier immer angreifbar (Frage 6).
 - **Entscheidung des Nutzers (22.12.2026): neue Optik und Befestigung.** Statt Zelt und Funkmast (Abschnitt 7.1) steht jetzt ein befestigtes Haus mit Fahne, Sandsackwällen, zwei MG-Nestern und einer Panzerabwehrkanone. Der Entwurf und der Stand stehen in Abschnitt 11. Damit sind Grafik (Schritt 6) und die Pak aus Schritt 7 umgesetzt.
-- Noch nicht umgesetzt: MG-Nester als eigene feste Waffen (heute Stellungen für die MG-Schützen der Besatzung), Stacheldraht und Panzersperren, Marke am Bildschirmrand, Klänge, Zeitlimit (Frage 4), Balancing nach Testrunden (Schritt 8), Strategiekarte (Frage 8).
+- Noch nicht umgesetzt: MG-Nester als eigene feste Waffen (heute Stellungen für die MG-Schützen der Besatzung), Panzersperren, Marke am Bildschirmrand, Klänge, Zeitlimit (Frage 4), Balancing nach Testrunden (Schritt 8), Strategiekarte (Frage 8).
 - Klassen, Verträge und Tests: `HANDOFF.md`, Abschnitt „Feldquartier als Siegbedingung“, und `docs/ARCHITEKTUR.md`.
 
 ## Inhalt
@@ -377,4 +377,23 @@ Die Panzerabwehrkanone ist in `PANZERABWEHRKANONE.md` beschrieben: Sie bekämpft
 ### 11.4 Offen
 
 - Balance: Die Befestigung ist viel stärker als die erste Stufe. Ob 8 Mann, zwei MGs und eine Pak richtig sind, zeigen Testrunden.
-- MG-Nester als eigene feste Waffen mit begrenztem Schwenkbereich (Abschnitt 5.1), Wiederbesetzen durch den Angreifer, Zerstören der Pak, Stacheldraht und Panzersperren.
+- MG-Nester als eigene feste Waffen mit begrenztem Schwenkbereich (Abschnitt 5.1), Wiederbesetzen durch den Angreifer, Zerstören der Pak und Panzersperren.
+
+## 12. Ausbau zur Festung (umgesetzt am 23.12.2026)
+
+Auftrag des Nutzers: viel größer, mehr Verteidigung, drehbare Panzerabwehrkanone, Stacheldraht um den äußeren Sandsackring. Er ersetzt die Maße und die Besatzung aus Abschnitt 11.
+
+| Teil | Maße und Lage (lokal, vorn = −Z) |
+|---|---|
+| Haus | 24 × 6 m, dazu zwei Flügel nach hinten; zwei MG-Nester im Dach |
+| Viereck | 44 × 34 m, Eingang hinten 3,6 m breit mit Splitterwall |
+| MG-Nester am Ring | zwei vorn, je eines links und rechts |
+| Geschützstände | zwei runde Stände an den vorderen Ecken, 1,44 m hoch, Radius 4,2 m, Rampe in den Hof; die Kanonen drehen sich im ganzen Kreis |
+| Drahtverhau | rund 4 m vor dem Ring, zwei Pfahlreihen mit Drahtrolle, Lücke hinten 5,2 m breit |
+| Besatzung | sechs MG-Trupps, 24 Mann |
+
+Regeln:
+
+- Eingenommen wird das Feldquartier nur innerhalb des Drahts (50 × 40 m), nicht mehr im Kreis von 20 m.
+- Soldaten kommen nicht durch den Draht. Panzer walzen ihn nieder, Handgranaten und Panzergranaten reißen Lücken, Pioniere räumen ihn (Taste N).
+- Die Kanonen brauchen eine freie Sichtlinie. Genau vor der Front liegt eine Senke, in der sie einen Panzer in rund 100 m nicht sehen. Der Nutzer hat das so bestätigt (23.12.2026).

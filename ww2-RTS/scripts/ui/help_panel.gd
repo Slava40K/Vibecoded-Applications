@@ -9,9 +9,10 @@ extends PanelContainer
 ## Hilfetext (Spielziel, Verstärkung, Kamera, Trupps, Kampf, Handgranaten, Test).
 const HELP_TEXT: String = "Ziel\n" \
 	+ "  Das feindliche Feldquartier einnehmen: Wer es einnimmt, gewinnt sofort\n" \
-	+ "  Einnahme durch Infanterie im Umkreis von 20 m, 90 s mit einem Soldaten (bis 4 beschleunigen);\n" \
-	+ "    Verteidiger im Umkreis halten sie an, ohne Angreifer geht der Fortschritt zurück\n" \
+	+ "  Einnahme durch Infanterie innerhalb des Stacheldrahts, 90 s mit einem Soldaten (bis 4 beschleunigen);\n" \
+	+ "    Verteidiger dort halten sie an, ohne Angreifer geht der Fortschritt zurück\n" \
 	+ "  Jedes Feldquartier hat eine feste Besatzung, die man nicht wegschicken kann\n" \
+	+ "  Der Eingang liegt hinten; Panzer, Granaten und Pioniere (N) reißen Lücken in den Stacheldraht\n" \
 	+ "  Drei Flaggen A, B, C einnehmen und halten (allein im Umkreis von 15 m):\n" \
 	+ "    Sie bringen Punkte für Verstärkung, entscheiden die Runde aber nicht; Anzeige oben in der Mitte\n" \
 	+ "  Wer alle Einheiten verliert, ist noch nicht besiegt: Punkte sammeln und Verstärkung anfordern\n" \
@@ -23,7 +24,7 @@ const HELP_TEXT: String = "Ziel\n" \
 	+ "  Trupp anklicken zum Anfordern; er trifft nach 15 s am eigenen Kartenrand ein\n" \
 	+ "  Höchstens 6 Trupps zugleich; Tooltip zeigt Rolle, Bewaffnung und Granaten\n" \
 	+ "  Pioniere: B = Feldstellung bauen (20 s), J = Schützengraben ausheben (40 s, offenes Gelände),\n" \
-	+ "    zusammen höchstens 3; N = Bäume/Zäune räumen\n" \
+	+ "    zusammen höchstens 3; N = Bäume, Zäune und Stacheldraht räumen\n" \
 	+ "  Sanitätstrupp: versorgt schwer Verwundete im Umkreis von 40 m von selbst, wirft Rauchgranaten (F)\n" \
 	+ "  Panzer (unter den Trupps): trifft nach 25 s ein, höchstens 3 zugleich\n" \
 	+ "  Panzer: Linksklick wählen, Rechtsklick fahren oder Gegner angreifen, H Feuer halten\n" \

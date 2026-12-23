@@ -4,8 +4,9 @@ extends "res://tests/framework/test_case.gd"
 ## Dachöffnung ([HouseMeshBuilder]) und [FieldHQVisual].
 ## Spezifikation: konzepte/field_hq.md, Abschnitt 11.
 
-## Radius des Einnahmebereichs, in dem die ganze Befestigung liegen muss.
-const RADIUS: float = 20.0
+## Liegt [param point] im Einnahmebereich? Dort muss die ganze Befestigung stehen.
+func _in_zone(point: Vector3) -> bool:
+	return absf(point.x) <= FieldHQLayout.ZONE.x and absf(point.z) <= FieldHQLayout.ZONE.y
 
 
 ## Liefert den Wall mit dem Namen [param wall_name].
@@ -26,22 +27,20 @@ func _triangles(mesh: ArrayMesh) -> int:
 
 
 func test_ring_is_chest_high_and_half_as_high_at_the_front() -> void:
-	var chest := _wall(&"West")
+	var chest := _wall(&"WestFront")
 	var low := _wall(&"FrontMiddle")
 	assert_between(chest.height(), 1.3, 1.6, "Seiten brusthoch")
 	assert_between(low.height(), chest.height() * 0.45, chest.height() * 0.65, "Vorderseite etwa halb so hoch")
-	for wall_name: StringName in [&"East", &"BackWest", &"BackEast"]:
+	for wall_name: StringName in [&"EastFront", &"WestBack", &"EastBack", &"BackWest", &"BackEast"]:
 		assert_almost(_wall(wall_name).height(), chest.height(), 0.001, "%s brusthoch" % wall_name)
 	for wall_name: StringName in [&"FrontWest", &"FrontEast"]:
 		assert_almost(_wall(wall_name).height(), low.height(), 0.001, "%s niedrig" % wall_name)
-	assert_true(_wall(&"GunBreastwork").height() < low.height(), "vor dem Rohr der Pak ist die Brustwehr noch niedriger")
-	assert_true(_wall(&"GunBreastwork").height() < AtGunBlueprint.for_kind(AtGunBlueprint.Kind.PAK40).bore_height(), "das Rohr schaut darüber")
 
 
 func test_ring_encloses_the_house_and_leaves_a_gate_at_the_back() -> void:
 	assert_true(FieldHQLayout.RING.x > FieldHQLayout.HOUSE_HALF_LENGTH + 3.0, "Platz zwischen Haus und Wall an den Giebeln")
 	assert_true(FieldHQLayout.RING.y > FieldHQLayout.HOUSE_HALF_WIDTH + 3.0, "und an den Längsseiten")
-	assert_almost(FieldHQLayout.HOUSE_HALF_LENGTH * 2.0, HouseMeshBuilder.DEPTH * 2.0, 0.001, "das Haus ist doppelt so lang wie ein normales")
+	assert_almost(FieldHQLayout.HOUSE_HALF_LENGTH * 2.0, HouseMeshBuilder.DEPTH * 3.0, 0.001, "das Haus ist dreimal so lang wie ein normales")
 	var west := _wall(&"BackWest")
 	var east := _wall(&"BackEast")
 	assert_almost(east.from.x - west.to.x, FieldHQLayout.GATE_HALF_WIDTH * 2.0, 0.001, "Eingang in der Rückseite")
@@ -51,70 +50,96 @@ func test_ring_encloses_the_house_and_leaves_a_gate_at_the_back() -> void:
 	assert_true(screen.length() > FieldHQLayout.GATE_HALF_WIDTH * 2.0, "er deckt den Eingang ganz")
 	for wall in FieldHQLayout.walls():
 		for point: Vector3 in [wall.from, wall.to]:
-			assert_true(Vector2(point.x, point.z).length() < RADIUS, "%s liegt im Einnahmebereich" % wall.name)
+			assert_true(_in_zone(point), "%s liegt im Einnahmebereich" % wall.name)
 		assert_almost(wall.inward.length(), 1.0, 0.001, "%s: geschützte Seite normiert" % wall.name)
 		assert_almost(wall.inward.dot(wall.direction()), 0.0, 0.001, "%s: quer zum Wall" % wall.name)
-	assert_true(_wall(&"West").inward.x > 0.0, "Westwall schützt nach Osten (innen)")
+	assert_true(_wall(&"WestFront").inward.x > 0.0, "Westwall schützt nach Osten (innen)")
 	assert_true(_wall(&"FrontMiddle").inward.z > 0.0, "Vorderwall schützt nach hinten (innen)")
 
 
-func test_front_has_an_mg_nest_and_a_gun_position() -> void:
-	var nest: Array[FieldHQLayout.Wall] = []
-	for wall in FieldHQLayout.walls():
-		if String(wall.name).begins_with("Nest"):
-			nest.append(wall)
-	assert_eq(nest.size(), 6, "MG-Nest als Bogen aus sechs Stücken")
-	var lowest := 99
-	for wall in nest:
-		assert_true(wall.to.z <= -FieldHQLayout.RING.y + 0.001, "der Bogen wölbt sich nach vorn")
-		lowest = mini(lowest, wall.layers)
-	assert_eq(lowest, FieldHQLayout.NEST_LAYERS - 1, "in der Mitte eine Scharte")
-	assert_almost(_wall(&"FrontWest").to.x, FieldHQLayout.NEST_CENTER.x - FieldHQLayout.NEST_RADIUS, 0.001, "der Vorderwall schließt am Nest an")
-	var gun := FieldHQLayout.AT_GUN_POSITION
-	assert_between(gun.x, FieldHQLayout.AT_GUN_BAY.x, FieldHQLayout.AT_GUN_BAY.y, "die Pak steht in ihrer Lücke")
-	assert_true(gun.z > -FieldHQLayout.RING.y and gun.z < -FieldHQLayout.HOUSE_HALF_WIDTH, "vor dem Haus, hinter dem Wall")
+func test_ring_has_four_mg_nests_and_two_raised_gun_stands() -> void:
+	assert_eq(FieldHQLayout.NESTS.size(), 4, "vier MG-Nester am Ring")
+	for i in FieldHQLayout.NESTS.size():
+		var nest := FieldHQLayout.walls().filter(func(wall: FieldHQLayout.Wall) -> bool: return String(wall.name).begins_with("Nest%d_" % i))
+		assert_eq(nest.size(), 6, "Nest %d: Bogen aus sechs Stücken" % i)
+		var out := Vector3(FieldHQLayout.NESTS[i].z, 0.0, FieldHQLayout.NESTS[i].w)
+		var center := Vector3(FieldHQLayout.NESTS[i].x, 0.0, FieldHQLayout.NESTS[i].y)
+		var lowest := 99
+		for wall: FieldHQLayout.Wall in nest:
+			assert_true((wall.to - center).dot(out) >= -0.001, "Nest %d wölbt sich nach außen" % i)
+			lowest = mini(lowest, wall.layers)
+		assert_eq(lowest, FieldHQLayout.NEST_LAYERS - 1, "Nest %d: in der Mitte eine Scharte" % i)
+	assert_eq(FieldHQLayout.AT_GUN_POSITIONS.size(), 2, "zwei Geschützstände")
 	var bp := AtGunBlueprint.for_kind(AtGunBlueprint.Kind.PAK40)
-	assert_true(gun.z + bp.muzzle_local().z < -FieldHQLayout.RING.y, "die Mündung ragt über die Brustwehr")
-	assert_true(gun.z + bp.trail_length + 0.3 < -FieldHQLayout.HOUSE_HALF_WIDTH - FieldHQLayout.SKIRT_GAP, "die Holme stoßen nicht ans Haus")
-	assert_true(_wall(&"GunWingWest").height() > _wall(&"GunBreastwork").height(), "Wangen höher als die Brustwehr")
+	for gun in FieldHQLayout.AT_GUN_POSITIONS:
+		assert_almost(gun.y, FieldHQLayout.PLATFORM_HEIGHT, 0.001, "das Geschütz steht erhöht")
+		assert_true(bp.trail_length + 0.3 < FieldHQLayout.PLATFORM_RADIUS, "die Holme passen in jeder Richtung auf den Stand")
+		var ramp := FieldHQLayout.ramp_frame(gun)
+		var foot := ramp * Vector3(FieldHQLayout.RAMP_SIZE.x * 0.5, 0.0, 0.0)
+		assert_almost(foot.y, 0.0, 0.01, "die Rampe endet am Boden")
+		assert_true(absf(foot.x) < absf(gun.x) and foot.z > gun.z, "und führt in den Hof")
+	for wall in FieldHQLayout.walls():
+		if String(wall.name).begins_with("Platform"):
+			assert_true(wall.height() - FieldHQLayout.PLATFORM_HEIGHT < bp.bore_height(), "%s: das Rohr schaut über die Brustwehr" % wall.name)
+
+
+func test_wire_surrounds_the_ring_and_leaves_a_gap_at_the_gate() -> void:
+	var sections := FieldHQLayout.wire_sections()
+	for section in sections:
+		assert_true(section.length() <= FieldHQLayout.WIRE_SECTION + 0.001, "kein Abschnitt zu lang")
+		assert_almost(section.inward.length(), 1.0, 0.001, "geschützte Seite normiert")
+		assert_true(section.inward.dot(-(section.from + section.to)) > 0.0, "sie zeigt nach innen")
+	for i in sections.size() - 1:
+		assert_true(sections[i].to.is_equal_approx(sections[i + 1].from), "Abschnitt %d schließt an den nächsten an" % i)
+	assert_almost(sections[-1].to.x - sections[0].from.x, FieldHQLayout.WIRE_GATE_HALF * 2.0, 0.001, "Lücke am Eingang")
+	assert_true(sections[0].from.z > FieldHQLayout.RING.y, "hinten, vor dem Eingang")
+	assert_true(FieldHQLayout.WIRE_GATE_HALF > FieldHQLayout.GATE_HALF_WIDTH, "nicht enger als der Eingang selbst")
+	# Kein Wall steht im Draht: Abstand aller Wallenden zu jedem Abschnitt.
+	for wall in FieldHQLayout.walls():
+		for section in sections:
+			var near := Geometry3D.get_closest_point_to_segment(wall.from, section.from, section.to)
+			assert_true(near.distance_to(Vector3(wall.from.x, 0.0, wall.from.z)) > BarbedWire.ROW_GAP * 0.5 + FieldHQLayout.BAG_DEPTH * 0.5, "%s steht frei vom Draht" % wall.name)
 
 
 func test_posts_cover_both_nests_the_gun_and_the_breastwork() -> void:
 	var posts := FieldHQLayout.posts()
-	assert_eq(posts.size(), 8, "acht Plätze der Besatzung")
+	assert_eq(posts.size(), 24, "24 Plätze der Besatzung")
 	for section in FieldHQLayout.SECTIONS:
 		var own := FieldHQLayout.posts_of(section)
 		assert_eq(own.size(), 4, "Abteilung %d: vier Plätze (ein MG-Trupp)" % section)
 		var machine_guns := own.filter(func(post: FieldHQLayout.Post) -> bool: return post.role == FieldHQLayout.Role.MACHINE_GUN)
 		assert_eq(machine_guns.size(), 1, "Abteilung %d: ein MG-Platz" % section)
 	var crew := posts.filter(func(post: FieldHQLayout.Post) -> bool: return post.role == FieldHQLayout.Role.GUN_CREW)
-	assert_eq(crew.size(), 2, "zwei Mann an der Pak")
-	for post: FieldHQLayout.Post in crew:
-		assert_true(post.position.distance_to(FieldHQLayout.AT_GUN_POSITION) < AtGunCrew.RADIUS, "nah genug, um das Geschütz zu bedienen")
+	assert_eq(crew.size(), 4, "je zwei Mann an jeder Pak")
+	for i in FieldHQLayout.AT_GUN_POSITIONS.size():
+		var near := crew.filter(func(post: FieldHQLayout.Post) -> bool: return post.position.distance_to(FieldHQLayout.AT_GUN_POSITIONS[i]) < AtGunCrew.RADIUS)
+		assert_eq(near.size(), 2, "Geschütz %d: zwei Mann nah genug, um es zu bedienen" % i)
 	var names: Array[StringName] = []
 	for post in posts + FieldHQLayout.cover_spots():
 		assert_false(names.has(post.name), "Name %s nur einmal" % post.name)
 		names.append(post.name)
-		assert_true(Vector2(post.position.x, post.position.z).length() < RADIUS, "%s im Einnahmebereich" % post.name)
+		assert_true(_in_zone(post.position), "%s im Einnahmebereich" % post.name)
 		assert_true(absf(post.position.x) < FieldHQLayout.RING.x + FieldHQLayout.NEST_RADIUS, "%s innerhalb der Befestigung" % post.name)
-	var opening := FieldHQLayout.roof_opening()
 	for post in posts:
-		if String(post.name).begins_with("RoofNest"):
+		if String(post.name).begins_with("Roof"):
+			var opening := FieldHQLayout.roof_opening(int(String(post.name)[4]))
 			assert_almost(post.position.y, FieldHQLayout.ATTIC_HEIGHT, 0.001, "%s steht auf dem Dachboden" % post.name)
 			assert_true(opening.has_point(Vector2(post.position.x, post.position.z)), "%s steht in der Dachöffnung" % post.name)
-		else:
+		elif post.role != FieldHQLayout.Role.GUN_CREW:
 			assert_almost(post.position.y, 0.0, 0.001, "%s steht am Boden" % post.name)
 	assert_true(FieldHQLayout.cover_spots().size() >= 12, "freie Deckungsplätze für Verstärkung")
 
 
-func test_roof_opening_lies_in_the_front_slope() -> void:
-	var opening := FieldHQLayout.roof_opening()
-	assert_true(opening.position.y < 0.0 and opening.end.y < 0.0, "auf der vorderen Dachseite")
-	assert_true(opening.end.y < -0.3, "der First bleibt stehen")
-	assert_true(opening.position.y > -FieldHQLayout.HOUSE_HALF_WIDTH, "die Traufe bleibt stehen")
-	assert_between(opening.size.x, 2.5, 4.5, "breit genug für ein MG mit zwei Mann")
-	assert_true(absf(opening.get_center().x) < 0.01, "in der Mitte des Hauses")
-	assert_true(absf(FieldHQLayout.FLAG_X) > opening.end.x, "die Fahne steht neben der Öffnung")
+func test_roof_openings_lie_in_the_front_slope() -> void:
+	assert_eq(FieldHQLayout.ROOF_OPENINGS_RIDGE.size(), 2, "zwei MG-Nester im Dach")
+	for i in 2:
+		var opening := FieldHQLayout.roof_opening(i)
+		assert_true(opening.position.y < 0.0 and opening.end.y < 0.0, "auf der vorderen Dachseite")
+		assert_true(opening.end.y < -0.3, "der First bleibt stehen")
+		assert_true(opening.position.y > -FieldHQLayout.HOUSE_HALF_WIDTH, "die Traufe bleibt stehen")
+		assert_between(opening.size.x, 2.5, 4.5, "breit genug für ein MG mit zwei Mann")
+		assert_false(opening.position.x < FieldHQLayout.FLAG_X and FieldHQLayout.FLAG_X < opening.end.x, "die Fahne steht neben der Öffnung")
+	assert_almost(FieldHQLayout.roof_opening(0).get_center().x, -FieldHQLayout.roof_opening(1).get_center().x, 0.05, "gleich weit von der Mitte")
 
 
 func test_long_house_has_twice_the_length_and_a_hole_in_the_roof() -> void:
@@ -177,10 +202,10 @@ func test_visual_meshes_are_shared_and_within_budget() -> void:
 	var bags_b := (b.get_node(^"Sandbags") as MeshInstance3D).mesh as ArrayMesh
 	assert_true(bags_a == bags_b, "Flyweight: beide Feldquartiere teilen sich die Wälle")
 	assert_true((a.get_node(^"House") as MeshInstance3D).mesh == (b.get_node(^"House") as MeshInstance3D).mesh, "und das Haus")
-	assert_between(float(FieldHQVisual.bag_count()), 900.0, 2200.0, "Zahl der Sandsäcke")
-	assert_true(_triangles(bags_a) < 120000, "Dreiecke der Wälle im Rahmen (%d)" % _triangles(bags_a))
+	assert_between(float(FieldHQVisual.bag_count()), 2000.0, 5000.0, "Zahl der Sandsäcke")
+	assert_true(_triangles(bags_a) < 260000, "Dreiecke der Wälle im Rahmen (%d)" % _triangles(bags_a))
 	var box := bags_a.get_aabb()
-	assert_almost(box.size.x, FieldHQLayout.RING.x * 2.0, 1.5, "die Wälle spannen das Viereck auf (Breite)")
+	assert_almost(box.size.x, (absf(FieldHQLayout.AT_GUN_POSITIONS[0].x) + FieldHQLayout.PLATFORM_RADIUS) * 2.0, 1.5, "die Wälle reichen von Geschützstand zu Geschützstand (Breite)")
 	assert_true(box.position.z < -FieldHQLayout.RING.y - 1.0, "das MG-Nest ragt nach vorn heraus")
 	assert_true(box.end.y > FieldHQLayout.ATTIC_HEIGHT + 1.0, "die Brüstung des Dachnests liegt auf dem Dachboden")
 	a.set_faction(Faction.Id.SOVIET)

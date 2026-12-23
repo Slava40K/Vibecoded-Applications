@@ -1,7 +1,7 @@
 class_name ObstacleClearing
 extends EngineeringWork
 ## Pioniere räumen Hindernisse: Nach [constant CLEAR_TIME] Sekunden fallen
-## alle Bäume und Zäune im Umkreis von [constant CLEAR_RADIUS] Metern
+## alle Bäume, Zäune und der Stacheldraht im Umkreis von [constant CLEAR_RADIUS] Metern
 ## (freies Schussfeld, freier Weg). Die Wegfindung rechnen die umfallenden
 ## Objekte selbst neu ([method Destructible.knock_down]).
 

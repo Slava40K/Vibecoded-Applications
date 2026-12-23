@@ -52,6 +52,8 @@ const SHIELD_PROTECTION: float = 0.65
 @export var kind: AtGunBlueprint.Kind = AtGunBlueprint.Kind.PAK40
 ## Feuerverbot: Das Geschütz bekämpft keine Ziele, solange es gilt.
 @export var hold_fire: bool = false
+## Das ganze Geschütz schwenkt mit Lafette um 360° (Drehbettung am Feldquartier).
+@export var full_circle: bool = false
 
 ## Modell.
 var _visual: AtGunVisual
@@ -95,7 +97,7 @@ func _ready() -> void:
 	_build_crew_posts()
 	_los = LineOfSight.new(get_world_3d().direct_space_state)
 	_resolver = MountedShotResolver.new(_los)
-	_mount = AtGunMount.new(_visual)
+	_mount = AtGunMount.new(_visual, self if full_circle else null)
 	_crew = AtGunCrew.new(self)
 	_fire_control = AtGunFireControl.new(self, _gun, ArmorFirstTargetSelector.new())
 	_fire_control.target_changed.connect(func(target: Node3D) -> void: target_changed.emit(target))

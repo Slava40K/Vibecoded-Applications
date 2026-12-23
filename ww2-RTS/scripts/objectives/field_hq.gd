@@ -6,7 +6,7 @@ extends ObjectiveZone
 ## Das Feldquartier fällt durch Anwesenheit, nicht durch Schaden: Es hat
 ## keine Trefferpunkte. Der Fortschritt der Einnahme läuft von 0 (sicher) bis
 ## 1 (eingenommen). Geprüft wird [constant TICK_RATE_HZ]-mal je Sekunde, wer
-## im Einnahmebereich ([member radius]) steht:
+## im Einnahmebereich (innerhalb des Drahtverhaus, [method contains]) steht:
 ## - Nur Angreifer: Der Fortschritt steigt. Mit einem Soldaten dauert es
 ##   [member capture_time] Sekunden, jeder weitere Soldat beschleunigt um
 ##   [constant EXTRA_CAPTURER_SPEED] (bis [constant MAX_CAPTURERS]).
@@ -78,8 +78,8 @@ var _tick_left: float = 0.0
 var _visual: Node3D
 
 
-## Setzt die Vorgaben des Feldquartiers: Einnahmebereich 20 m (etwas größer
-## als bei einer Flagge, weil der Sandsackring Platz braucht) und Anzeigename.
+## Setzt die Vorgaben des Feldquartiers: Radius (nur für die Annäherung der KI,
+## gezählt wird nach [method contains]) und Anzeigename.
 func _init() -> void:
 	radius = 20.0
 	display_name = "Feldquartier"
@@ -126,6 +126,15 @@ func advance(seconds: float) -> void:
 	else:
 		rate = -_speed_of(1) * empty_decay_factor
 	_set_progress(_progress + rate * seconds)
+
+
+## Der Einnahmebereich ist das Rechteck der Befestigung bis an den Drahtverhau
+## ([constant FieldHQLayout.ZONE]): Wer nur vor dem Draht steht, nimmt nichts ein,
+## und die ganze Besatzung zählt als Verteidiger.
+func contains(point: Vector3) -> bool:
+	var local := to_local(point)
+	return absf(local.x) <= FieldHQLayout.ZONE.x and absf(local.z) <= FieldHQLayout.ZONE.y \
+		and absf(local.y) <= CaptureCounter.MAX_HEIGHT_DIFFERENCE
 
 
 ## Setzt die Anwesenden von Hand: [param defenders] Soldaten der eigenen

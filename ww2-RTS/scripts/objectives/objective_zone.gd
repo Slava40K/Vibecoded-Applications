@@ -41,4 +41,4 @@ func get_present(faction: Faction.Id) -> int:
 
 ## Zählt die lebenden Soldaten je Partei im Einnahmebereich neu.
 func _count_present() -> void:
-	_counter.count(get_tree(), global_position, radius)
+	_counter.count(get_tree(), contains)

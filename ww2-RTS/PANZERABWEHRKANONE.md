@@ -14,7 +14,7 @@ Beide Geschütze verschießen dieselbe Munition wie die Kanone des Panzer IV bzw
 
 ## 2. Verhalten
 
-1. **Fest:** Das Geschütz steht an seinem Platz und bewegt sich nicht. Es schwenkt nur in seinem Seitenrichtbereich (Pak 40 ±32,5°, ZiS-3 ±27°) und hebt oder senkt das Rohr. Ziele in der Flanke oder im Rücken kann es nicht bekämpfen: Wer es umgeht, ist sicher.
+1. **Fest:** Das Geschütz steht an seinem Platz und bewegt sich nicht. Es schwenkt nur in seinem Seitenrichtbereich (Pak 40 ±32,5°, ZiS-3 ±27°) und hebt oder senkt das Rohr. Ziele in der Flanke oder im Rücken kann es nicht bekämpfen: Wer es umgeht, ist sicher. Ausnahme: Mit `full_circle` (am Feldquartier, erhöhte Drehstände) dreht sich das ganze Geschütz samt Lafette um 360°, und die Bedienung läuft auf ihren Plätzen mit (`SoldierInCoverState`).
 2. **Zielwahl:** zuerst der nächste gegnerische Panzer, den es bekämpfen kann (in Reichweite, im Richtbereich, freie Schussbahn). Nur wenn kein Panzer bekämpfbar ist, der nächste bekannte gegnerische Soldat.
 3. **Munition:** Panzergranate auf Panzer (Trefferwurf nach Entfernung, dann entscheidet die Panzerung wie beim Panzerkampf). Sprenggranate auf Soldaten (Einschlag am Boden mit Streuung, Wirkung wie eine große Handgranate).
 4. **Aufklärung:** Panzer in Kampfentfernung gelten als bekannt. Soldaten bekämpft das Geschütz nur, wenn ein Trupp der eigenen Partei sie gerade sieht.
