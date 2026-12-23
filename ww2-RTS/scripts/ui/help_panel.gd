@@ -76,6 +76,7 @@ const HELP_TEXT: String = "Ziel\n" \
 	+ "  F8: Nebel des Krieges aus/an (nur Debug)\n" \
 	+ "  F7: Testmap (Sandbox) öffnen bzw. zur Hauptkarte zurück\n" \
 	+ "  F6: zur nächsten Wetterlage wechseln (nur Debug)\n" \
+	+ "  F5: zur nächsten Tageszeit wechseln (nur Debug)\n" \
 	+ "  F1: diese Hilfe ein-/ausblenden"
 
 

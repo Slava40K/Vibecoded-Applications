@@ -23,6 +23,19 @@ class CountingReceiver extends SkyMoodReceiver:
 		last = mood
 
 
+## Filter, der die Stimmung dunstiger macht und mitzählt.
+class HazeFilter extends SkyMoodFilter:
+	var factor: float = 2.0
+	var calls: int = 0
+
+	func filtered(mood: SkyMood) -> SkyMood:
+		calls += 1
+		var result := mood.copy()
+		result.fog_density = mood.fog_density * factor
+		result.exposure = mood.exposure * factor
+		return result
+
+
 var _sky: SkyDirector
 
 
@@ -240,6 +253,60 @@ func test_receivers_hear_every_transition_step() -> void:
 	for i in 3:
 		_sky.advance(1.0)
 	assert_eq(receiver.calls, 4, "ein Aufruf beim Anmelden, drei während der Überblendung")
+
+
+func test_exposure_follows_the_mood() -> void:
+	var shared := load("res://assets/environment/world_environment.tres") as Environment
+	assert_almost(_sky.environment.tonemap_exposure, shared.tonemap_exposure, 0.0001, "Vorgabe: Belichtung der Umgebung")
+	var bright := _overcast()
+	bright.exposure = 1.5
+	_sky.set_mood(bright)
+	assert_almost(_sky.environment.tonemap_exposure, shared.tonemap_exposure * 1.5, 0.0001, "Faktor der Stimmung")
+	bright.exposure = -2.0
+	_sky.set_mood(bright)
+	assert_almost(_sky.environment.tonemap_exposure, 0.0, 0.0001, "nie unter 0")
+	assert_almost(shared.tonemap_exposure, 1.15, 0.0001, "Ressource auf der Platte bleibt unverändert")
+
+
+func test_filter_changes_what_is_shown_not_the_mood() -> void:
+	var filter := HazeFilter.new()
+	var counter := CountingReceiver.new()
+	_sky.add_receiver(counter)
+	var density := _sky.get_mood().fog_density
+	_sky.add_filter(filter)
+	assert_eq(counter.calls, 2, "beim Anmelden des Filters wird neu verteilt")
+	assert_almost(_sky.environment.fog_density, density * 2.0, 0.000001, "der Nebel zeigt die gefilterte Stimmung")
+	assert_almost(counter.last.fog_density, density * 2.0, 0.000001, "Abnehmer bekommen die gefilterte Stimmung")
+	assert_almost(_sky.get_mood().fog_density, density, 0.000001, "get_mood bleibt die Stimmung des Wetters")
+	assert_almost(_sky.get_shown_mood().fog_density, density * 2.0, 0.000001, "get_shown_mood ist die gefilterte")
+	_sky.set_mood(_overcast())
+	assert_almost(_sky.environment.fog_density, 0.008, 0.000001, "jede neue Stimmung läuft durch den Filter")
+	filter.factor = 3.0
+	_sky.refresh()
+	assert_almost(_sky.environment.fog_density, 0.012, 0.000001, "refresh verteilt nach einer Änderung am Filter neu")
+	_sky.remove_filter(filter)
+	assert_almost(_sky.environment.fog_density, 0.004, 0.000001, "ohne Filter wieder die Stimmung des Wetters")
+
+
+func test_filters_apply_in_order_and_during_transitions() -> void:
+	var first := HazeFilter.new()
+	var second := HazeFilter.new()
+	second.factor = 5.0
+	_sky.add_filter(first)
+	_sky.add_filter(second)
+	var start := SkyMood.new()
+	start.fog_density = 0.001
+	_sky.set_mood(start)
+	assert_almost(_sky.environment.fog_density, 0.01, 0.000001, "beide Filter nacheinander")
+	var late := CountingReceiver.new()
+	_sky.add_receiver(late)
+	assert_almost(late.last.fog_density, 0.01, 0.000001, "ein neuer Abnehmer bekommt gleich die gefilterte Stimmung")
+	var target := SkyMood.new()
+	target.fog_density = 0.003
+	_sky.transition_to(target, 10.0)
+	_sky.advance(5.0)
+	assert_almost(_sky.environment.fog_density, 0.02, 0.000001, "auch der Zwischenstand ist gefiltert")
+	assert_almost(_sky.get_mood().fog_density, 0.002, 0.000001, "die Überblendung selbst rechnet ungefiltert")
 
 
 func test_abstract_receiver_reports_an_error() -> void:

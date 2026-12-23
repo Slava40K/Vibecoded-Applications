@@ -7,7 +7,8 @@ extends RefCounted
 ## allen angemeldeten Abnehmern auf. Jede Unterklasse überträgt die Werte an
 ## genau eine Stelle: [SkyShaderReceiver] an den Himmel-Shader,
 ## [CloudShadowReceiver] an die Wolkenschatten am Boden, [FogReceiver] an den
-## Nebel. Was das Wetter später noch beeinflussen soll (Regen, Klang, Sicht),
+## Nebel, [AmbientReceiver] an das Aufhelllicht, [ExposureReceiver] an die
+## Belichtung. Was das Wetter später noch beeinflussen soll (Regen, Klang, Sicht),
 ## kommt als weitere Unterklasse dazu und wird mit
 ## [method SkyDirector.add_receiver] angemeldet; die vorhandenen Klassen
 ## bleiben dabei unverändert.

@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="TimeOfDay" format=3]
+
+[ext_resource type="Script" path="res://scripts/graphics/daytime/time_of_day.gd" id="1"]
+[ext_resource type="Resource" path="res://assets/environment/daytime/licht_abend.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"abend"
+title = "Abend"
+light = ExtResource("2")

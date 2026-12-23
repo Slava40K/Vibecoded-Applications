@@ -39,6 +39,11 @@ extends Resource
 ## Helligkeit des ganzen Himmels (1 = wie gerechnet). Wirkt auch auf das
 ## Umgebungslicht der Karte, weil es aus dem Himmel kommt.
 @export_range(0.0, 4.0) var sky_energy: float = 1.0
+## Belichtung des ganzen Bilds als Faktor auf den Wert der Umgebung (1 = wie
+## eingestellt, darüber heller). Hellt anders als [member sky_energy] auch das
+## Sonnenlicht und alles Beleuchtete auf, wie ein Auge, das sich an wenig
+## Licht gewöhnt hat.
+@export_range(0.25, 4.0) var exposure: float = 1.0
 
 @export_group("Niederschlag")
 ## Stärke des Regens (0 = trocken, rund 0,35 = leichter Regen, 1 = Wolkenbruch).

@@ -35,3 +35,18 @@ vec3 px_palette4(vec3 c0, vec3 c1, vec3 c2, vec3 c3, float tone, float dither, f
 	float idx = clamp(floor(tone * 4.0 + (dither - 0.5) * dither_amount * 0.45), 0.0, 3.0);
 	return idx < 0.5 ? c0 : (idx < 1.5 ? c1 : (idx < 2.5 ? c2 : c3));
 }
+
+// Zahl der feinen Lichtstufen unterhalb der ersten groben Stufe.
+const float PX_LOW_LIGHT_STEPS = 4.0;
+
+// Rastet die Lichtmenge ndl (0..1) in steps Stufen ein; dither (0..1) entscheidet an den Kanten, welche Stufe
+// ein Pixel bekommt. Unterhalb der ersten Stufe gibt es PX_LOW_LIGHT_STEPS feinere: Bei tiefer Sonne (Morgen,
+// Abend) liegt der ganze ebene Boden dort, und mit nur „Sonne an" und „Sonne aus" stünde ein grobes
+// Schachbrettmuster im Gelände. Ab der ersten Stufe ist das Ergebnis wie ohne die feinen Stufen.
+float px_light_level(float ndl, float steps, float dither) {
+	float x = ndl * steps;
+	if (x < 1.0) {
+		return clamp(floor(x * PX_LOW_LIGHT_STEPS + dither), 0.0, PX_LOW_LIGHT_STEPS) / (PX_LOW_LIGHT_STEPS * steps);
+	}
+	return min(floor(x + dither), steps) / steps;
+}

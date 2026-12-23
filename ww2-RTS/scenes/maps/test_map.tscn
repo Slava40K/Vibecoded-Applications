@@ -263,6 +263,7 @@
 [ext_resource type="Script" path="res://scripts/debug/debug_tools.gd" id="261"]
 [ext_resource type="PackedScene" path="res://scenes/environment/sun.tscn" id="sun"]
 [ext_resource type="PackedScene" path="res://scenes/environment/weather.tscn" id="weather"]
+[ext_resource type="PackedScene" path="res://scenes/environment/daytime.tscn" id="daytime"]
 
 [sub_resource type="NavigationMesh" id="NavigationMesh_1"]
 geometry_parsed_geometry_type = 1
@@ -297,6 +298,8 @@ size = Vector2(2000, 1000)
 [node name="Sun" parent="." instance=ExtResource("sun")]
 
 [node name="Weather" parent="." instance=ExtResource("weather")]
+
+[node name="Daytime" parent="." instance=ExtResource("daytime")]
 
 [node name="Navigation" type="NavigationRegion3D" parent="."]
 navigation_mesh = SubResource("NavigationMesh_1")
