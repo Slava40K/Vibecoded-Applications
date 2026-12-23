@@ -2,6 +2,18 @@
 
 Alle Änderungen, die auf GitHub gepusht werden, neueste zuerst.
 
+## 23.12.2026: Licht und Shader
+
+Das Bild bekommt warmes Seitenlicht, sichtbare Schatten an Soldaten und Zäunen, einen ruhigeren Boden und ziehende Wolkenschatten. Spielregeln sind unverändert.
+
+- Die Sonne steht jetzt im Südwesten und tiefer. Schatten liegen seitlich im Bild statt hinter den Häusern. Das Sonnenlicht ist wärmer, die Schatten sind kühler, die Farben etwas kräftiger.
+- Soldaten, Zäune und Sandsäcke werfen einen sichtbaren Schatten. Vorher ging er verloren, weil die Schatten fest 250 m weit reichten. Jetzt folgt die Schattenweite dem Zoom der Kamera (60 bis 300 m), und die Kante ist scharf.
+- Dadurch wird das Bild nah und mittel herangezoomt billiger: im Dorfblick 1462 statt 2425 Draw-Calls und 1,5 statt 3,3 Mio. Dreiecke. Ganz herausgezoomt sind es mehr als vorher (2111 statt 1520 Draw-Calls).
+- Der Boden ist weniger körnig, hat große helle und dunkle Felder und ein feines Relief, das auf den Sonnenstand reagiert. In der Ferne sind die Pixel feiner.
+- Große Wolkenschatten ziehen langsam über die Karte und dunkeln Boden, Häuser, Bäume und Soldaten gemeinsam ab.
+- Alle Karten und Vorschauszenen teilen sich eine Sonne (`scenes/environment/sun.tscn`).
+- Auf einer echten Grafikkarte ist die Bildrate nicht gemessen. Einzelheiten und Stellschrauben stehen in `HANDOFF.md`, Abschnitt „Licht und Shader“.
+
 ## 22.12.2026: Leistung
 
 Das Spiel rechnet je Bild etwa halb so lange wie vorher, und die großen Ruckler sind weg. Spielregeln sind unverändert.

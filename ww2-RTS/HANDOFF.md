@@ -121,12 +121,45 @@ Grafik (gezählt mit Software-Treiber bei 1920 × 1080, Blick aufs Dorf mit 10 T
 **Tests:** neu `tests/integration/test_nav_source_cache.gd`, `test_soldier_rest.gd`, `test_repath_budget.gd` und `tests/unit/test_performance_helpers.gd` (18 Tests). `tests/framework/map_case.gd` wartet jetzt in Echtzeit auf die Wegfindung statt 7200 Bilder: Auf der leeren Testmap laufen ohne Fenster über 1000 Bilder je Sekunde, die Frist war dort vor dem Ende des Backens vorbei. Gesamtlauf: dieselben 61 roten Tests wie auf `main` vorher (veraltete Tests zu Starttrupps, Hilfe und Kartenmarkern), keine neuen. `test_partial_cover_shots` würfelt und fällt auch auf `main` in etwa jedem zweiten Lauf mit einem Test durch.
 
 **Offen, nach Aufwand und Nutzen** (nicht gemacht, weil es Aussehen oder Regeln ändert oder eine echte Grafikkarte zum Messen braucht):
-1. Schatten der Sonne: 2,7 der 3,6 Mio. Dreiecke und 2004 der 2602 Draw-Calls entstehen in den Schattendurchgängen. Schattenweite 250 m auf 150 m oder zwei statt vier Stufen (`Sun` in `test_map.tscn`) spart viel, ändert aber das Bild. Wenig Aufwand, Entscheidung des Nutzers.
+1. Schatten der Sonne: erledigt am 23.12.2026, siehe „Licht und Shader“. Die Schattenweite folgt jetzt dem Kamera-Zoom (60 bis 300 m statt fest 250 m).
 2. Bodenbewuchs (`GroundScatter`) wirft Schatten: rund 930 Draw-Calls. Schatten nur für hohe Pflanzen wäre eine sichtbare Änderung.
 3. Zielsuche: Soldaten ohne Ziel suchen in jedem Physikschritt neu (`SoldierCombat._select_target`, rund 70 Aufrufe je Bild). Seltener suchen spart rund 1 ms, verzögert aber die Reaktion, ist also eine Regeländerung.
 4. Neue Trupps: Das Aufstellen eines Trupps baut alle Soldatenmodelle in einem Bild (`Squad.add_soldier`, mit Profiler rund 30 ms je Soldat). Über mehrere Bilder verteilen behebt den Ruckler bei Verstärkung, mittlerer Aufwand.
 5. Befehle an viele Trupps im selben Bild rechnen alle Wege sofort (rund 2 ms je Soldat). Verteilen wie nach Netzänderungen ist möglich, verzögert den Abmarsch aber um einige Zehntelsekunden.
 6. Start: Die Wegfindung braucht auf dem Messrechner weiter rund 17 Sekunden (vorher 20). Ein gespeichertes Netz je Karte würde das sparen, mittlerer Aufwand.
+
+Das ponytail-Plugin war auf diesem Konto nicht verfügbar und wurde nicht benutzt.
+
+## Licht und Shader (Graphics-Modelling, 23.12.2026, Cloud-Sitzung)
+Auftrag des Nutzers: Licht und Shader überarbeiten. Aus mehreren gerenderten Vorschlägen hat der Nutzer das Gesamtpaket gewählt: warmes Seitenlicht, scharfe Schatten mit Zoom-Reichweite, ruhigerer Boden mit Relief, ziehende Wolkenschatten. Die Vergleichsbilder und die Probe-Shader der nicht gewählten Vorschläge liegen in den Projektdateien unter `licht-shader-vorschlaege/` (nicht im Repository).
+
+**Befund vorher:** Die Sonne stand im Rücken der Kamera (Südost, 40° hoch), Schatten fielen hinter die Häuser. Soldaten, Zäune und Sandsäcke warfen keinen sichtbaren Schatten, weil die Schattenkarte auf 250 m verteilt und die Kante weich gerechnet war (`light_angular_distance` 2,0). Der Boden war aus der RTS-Sicht ein kontrastreiches Pixelrauschen.
+
+**Was geändert ist:**
+- **Eine Sonne für alle Szenen:** `scenes/environment/sun.tscn` (Wurzel `Sun`, `DirectionalLight3D` mit Skript `SunLight`, `scripts/graphics/sun_light.gd`). `test_map.tscn`, `tank_firing_range.tscn`, `tank_training_ground.tscn` und `tank_preview.tscn` instanzieren sie statt eines eigenen Lichtknotens. Wer Richtung, Farbe oder Schatten ändern will, ändert nur diese Szene. Werte: Sonne im Südwesten, 28° hoch (Licht fällt nach Nordosten, Schatten liegen aus Sicht des Spielers seitlich), Farbe (1,0; 0,84; 0,62), Stärke 1,6, Schattenkante scharf (`light_angular_distance` 0, `shadow_blur` 0,6, `shadow_opacity` 0,85).
+- **Schattenweite folgt dem Zoom:** `SunLight` liest in jedem Bild die aktive Kamera des Bilds, rechnet den Abstand bis zum Blickpunkt am Boden und setzt `directional_shadow_max_distance` auf Abstand × 2,2 + 25 m, begrenzt auf 60 bis 300 m (Exporte `reach_per_distance`, `reach_base`, `min_reach`, `max_reach`, `reach_tolerance`). Die Klasse kennt weder `RTSCamera` noch Spiellogik. Ohne Kamera (Tests ohne Fenster) bleibt der Wert der Szene.
+- **Himmel, Nebel, Farbkorrektur:** `assets/environment/world_environment.tres` (kühlerer Himmel oben, warmer Horizont, Umgebungslicht 0,8 statt 1,0, Nebelfarbe wärmer, `fog_sun_scatter` 0,3) und `scenes/environment/post_fx.tscn` (Sättigung 0,72 statt 0,62, kühlere Schatten, wärmere Lichter; die Vorgaben in `post_grade.gdshader` sind unverändert).
+- **Boden-Shader** `assets/shaders/terrain.gdshader`: neue Uniforms `speckle` (Zufall je Pixel, Vorgabe 0,4; 1 = körnig wie vorher), `macro_amount` (großflächige Hell-Dunkel-Felder, 0,22) und `relief_amount` (Bodenwellen kippen die Normale je Pixel und fangen das Sonnenlicht, 0,9; 0 = flach wie vorher). Die Pixelgröße in der Ferne richtet sich nach der längeren Bildschirm-Ableitung statt nach ihrer Summe, deshalb sind die Pixel bei schrägem Blick feiner. Alle alten Uniforms heißen wie vorher.
+- **Wolkenschatten:** `assets/shaders/cloud_shadow.gdshaderinc` (Funktion `cloud_shade`), eingebunden in `terrain.gdshader`, `pixel_surface.gdshaderinc` (also auch Laub und Bodenbewuchs) und `grime.gdshader`. Sie dämpfen nur das Licht der Sonne. Gesteuert über globale Shader-Parameter in `project.godot`, Abschnitt `[shader_globals]`: `cloud_shadow_strength` (0,55; 0 schaltet sie ab), `cloud_shadow_scale` (0,008, also Felder von rund 125 m) und `cloud_shadow_speed` (0,012). Zur Laufzeit änderbar mit `RenderingServer.global_shader_parameter_set`.
+
+**Vertrag für alle:** Ein neuer Shader mit eigener `light()`-Funktion bindet `cloud_shadow.gdshaderinc` nach `pixel_common.gdshaderinc` ein und ruft `cloud_shade` für das Richtungslicht auf, sonst bleibt das Modell im Wolkenschatten hell. Der Kartengenerator übernimmt `Sun` weiter unverändert aus der Vorlage; der Knoten ist jetzt eine Instanz von `sun.tscn`.
+
+**Gezählt** (Software-Treiber, 1600 × 900, gleiche Szene mit 2 Trupps und 1 Panzer im Dorf, vorher und nachher):
+
+| Blick | Draw-Calls | Dreiecke |
+|---|---|---|
+| nah (20 m) | 2575 auf 918 | 3,1 Mio. auf 0,9 Mio. |
+| Dorf (62 m) | 2425 auf 1462 | 3,3 Mio. auf 1,5 Mio. |
+| flach zum Horizont (30 m) | 2568 auf 1874 | 3,9 Mio. auf 2,7 Mio. |
+| weit (170 m) | 1520 auf 2111 | 2,4 Mio. auf 3,9 Mio. |
+
+Weit herausgezoomt kostet es mehr als vorher, weil der Schatten dort jetzt 300 statt 250 m reicht und die tiefere Sonne längere Schatten wirft. Wer das senken will, setzt `max_reach` in `sun.tscn` herunter. Boden-Shader und Wolkenschatten ändern keine Draw-Calls; sie rechnen je Pixel etwas mehr (im Software-Treiber einige Prozent). Auf einer echten Grafikkarte ist nichts davon gemessen.
+
+**Vom Nutzer prüfen lassen:** ob die feineren Bodenpixel bei bewegter Kamera flimmern (dann den Faktor 1,6 in `fragment()` von `terrain.gdshader` erhöhen), und ob Schattenkanten beim Zoomen sichtbar springen (dann `reach_tolerance` ändern).
+
+**Nicht umgesetzt:** wählbare Stimmungen je Karte (trüber Morgen mit Bodennebel, Abenddämmerung, düster bedeckt; Werte in `licht-shader-vorschlaege/werkstatt/variants.py`). Bei sehr tiefer Sonne zeigt der Boden ein Rastermuster aus den fünf Lichtstufen, das wäre dabei zu lösen. Volumennebel brachte in der RTS-Sicht kaum etwas Sichtbares und ist verworfen. Bodenbewuchs wirft weiter Schatten (Punkt 2 der Liste unter „Leistung“; ohne wären es je nach Blick 190 bis 410 Draw-Calls weniger).
+
+**Tests:** keine neuen (Testing-QA testet nur auf Anweisung). Gelaufen und grün (143 Tests, ohne Fenster): `test_environment_visuals`, `test_graphics_contracts`, `test_prop_models`, `test_tank_models`, `test_soldier_meshes`, `test_tank_effects`, `test_map_integrity`, `test_sandbox_map`, `test_camera_tilt`. Der Gesamtlauf wurde nicht wiederholt. Der Kartengenerator wurde probeweise ausgeführt und behält die Sonne als Instanz.
 
 Das ponytail-Plugin war auf diesem Konto nicht verfügbar und wurde nicht benutzt.
 
@@ -150,7 +183,7 @@ Der Nutzer entwickelt abwechselnd von zwei Computern mit zwei Anthropic-Konten, 
 
 ## Zuständigkeiten
 Graphics-Modelling besitzt:
-- `scenes/environment/*` (Bausteine), Aussehen und Layout von `scenes/maps/*`, `WorldEnvironment`/Licht, Materialien, Shader, ein künftiger Ordner `assets/`.
+- `scenes/environment/*` (Bausteine, seit 23.12.2026 auch die gemeinsame Sonne `sun.tscn`), Aussehen und Layout von `scenes/maps/*`, `WorldEnvironment`/Licht, Materialien, Shader, ein künftiger Ordner `assets/`.
 - `scripts/units/soldier_model.gd` (Modell und Animation des Soldaten). Seit 22.12.2026 mit Uniform-Variation: `SoldierModel.uniform_for(faction, weapon_id, body_look, head_look)` würfelt aus `UNIFORM_VARIANTS` je Soldat eine von 6 Körper- und 6 Kopf-Ausprägungen (Rock- und Hosenfarbe, Kragen, Lederzeug, Brotbeutel, Kochgeschirr, Zeltbahn, Gamaschen, Helmfarbe, Tarnband, Haare; Rote Armee mit oder ohne Mantelrolle). Die Taschen am Koppel richten sich nach der Waffe (`gear_kit`: Gewehr = Patronentaschen, MP/StG = Magazintaschen, MG = Pistolen- und Werkzeugtasche). Mit `variation_seed` bleibt das Aussehen reproduzierbar. `SoldierMeshes` cacht Teile nur nach den Feldern aus `PART_FIELDS`. Stahlhelm M35 neu geformt (`_helmet_m35`, `_m35_point`). Seit 22.12.2026 nachts außerdem: `build(faction, weapon_id, variation_seed, squad_type)` bekommt den Trupptyp (Aufruf in `Soldier._build_model`). `SoldierModel.style_for` macht daraus `fj` (deutsche Elite = Fallschirmjäger: Knochensack in Splitter- oder Sumpftarn, Sprunghose, Springerstiefel, Helm M38 blank oder mit Tarnbezug, Netz, Laub, Bandelier), `sturm` (sowjetische Sturm- und Elitetrupps: Kirsa-Stiefel, immer Mantelrolle, Gasmaskentasche) oder `line`. Etwa 15 % der übrigen Soldaten tragen statt Helm die Feldmütze M43 bzw. die Pilotka (`CAP_CHANCE`). Tarnmuster entstehen als Vertex-Farben über `MeshKit.paint` und `SoldierMeshes.camo_color`. Der deutsche Elitetrupp trägt jetzt 5 × FG 42 und 3 × MP 40 (`GermanFactory.loadout_for`).
 - `tools/scene_gen/prefabs.py` und `scene.py` (Generator der Bausteine; überschreibt Szenen beim Ausführen). Karten baut seit 20.12.2026 der Terrain-Builder.
 - `scripts/graphics/props/*`, `scripts/graphics/scatter/*`, `scripts/graphics/effects/*` (seit der Grafik-Überarbeitung vom 20.12.2026: Aussehen der Bausteine, Bodenbewuchs und Einschläge entstehen zur Laufzeit; Aufbau, Dateiliste und Hinweise zum Zusammenführen stehen in `GRAFIK_UPDATE.md`).
