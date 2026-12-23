@@ -14,6 +14,10 @@ Der beige Farbverlauf am Himmel ist durch einen gerechneten Himmel ersetzt. Spie
 - Alle Karten und Vorschauszenen teilen sich einen Himmel (`scenes/environment/sky.tscn`).
 - Schaut die Kamera nach unten, kostet der Himmel keine Rechenzeit. Beim flachen Blick zum Horizont rechnet er mit; auf einer echten Grafikkarte ist das nicht gemessen. Einzelheiten und Stellschrauben stehen in `HANDOFF.md`, Abschnitt „Himmel“.
 
+## 23.12.2026: Grauschleier im Licht behoben
+
+- Im Wolkenschatten und in den Schatten wirkte das Bild flach und grau. Die Aufhellung dunkler Stellen hatte dunkle und mittlere Töne auf fast denselben Wert gehoben. Jetzt bleibt der Kontrast erhalten, und Gräben und Hausinneres bleiben erkennbar (`post_grade.gdshader`).
+
 ## 23.12.2026: Feldquartier zur Festung ausgebaut
 
 - Das Feldquartier ist 44 × 34 m groß (vorher 27 × 18 m). Das Haus ist 24 m lang und hat zwei Seitenflügel.
