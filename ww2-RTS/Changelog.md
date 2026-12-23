@@ -2,6 +2,18 @@
 
 Alle Änderungen, die auf GitHub gepusht werden, neueste zuerst.
 
+## 23.12.2026: Realistischer Himmel
+
+Der beige Farbverlauf am Himmel ist durch einen gerechneten Himmel ersetzt. Spielregeln sind unverändert, die normale Spielsicht von oben sieht fast aus wie vorher.
+
+- Blauer Himmel mit hellem Dunst am Horizont; bei tiefer Sonne wird er von selbst gelb und rot. Die Sonne ist als Scheibe zu sehen.
+- Haufenwolken mit Tiefe: helle Sonnenseiten, graue Unterseiten, leuchtende Ränder gegen die Sonne. Dazu Schleierwolken in großer Höhe. Beim Schwenken über die Karte verschieben sich die Wolken wie echte.
+- Fernes Gelände geht in die Farbe des Horizonts über. Pfützen spiegeln den Himmel.
+- Vier Stimmungen liegen bereit: aufgelockert (Vorgabe), heiter, bedeckt, düster. Der Himmel kann weich von einer zur anderen überblenden; das spätere Wetter braucht dafür nur `SkyDirector.transition_to`.
+- Wolken und Wolkenschatten ziehen mit demselben Wind. Die Schatten am Boden ziehen dadurch schneller als bisher (3,0 statt 1,6 m/s) und folgen der Bewölkung: unter bedecktem Himmel liegt fast alles im Schatten.
+- Alle Karten und Vorschauszenen teilen sich einen Himmel (`scenes/environment/sky.tscn`).
+- Schaut die Kamera nach unten, kostet der Himmel keine Rechenzeit. Beim flachen Blick zum Horizont rechnet er mit; auf einer echten Grafikkarte ist das nicht gemessen. Einzelheiten und Stellschrauben stehen in `HANDOFF.md`, Abschnitt „Himmel“.
+
 ## 23.12.2026: Feldquartier zur Festung ausgebaut
 
 - Das Feldquartier ist 44 × 34 m groß (vorher 27 × 18 m). Das Haus ist 24 m lang und hat zwei Seitenflügel.

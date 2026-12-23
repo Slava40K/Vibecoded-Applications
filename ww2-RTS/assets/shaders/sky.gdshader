@@ -71,10 +71,11 @@ uniform float cloud_thickness : hint_range(200.0, 6000.0) = 2000.0;
 uniform float cloud_brightness : hint_range(0.0, 4.0) = 1.0;
 // Schleierwolken in großer Höhe (0 = keine, 1 = dichter Schleier).
 uniform float cirrus_amount : hint_range(0.0, 1.0) = 0.35;
-// Schritte des Sehstrahls durch die Wolkenschicht. Mehr = feiner und teurer.
-uniform int cloud_steps : hint_range(8, 128) = 48;
+// Grobe Schritte des Sehstrahls durch die Wolkenschicht. Trifft einer eine
+// Wolke, geht es mit feineren Schritten weiter. Mehr = feiner und teurer.
+uniform int cloud_steps : hint_range(8, 128) = 64;
 // Schritte des Strahls zur Sonne je Wolkenschritt.
-uniform int cloud_light_steps : hint_range(1, 12) = 5;
+uniform int cloud_light_steps : hint_range(1, 12) = 4;
 
 // Verschiebung der Wolken durch den Wind in Metern (x, z). Zählt SkyDirector
 // weiter; ohne ihn stehen die Wolken still.
@@ -299,7 +300,7 @@ vec4 march_clouds(vec3 eye, vec3 rd, vec3 sun_dir, vec3 sun_light, vec3 ambient_
 	// eine Wolke, geht es einen Schritt zurück und mit kleinen Schritten
 	// hindurch. So sind die Ränder genau, ohne dass überall fein gerechnet wird.
 	float big = (t1 - t0) / float(steps);
-	float small = max(big * 0.25, 8.0);
+	float small = max(big * 0.4, 8.0);
 	float t = t0 + big * jitter;
 	float sigma_scale = CLOUD_EXTINCTION * mix(0.25, 1.0, cloud_density);
 	float cos_sun = dot(rd, sun_dir);
@@ -309,7 +310,7 @@ vec4 march_clouds(vec3 eye, vec3 rd, vec3 sun_dir, vec3 sun_light, vec3 ambient_
 	float weight = 0.0;
 	bool inside = false;
 	int misses = 0;
-	int budget = steps * 5;
+	int budget = steps * 3;
 	for (int i = 0; i < budget; i++) {
 		if (t >= t1) {
 			break;
@@ -327,6 +328,8 @@ vec4 march_clouds(vec3 eye, vec3 rd, vec3 sun_dir, vec3 sun_light, vec3 ambient_
 			continue;
 		}
 		float d = cloud_density_at(p, h, fine, small);
+		// In dünnem Wolkendunst genügen längere Schritte.
+		float advance = small * mix(2.5, 1.0, clamp(d * 5.0, 0.0, 1.0));
 		if (d > 0.002) {
 			misses = 0;
 			float sigma = d * sigma_scale;
@@ -360,7 +363,7 @@ vec4 march_clouds(vec3 eye, vec3 rd, vec3 sun_dir, vec3 sun_light, vec3 ambient_
 			vec3 ambient = mix(ambient_bottom, ambient_top, clamp(h * 1.15, 0.0, 1.0))
 					* mix(1.0, 0.55, clamp(d * 1.6, 0.0, 1.0) * (1.0 - h));
 			vec3 source = sun_light * (lit * powder * 4.0 * PI * cloud_brightness) + ambient;
-			float step_t = exp(-sigma * small);
+			float step_t = exp(-sigma * advance);
 			float part = transmit * (1.0 - step_t);
 			color += source * part;
 			mean_distance += t * part;
@@ -372,11 +375,11 @@ vec4 march_clouds(vec3 eye, vec3 rd, vec3 sun_dir, vec3 sun_light, vec3 ambient_
 			}
 		} else {
 			misses++;
-			if (misses > 5) {
+			if (misses > 2) {
 				inside = false;
 			}
 		}
-		t += small;
+		t += advance;
 	}
 	mean_distance = weight > 1e-4 ? mean_distance / weight : 0.0;
 	return vec4(color, 1.0 - transmit);
@@ -411,8 +414,8 @@ void sky() {
 	vec3 rd = normalize(EYEDIR);
 	vec3 sun_dir = LIGHT0_ENABLED ? normalize(LIGHT0_DIRECTION) : normalize(fallback_sun_direction);
 	bool cheap = AT_CUBEMAP_PASS;
-	int air_steps = cheap ? 6 : 12;
-	int sun_steps = cheap ? 3 : 5;
+	int air_steps = cheap ? 6 : 10;
+	int sun_steps = cheap ? 3 : 4;
 
 	// Kamera: in der Luftrechnung zählt nur ihre Höhe.
 	float eye_height = clamp(POSITION.y, 1.0, 900.0);
@@ -459,16 +462,20 @@ void sky() {
 		// verblassen.
 		float split = clouds.a > 0.004 ? clamp(cloud_distance * 0.001, 0.05, t_end * 0.9) : 0.0;
 		if (split > 0.0) {
-			march_air(ro, rd, sun_dir, 0.0, split, cheap ? 3 : 5, sun_steps, under_clouds, light, transmit);
+			march_air(ro, rd, sun_dir, 0.0, split, cheap ? 3 : 4, sun_steps, under_clouds, light, transmit);
 		}
 		vec3 far_light = vec3(0.0);
 		vec3 far_transmit = vec3(1.0);
 		// Ohne Wolke im Strahl gilt knapp über dem Horizont dieselbe Dämpfung
 		// wie darunter.
 		float far_shade = split > 0.0 ? 1.0 : mix(under_clouds, 1.0, smoothstep(0.0, 0.2, rd.y));
-		march_air(ro, rd, sun_dir, split, t_end, split > 0.0 ? (cheap ? 4 : 8) : air_steps, sun_steps, far_shade,
-				far_light, far_transmit);
-		far_light *= PI * sun_energy;
+		// Hinter einer undurchsichtigen Wolke ist nichts zu sehen; dort wird
+		// die Luft dahinter nicht gerechnet.
+		if (clouds.a < 0.985) {
+			march_air(ro, rd, sun_dir, split, t_end, split > 0.0 ? (cheap ? 4 : 7) : air_steps, sun_steps, far_shade,
+					far_light, far_transmit);
+			far_light *= PI * sun_energy;
+		}
 
 		// Sonnenscheibe mit dunklerem Rand.
 		float sun_radius = 0.00465 * sun_disc_scale;
