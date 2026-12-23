@@ -8,8 +8,13 @@ shader_type spatial;
 // sechs statt vier Farbstufen je Fläche und gezeichnete Einzelheiten: Grashalme,
 // trockene und kahle Stellen, Steine, Pfützen, Stoppeln in den Furchen,
 // Asche und Erdbrocken in Kratern, nackte Erde an steilen Hängen.
+//
+// Licht-Überarbeitung 23.12.2026: ruhigerer Boden (weniger Zufall je Pixel,
+// dafür großflächige Hell-Dunkel-Felder), feinere Pixel in der Ferne, ein
+// Bodenrelief, das auf den Sonnenstand reagiert, und ziehende Wolkenschatten.
 
 #include "res://assets/shaders/pixel_common.gdshaderinc"
+#include "res://assets/shaders/cloud_shadow.gdshaderinc"
 
 group_uniforms Pixel;
 uniform float texel_density = 12.0;         // Pixel pro Meter
@@ -19,6 +24,14 @@ uniform int light_steps : hint_range(2, 8) = 5;
 uniform bool use_masks = true;
 // Stärke der gezeichneten Einzelheiten (Halme, Steine, Stoppeln); 0 = nur Farbflecken.
 uniform float detail_amount : hint_range(0.0, 1.5) = 1.0;
+// Stärke des Zufalls je Pixel (1 = körnig wie vor dem 23.12.2026, 0 = glatt).
+// Weniger Körnung lässt Soldaten und Schatten besser vom Boden abheben.
+uniform float speckle : hint_range(0.0, 1.0) = 0.4;
+// Großflächige Hell-Dunkel-Felder (40 bis 150 m), 0 = keine.
+uniform float macro_amount : hint_range(0.0, 1.0) = 0.22;
+// Bodenrelief: kleine Wellen kippen die Normale und fangen das Sonnenlicht
+// (0 = flach beleuchtet wie vor dem 23.12.2026).
+uniform float relief_amount : hint_range(0.0, 2.0) = 0.9;
 
 group_uniforms Gras;
 uniform vec3 grass0 : source_color = vec3(0.172, 0.203, 0.133);
@@ -87,8 +100,13 @@ vec4 terrain_level(vec2 xz, float height, float dens, vec3 masks, float wall, fl
 	// Einzelheiten nur zeichnen, solange diese Stufe sie auflösen kann
 	float detail = detail_amount * (1.0 - smoothstep(0.12, 0.3, 1.0 / dens));
 
-	float tone = px_noise(p * 0.11) * 0.34 + px_noise(p * 0.45 + 7.3) * 0.27
-			+ px_noise(p * 1.7 + 2.9) * 0.21 + px_hash2(fine) * 0.18;
+	// Großflächige Felder, damit die Karte herausgezoomt nicht gleichförmig wirkt
+	float macro = px_noise(p * 0.011 + 50.0) * 0.6 + px_noise(p * 0.034 + 80.0) * 0.4;
+	// Der Zufall je Pixel schwankt um die Mitte; der feste Anteil 0,05 gleicht aus,
+	// was die drei Rauschgrößen gegenüber früher mehr wiegen.
+	float tone = px_noise(p * 0.11) * 0.36 + px_noise(p * 0.45 + 7.3) * 0.30
+			+ px_noise(p * 1.7 + 2.9) * 0.24 + 0.05 + (px_hash2(fine) - 0.5) * 0.18 * speckle;
+	tone += (macro - 0.5) * macro_amount * 2.0;
 	// Ausgefranste Ränder: Maske mit Rauschen verschieben, dann hart schneiden.
 	float edge = (px_noise(p * 0.8) - 0.5) * 0.5 + (px_noise(p * 3.3 + 1.7) - 0.5) * 0.2 + (d - 0.5) * 0.15;
 	float is_crater = step(0.5, masks.b + edge);
@@ -106,8 +124,9 @@ vec4 terrain_level(vec2 xz, float height, float dens, vec3 masks, float wall, fl
 	// --- Gras: Halme als kurze Striche, dazu trockene und kahle Stellen
 	float lane_shift = floor(px_hash2(vec2(fine.x, 11.0)) * 3.0);
 	float blade = px_hash2(vec2(fine.x, floor((fine.y + lane_shift) / 3.0)) + 4.0);
-	float grass_tone = tone + (blade - 0.5) * 0.3 * detail;
-	float dry = step(0.64, px_noise(p * 0.085 + 20.0) * 0.8 + px_noise(p * 0.9 + 3.0) * 0.2 + (blade - 0.5) * 0.24);
+	float grass_tone = tone + (blade - 0.5) * 0.3 * detail * mix(0.45, 1.0, speckle);
+	float dry = step(0.64, px_noise(p * 0.085 + 20.0) * 0.8 + px_noise(p * 0.9 + 3.0) * 0.2
+			+ (blade - 0.5) * 0.24 * mix(0.4, 1.0, speckle) + (macro - 0.5) * macro_amount);
 	float bare = step(0.8, px_noise(p * 0.55 + 40.0) * 0.78 + px_hash2(floor(fine / 2.0)) * 0.22);
 	vec3 col = px_palette6(grass0, grass1, grass2, grass3, grass_tone, d, dither_amount);
 	vec3 dry_col = px_palette6(mix(grass0, field0, 0.55), mix(grass1, field1, 0.6), mix(grass2, field2, 0.6),
@@ -167,8 +186,10 @@ vec4 terrain_level(vec2 xz, float height, float dens, vec3 masks, float wall, fl
 void fragment() {
 	// Pixelgröße an die Entfernung anpassen (wie Mipmaps). Zwischen zwei Stufen
 	// wird weich überblendet, damit beim Zoomen nichts springt oder flackert.
-	float mpp = length(fwidth(world_pos.xz));
-	float lodf = max(0.0, log2(max(mpp * texel_density * 1.5, 1e-4)));
+	// Die längere der beiden Bildschirm-Ableitungen statt ihrer Summe: bei schrägem
+	// Blick bleiben die Pixel in der Ferne feiner.
+	float mpp = max(length(dFdx(world_pos.xz)), length(dFdy(world_pos.xz)));
+	float lodf = max(0.0, log2(max(mpp * texel_density * 1.6, 1e-4)));
 	float l0 = floor(lodf);
 	float blend = smoothstep(0.15, 0.85, lodf - l0);
 	vec3 masks = use_masks ? COLOR.rgb : vec3(0.0);
@@ -181,12 +202,31 @@ void fragment() {
 	vec4 c = mix(a, b, blend);
 	light_dither = mix(d0, d1, blend);
 	ALBEDO = c.rgb;
+	if (relief_amount > 0.0) {
+		// Bodenrelief: Gefälle der mittleren und kleinen Flecken an der Pixelmitte.
+		// Je Pixel eine Normale, damit auch das Relief im Pixelraster bleibt. In der
+		// Ferne (grobe Pixel) und auf Wasser blendet es aus.
+		float dens = texel_density / exp2(l0);
+		vec2 rp = (floor(world_pos.xz * dens) + 0.5) / dens;
+		vec2 ex = vec2(0.35, 0.0);
+		vec2 ez = vec2(0.0, 0.35);
+		float hx = (px_noise((rp + ex) * 0.45 + 7.3) - px_noise((rp - ex) * 0.45 + 7.3)) * 0.6
+				+ (px_noise((rp + ex) * 1.7 + 2.9) - px_noise((rp - ex) * 1.7 + 2.9)) * 0.4;
+		float hz = (px_noise((rp + ez) * 0.45 + 7.3) - px_noise((rp - ez) * 0.45 + 7.3)) * 0.6
+				+ (px_noise((rp + ez) * 1.7 + 2.9) - px_noise((rp - ez) * 1.7 + 2.9)) * 0.4;
+		float fade = (1.0 - smoothstep(0.25, 0.8, 1.0 / dens)) * (1.0 - c.a);
+		vec3 n_ws = normalize(normalize(world_normal) + vec3(-hx, 0.0, -hz) * relief_amount * fade);
+		NORMAL = normalize((VIEW_MATRIX * vec4(n_ws, 0.0)).xyz);
+	}
 	ROUGHNESS = mix(1.0, 0.25, c.a);   // Pfützen spiegeln den Himmel
 	SPECULAR = mix(0.2, 0.6, c.a);
 }
 
 void light() {
 	float ndl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION;
+	if (LIGHT_IS_DIRECTIONAL) {
+		ndl *= cloud_shade(world_pos.xz);   // ziehende Wolkenschatten
+	}
 	float steps = float(light_steps);
 	float q = clamp(floor(ndl * steps + mix(0.5, light_dither, dither_amount * 0.4)), 0.0, steps) / steps;
 	DIFFUSE_LIGHT += q * LIGHT_COLOR / PI;

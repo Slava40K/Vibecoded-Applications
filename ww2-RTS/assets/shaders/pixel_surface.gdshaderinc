@@ -13,6 +13,7 @@
 // pixel_foliage.gdshader (#define FOLIAGE: beidseitig, Wind, ausgefranste Ränder).
 
 #include "res://assets/shaders/pixel_common.gdshaderinc"
+#include "res://assets/shaders/cloud_shadow.gdshaderinc"
 
 // Kennzahlen der Muster (siehe PropMaterials.Pattern in prop_materials.gd).
 const int PATTERN_PLAIN = 0;
@@ -313,6 +314,9 @@ void light() {
 	ndl = ndl * 0.75 + 0.25;   // Laub lässt Licht durch
 #endif
 	ndl *= ATTENUATION;
+	if (LIGHT_IS_DIRECTIONAL) {
+		ndl *= cloud_shade(wp.xz);   // ziehende Wolkenschatten
+	}
 	float steps = float(light_steps);
 	float q = clamp(floor(ndl * steps + mix(0.5, light_dither, dither_amount * 0.4)), 0.0, steps) / steps;
 	DIFFUSE_LIGHT += q * LIGHT_COLOR / PI;
