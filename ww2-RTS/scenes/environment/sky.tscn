@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/graphics/sky/sky_director.gd" id="1"]
+[ext_resource type="Environment" path="res://assets/environment/world_environment.tres" id="2"]
+[ext_resource type="Resource" path="res://assets/environment/moods/aufgelockert.tres" id="3"]
+
+[node name="WorldEnvironment" type="WorldEnvironment"]
+environment = ExtResource("2")
+script = ExtResource("1")
+mood = ExtResource("3")

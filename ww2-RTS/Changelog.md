@@ -2,6 +2,18 @@
 
 Alle Änderungen, die auf GitHub gepusht werden, neueste zuerst.
 
+## 23.12.2026: Realistischer Himmel
+
+Der beige Farbverlauf am Himmel ist durch einen gerechneten Himmel ersetzt. Spielregeln sind unverändert. Die normale Spielsicht von oben ist so hell und kontrastreich wie vorher (nach der Grauschleier-Korrektur gemessen, Abweichung unter 5 %).
+
+- Blauer Himmel mit hellem Dunst am Horizont; bei tiefer Sonne wird er von selbst gelb und rot. Die Sonne ist als Scheibe zu sehen.
+- Haufenwolken mit Tiefe: helle Sonnenseiten, graue Unterseiten, leuchtende Ränder gegen die Sonne. Dazu Schleierwolken in großer Höhe. Beim Schwenken über die Karte verschieben sich die Wolken wie echte.
+- Fernes Gelände geht in die Farbe des Horizonts über. Pfützen spiegeln den Himmel.
+- Vier Stimmungen liegen bereit: aufgelockert (Vorgabe), heiter, bedeckt, düster. Der Himmel kann weich von einer zur anderen überblenden; das spätere Wetter braucht dafür nur `SkyDirector.transition_to`.
+- Wolken und Wolkenschatten ziehen mit demselben Wind. Die Schatten am Boden ziehen dadurch schneller als bisher (3,0 statt 1,6 m/s) und folgen der Bewölkung: unter bedecktem Himmel liegt fast alles im Schatten.
+- Alle Karten und Vorschauszenen teilen sich einen Himmel (`scenes/environment/sky.tscn`).
+- Schaut die Kamera nach unten, kostet der Himmel keine Rechenzeit. Beim flachen Blick zum Horizont rechnet er mit; auf einer echten Grafikkarte ist das nicht gemessen. Einzelheiten und Stellschrauben stehen in `HANDOFF.md`, Abschnitt „Himmel“.
+
 ## 23.12.2026: Grauschleier im Licht behoben
 
 - Im Wolkenschatten und in den Schatten wirkte das Bild flach und grau. Die Aufhellung dunkler Stellen hatte dunkle und mittlere Töne auf fast denselben Wert gehoben. Jetzt bleibt der Kontrast erhalten, und Gräben und Hausinneres bleiben erkennbar (`post_grade.gdshader`).

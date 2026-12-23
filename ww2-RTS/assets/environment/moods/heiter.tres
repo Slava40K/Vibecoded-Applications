@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SkyMood" format=3]
+
+[ext_resource type="Script" path="res://scripts/graphics/sky/sky_mood.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+cloud_coverage = 0.22
+cloud_density = 0.4
+cirrus_amount = 0.45
+haze = 1.2
+ground_haze = 0.25
+cloud_shadow_strength = 0.4
+fog_density = 0.0018
