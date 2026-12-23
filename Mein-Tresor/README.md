@@ -39,7 +39,8 @@ Zum Ausprobieren am Rechner: `python -m http.server 8430 -d app` und dann
   Master-Passwort und dem Notfallcode geschützt (PBKDF2-HMAC-SHA256, 600.000 Runden).
 - Die App nutzt nur die im Browser eingebaute Kryptografie (WebCrypto) und keine fremden
   Bibliotheken.
-- Ohne Master-Passwort und ohne Notfallcode sind die Daten verloren.
+- Ohne Master-Passwort und ohne Notfallcode sind die Daten verloren. Unter „Master-Passwort
+  vergessen?“ lässt sich der Tresor dann löschen und neu anlegen.
 - Wer die bereitgestellten Dateien ändern kann, kann auch die App verändern. Das Konto beim
   Anbieter sollte deshalb gut geschützt sein.
 - **Bitte keine Sicherungsdateien in ein Repository hochladen.**

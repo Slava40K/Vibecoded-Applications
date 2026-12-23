@@ -308,7 +308,32 @@ function forgotScreen() {
     }, h('label', { for: 'code' }, 'Notfallcode'), code, error, go),
     button('Zurück', lockScreen, { kind: 'link' }),
     button('Stattdessen eine Sicherung wiederherstellen', restoreBackup, { kind: 'link' }),
+    button('Tresor löschen und neu anfangen', startOver, { kind: 'link bad' }),
   );
+}
+
+// Letzter Ausweg ohne Master-Passwort und Notfallcode. Das abgetippte Wort schützt vor versehentlichem Löschen.
+async function startOver() {
+  const ok = await modal('Tresor löschen und neu anfangen?', (close) => {
+    const word = textInput({ id: 'confirmword', oninput: () => { go.disabled = !matches(); } });
+    const matches = () => word.value.trim().toLocaleUpperCase('de') === 'LÖSCHEN';
+    const go = h('button', { class: 'btn danger', disabled: true }, h('span', {}, 'Endgültig löschen'));
+    return h('form', { class: 'stack', onsubmit: (e) => { e.preventDefault(); if (matches()) close(true); } },
+      h('p', { class: 'warn' }, 'Alle Einträge auf diesem Gerät werden endgültig gelöscht. Niemand kann sie zurückholen.'),
+      h('p', {}, 'Mach das nur, wenn du weder das Master-Passwort noch den Notfallcode hast. Sicherungsdateien, die du schon gespeichert hast, bleiben erhalten.'),
+      h('label', { for: 'confirmword' }, 'Tippe zur Bestätigung das Wort LÖSCHEN ein'), word,
+      h('div', { class: 'row end' }, button('Abbrechen', () => close()), go));
+  });
+  if (!ok) return;
+  try { await store.clearAll(); } catch (e) {
+    console.error(e);
+    toast('Das Löschen hat nicht geklappt. Bitte versuche es noch einmal.', 'error');
+    return;
+  }
+  S.record = null;
+  S.settings = { lockAfter: 5, textSize: S.settings.textSize };
+  welcomeScreen();
+  toast('Der Tresor ist gelöscht. Du kannst jetzt neu anfangen.');
 }
 
 function resetPassword(raw) {
