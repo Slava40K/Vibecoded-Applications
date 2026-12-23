@@ -87,7 +87,7 @@ Platzierungsregeln: Hohe Grabendeckungen (HIGH) brauchen in Blickrichtung bis 4 
 
 ## Was der Generator in der Szene anfasst
 
-Er schreibt die ganze Szene neu, übernimmt aber aus der Vorlage unverändert: `WorldEnvironment`, `Sun`, `PostFX` (Graphics), den Knoten `Navigation` mit seinem NavigationMesh und Skript sowie `Units`, `HUD` (mit allen Kindern), `PlayerController`, `GameSetup`, `DebugTools` (Gameplay-Logic). Selbst erzeugt: `Navigation/Ground`, `Village`, `Fences`, `Fortifications`, `Trees`, `Atmosphere`, `OuterGround`, `Craters`, `TrenchProps`, `TrenchCover`, `SpawnPoints`, `RTSCamera`.
+Er schreibt die ganze Szene neu, übernimmt aber aus der Vorlage unverändert: `WorldEnvironment`, `Sun`, `Weather`, `Daytime`, `PostFX` (Graphics), den Knoten `Navigation` mit seinem NavigationMesh und Skript sowie `Units`, `HUD` (mit allen Kindern), `PlayerController`, `GameSetup`, `DebugTools` (Gameplay-Logic). Selbst erzeugt: `Navigation/Ground`, `Village`, `Fences`, `Fortifications`, `Trees`, `Atmosphere`, `OuterGround`, `Craters`, `TrenchProps`, `TrenchCover`, `SpawnPoints`, `RTSCamera`.
 
 ## Aufbau des Generators (`tools/map_builder/`)
 

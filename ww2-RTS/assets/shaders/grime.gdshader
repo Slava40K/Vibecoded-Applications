@@ -138,7 +138,6 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		ndl *= cloud_shade(wp.xz);   // ziehende Wolkenschatten
 	}
-	float steps = float(light_steps);
-	float q = clamp(floor(ndl * steps + mix(0.5, light_dither, dither_amount * 0.4)), 0.0, steps) / steps;
+	float q = px_light_level(ndl, float(light_steps), mix(0.5, light_dither, dither_amount * 0.4));
 	DIFFUSE_LIGHT += q * LIGHT_COLOR / PI;
 }

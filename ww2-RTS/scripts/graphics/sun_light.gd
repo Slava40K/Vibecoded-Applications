@@ -14,7 +14,13 @@ extends DirectionalLight3D
 ## Die Szene [code]res://scenes/environment/sun.tscn[/code] trägt Richtung,
 ## Farbe und Stärke des Lichts; alle Karten und Vorschauszenen instanzieren
 ## sie. Die Klasse liest nur die aktive Kamera des Bilds und kennt weder die
-## Kamerasteuerung noch die Spiellogik.
+## Kamerasteuerung noch die Spiellogik.[br][br]
+## Die Tageszeit einer Karte ([DaytimeDirector]) stellt die Sonne über
+## [method set_sky_position] an eine andere Stelle des Himmels. Ohne Tageszeit
+## bleibt der Stand aus der Szene (später Nachmittag).
+
+## Gruppe, in der sich die Sonne anmeldet (siehe [method find_for]).
+const GROUP: StringName = &"sun_light"
 
 ## Meter Schattenweite je Meter Abstand zwischen Kamera und Blickpunkt.
 @export var reach_per_distance: float = 2.2
@@ -32,19 +38,63 @@ extends DirectionalLight3D
 ## Kleinster Anteil der Blickrichtung nach unten, mit dem gerechnet wird.
 ## Darunter (Blick fast waagrecht) gilt die größte Schattenweite.
 const MIN_DOWNWARD: float = 0.05
+## Größte Höhe der Sonne in Grad, die [method set_sky_position] annimmt. Genau
+## im Zenit hätte das Licht keine Himmelsrichtung mehr.
+const MAX_ELEVATION: float = 89.0
 
 ## Gelände der Karte für die Bodenhöhe unter der Kamera, falls vorhanden.
 var _terrain: Terrain
 
 
-## Stellt die Schattenweite auf den Startblick ein.
+## Liefert die Sonne der Szene, in der [param node] steckt (oder
+## [code]null[/code]).
+static func find_for(node: Node) -> SunLight:
+	if node == null or not node.is_inside_tree():
+		return null
+	return node.get_tree().get_first_node_in_group(GROUP) as SunLight
+
+
+## Liefert die Richtung vom Boden zur Sonne (Länge 1) für einen Sonnenstand.
+## [param elevation_degrees] ist die Höhe über dem Horizont,
+## [param azimuth_degrees] die Himmelsrichtung, in der die Sonne steht, wie auf
+## dem Kompass: 0 = Norden (−Z), 90 = Osten (+X), 180 = Süden (+Z),
+## 270 = Westen (−X).
+static func direction_to_sun(elevation_degrees: float, azimuth_degrees: float) -> Vector3:
+	var elevation := deg_to_rad(elevation_degrees)
+	var azimuth := deg_to_rad(azimuth_degrees)
+	return Vector3(sin(azimuth) * cos(elevation), sin(elevation), -cos(azimuth) * cos(elevation))
+
+
+## Meldet sich an und stellt die Schattenweite auf den Startblick ein.
 func _ready() -> void:
+	add_to_group(GROUP)
 	_follow_camera()
 
 
 ## Führt die Schattenweite dem Blick der Kamera nach.
 func _process(_delta: float) -> void:
 	_follow_camera()
+
+
+## Stellt die Sonne an den Himmel: [param elevation_degrees] über dem Horizont,
+## in der Himmelsrichtung [param azimuth_degrees] (siehe
+## [method direction_to_sun]). Der Ort des Knotens bleibt, nur die Richtung
+## des Lichts ändert sich; der Himmel-Shader liest sie von selbst.
+func set_sky_position(elevation_degrees: float, azimuth_degrees: float) -> void:
+	var to_sun := direction_to_sun(clampf(elevation_degrees, -MAX_ELEVATION, MAX_ELEVATION), azimuth_degrees)
+	basis = Basis.looking_at(-to_sun, Vector3.UP)
+
+
+## Liefert die Höhe der Sonne über dem Horizont in Grad.
+func get_elevation_degrees() -> float:
+	return rad_to_deg(asin(clampf(basis.z.normalized().y, -1.0, 1.0)))
+
+
+## Liefert die Himmelsrichtung, in der die Sonne steht, in Grad von 0 bis 360
+## (siehe [method direction_to_sun]).
+func get_azimuth_degrees() -> float:
+	var to_sun := basis.z
+	return fposmod(rad_to_deg(atan2(to_sun.x, -to_sun.z)), 360.0)
 
 
 ## Liefert die Schattenweite in Metern für einen Abstand [param view_distance]

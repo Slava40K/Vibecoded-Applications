@@ -12,6 +12,9 @@ extends WorldEnvironment
 ## [method transition_to] oder [method set_mood] auf und kennt weder Shader
 ## noch Nebel) und [b]Observer[/b] nach innen (jede Änderung geht an alle
 ## [SkyMoodReceiver]).[br][br]
+## Zwischen beiden liegen die [SkyMoodFilter]: Sie wandeln die Stimmung des
+## Wetters ab, bevor sie gezeigt wird. Die Tageszeit ([DaytimeDirector]) färbt
+## auf diesem Weg Dunst und Aufhelllicht, ohne das Wetter zu kennen.[br][br]
 ## Das Wetter der Karte ([WeatherDirector]) nutzt genau diese Schnittstelle:
 ## [codeblock]
 ## var sky := SkyDirector.find_for(self)
@@ -43,6 +46,8 @@ var _duration: float = 0.0
 var _elapsed: float = 0.0
 ## Abnehmer, die jede Änderung der Stimmung bekommen.
 var _receivers: Array[SkyMoodReceiver] = []
+## Filter, durch die jede Stimmung läuft, bevor die Abnehmer sie bekommen.
+var _filters: Array[SkyMoodFilter] = []
 ## Wolkenzug durch den Wind.
 var _drift: CloudDrift = CloudDrift.new()
 
@@ -77,9 +82,16 @@ func advance(delta: float) -> void:
 	_drift.publish()
 
 
-## Liefert eine Kopie der Stimmung, die gerade gezeigt wird.
+## Liefert eine Kopie der Stimmung des Wetters, wie sie gerade gilt (während
+## einer Überblendung der Zwischenstand), ohne die Filter.
 func get_mood() -> SkyMood:
 	return _current.copy()
+
+
+## Liefert eine Kopie der Stimmung, wie Himmel, Nebel und Licht sie gerade
+## zeigen: die Stimmung des Wetters nach allen Filtern (Tageszeit).
+func get_shown_mood() -> SkyMood:
+	return _shown().copy()
 
 
 ## Zeigt [param new_mood] sofort und bricht eine laufende Überblendung ab.
@@ -125,12 +137,31 @@ func shift_clouds(offset: Vector2) -> void:
 ## und danach jede Änderung.
 func add_receiver(receiver: SkyMoodReceiver) -> void:
 	_receivers.append(receiver)
-	receiver.apply(_current)
+	receiver.apply(_shown())
 
 
 ## Meldet einen Abnehmer wieder ab.
 func remove_receiver(receiver: SkyMoodReceiver) -> void:
 	_receivers.erase(receiver)
+
+
+## Meldet einen Filter an. Ab sofort läuft jede Stimmung durch ihn, bevor die
+## Abnehmer sie bekommen; die aktuelle wird gleich neu verteilt.
+func add_filter(filter: SkyMoodFilter) -> void:
+	_filters.append(filter)
+	_notify()
+
+
+## Meldet einen Filter wieder ab und verteilt die Stimmung ohne ihn neu.
+func remove_filter(filter: SkyMoodFilter) -> void:
+	_filters.erase(filter)
+	_notify()
+
+
+## Verteilt die aktuelle Stimmung neu. Wer die Werte eines angemeldeten
+## Filters geändert hat, ruft das auf.
+func refresh() -> void:
+	_notify()
 
 
 ## Führt die laufende Überblendung um [param delta] Sekunden weiter.
@@ -144,10 +175,19 @@ func _advance_transition(delta: float) -> void:
 		transition_finished.emit(get_mood())
 
 
-## Gibt die aktuelle Stimmung an alle Abnehmer weiter.
+## Gibt die aktuelle Stimmung nach allen Filtern an alle Abnehmer weiter.
 func _notify() -> void:
+	var shown := _shown()
 	for receiver in _receivers:
-		receiver.apply(_current)
+		receiver.apply(shown)
+
+
+## Liefert die aktuelle Stimmung nach allen Filtern.
+func _shown() -> SkyMood:
+	var shown := _current
+	for filter in _filters:
+		shown = filter.filtered(shown)
+	return shown
 
 
 ## Legt eine eigene Kopie von Umgebung, Himmel und Himmelsmaterial an und
@@ -161,6 +201,7 @@ func _adopt_environment() -> void:
 	environment = environment.duplicate()
 	_receivers.append(FogReceiver.new(environment))
 	_receivers.append(AmbientReceiver.new(environment))
+	_receivers.append(ExposureReceiver.new(environment))
 	if environment.sky == null:
 		return
 	environment.sky = environment.sky.duplicate()

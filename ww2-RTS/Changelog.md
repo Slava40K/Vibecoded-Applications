@@ -2,6 +2,19 @@
 
 Alle Änderungen, die auf GitHub gepusht werden, neueste zuerst.
 
+## 23.12.2026: Tageszeiten
+
+Jeder Kartenstart würfelt jetzt zum Wetter auch die Tageszeit. Spielregeln sind unverändert: Die Tageszeit ändert weder Sicht noch Trefferchancen.
+
+- Vier Tageszeiten, alle gleich häufig: Morgen (tiefe Sonne im Osten, blasses Licht, Bodendunst), Mittag (hohe Sonne im Süden, fast weißes Licht, kurze Schatten), später Nachmittag (der bisherige Stand) und Abend (Sonne tief im Westen, oranges Licht, lange Schatten, Abendrot am Himmel).
+- Die Tageszeit stellt die Sonne: Stand, Farbe, Stärke. Schatten und Himmel folgen von selbst, weil der Himmel aus dem Sonnenstand gerechnet wird. Dunst und Aufhelllicht des Wetters werden passend gefärbt; am Morgen und am Abend ist das Bild heller belichtet, damit das Gefecht lesbar bleibt.
+- Tageszeit und Wetter würfeln unabhängig: Jede Tageszeit kommt mit jedem Wetter vor. Auch die Sonne steht bei jedem Start etwas anders (±10° in der Himmelsrichtung).
+- Die Tageszeit bleibt während der Runde stehen, die Sonne wandert nicht.
+- Taste F5 (nur Debug) wechselt zur nächsten Tageszeit; die Sonne wandert in 4 Sekunden dorthin.
+- Für Messläufe und Vergleichsbilder lässt sich die Tageszeit am Knoten `Daytime` der Karte festlegen (`start_time`, `fixed_seed`).
+- Das Schachbrettmuster, das der Boden bei tiefer Sonne zeigte, ist behoben: Im Dunkeln gibt es feinere Lichtstufen. Der späte Nachmittag sieht aus wie vorher (nachgemessen).
+- Noch offen: keine Nacht, keine wandernde Sonne. Unter geschlossener Wolkendecke trifft am Abend weiter oranges Sonnenlicht auf Hauswände. Auf einer echten Grafikkarte ist nichts gemessen. Einzelheiten stehen in `HANDOFF.md`, Abschnitt „Tageszeiten“.
+
 ## 23.12.2026: Dynamisches Wetter mit leichtem Regen
 
 Jeder Kartenstart hat jetzt sein eigenes Wetter, und im Lauf der Runde ändert es sich langsam. Spielregeln sind unverändert: Das Wetter ändert weder Sicht noch Trefferchancen.

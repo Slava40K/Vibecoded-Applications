@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="TimeOfDayCatalog" format=3]
+
+[ext_resource type="Script" path="res://scripts/graphics/daytime/time_of_day_catalog.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/graphics/daytime/time_of_day.gd" id="2"]
+[ext_resource type="Resource" path="res://assets/environment/daytime/morgen.tres" id="3"]
+[ext_resource type="Resource" path="res://assets/environment/daytime/mittag.tres" id="4"]
+[ext_resource type="Resource" path="res://assets/environment/daytime/spaeter_nachmittag.tres" id="5"]
+[ext_resource type="Resource" path="res://assets/environment/daytime/abend.tres" id="6"]
+
+[resource]
+script = ExtResource("1")
+times = Array[ExtResource("2")]([ExtResource("3"), ExtResource("4"), ExtResource("5"), ExtResource("6")])
