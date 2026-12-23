@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Mein Tresor",
+  "short_name": "Mein Tresor",
+  "description": "Passwörter sicher und offline auf dem iPad",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1b4b96",
+  "theme_color": "#1b4b96",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,0 +1,6 @@
+# Sicherungen des Tresors niemals einchecken (auch verschlüsselt nicht)
+*.json
+*.txt
+
+# Fertig gepackte App
+*.zip
