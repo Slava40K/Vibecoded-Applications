@@ -161,7 +161,7 @@ func test_both_sides_have_equally_long_ways_to_the_headquarters() -> void:
 
 
 func test_each_headquarters_has_a_garrison_inside_its_radius() -> void:
-	assert_eq(garrison_squads().size(), 2 * FieldHQLayout.SECTIONS, "je Seite zwei Abteilungen der Besatzung")
+	assert_eq(garrison_squads().size(), 2 * FieldHQLayout.SECTIONS, "je Seite sechs Abteilungen der Besatzung")
 	for hq: FieldHQ in [_player_hq(), _enemy_hq()]:
 		var garrisons := _garrisons_of(hq.faction as Faction.Id)
 		assert_eq(garrisons.size(), FieldHQLayout.SECTIONS, "Besatzung für %s" % hq.name)
@@ -175,7 +175,7 @@ func test_each_headquarters_has_a_garrison_inside_its_radius() -> void:
 				assert_true(hq.contains(soldier.global_position),
 					"%s steht im Radius (%.1f m von der Mitte)" % [soldier.name, _flat(soldier.global_position, hq.global_position)])
 				assert_not_null(soldier.get_current_cover(), "%s sitzt auf einem Deckungsplatz" % soldier.name)
-		assert_eq(men, 8, "%s: acht Mann" % hq.name)
+		assert_eq(men, 24, "%s: 24 Mann" % hq.name)
 	for garrison in _garrisons_of(_setup().player_faction):
 		assert_false(player_squads().has(garrison), "eigene Besatzung gehört nicht zu den steuerbaren Trupps")
 
@@ -190,13 +190,12 @@ func test_each_headquarters_is_fortified_with_a_manned_gun() -> void:
 		assert_true(_setup().get_node(_setup().nav_region_path).is_ancestor_of(fortification), "die Befestigung hängt unter der Wegfindung")
 		assert_true(hq._visual is FieldHQVisual, "%s zeigt das befestigte Haus" % hq.name)
 		assert_eq((hq._visual as FieldHQVisual).get_flag_faction(), hq.faction, "mit der Fahne der Partei")
-		var gun := fortification.get_at_gun()
-		assert_eq(gun.get_faction(), hq.faction, "Panzerabwehrkanone der Partei")
-		assert_true(gun.is_manned(), "%s: die Panzerabwehrkanone ist bedient" % hq.name)
-		var to_enemy := -hq.global_basis.z
-		assert_true(gun.get_visual().get_muzzle_direction().dot(to_enemy) > 0.95, "sie schaut zum Feind")
-		assert_true(absf(gun.global_position.y - hq.global_position.y) < 0.6, "sie steht auf dem ebenen Platz")
-		for post_name: StringName in [&"RoofNestMg", &"FrontNestMg"]:
+		for gun in fortification.get_at_guns():
+			assert_eq(gun.get_faction(), hq.faction, "Panzerabwehrkanone der Partei")
+			assert_true(gun.is_manned(), "%s: %s ist bedient" % [hq.name, gun.name])
+			assert_true(gun.get_visual().get_muzzle_direction().dot(-hq.global_basis.z) > 0.95, "sie schaut zum Feind")
+			assert_almost(gun.global_position.y - hq.global_position.y, FieldHQLayout.PLATFORM_HEIGHT, 0.1, "sie steht auf ihrem Stand")
+		for post_name: StringName in [&"Roof0Mg", &"Roof1Mg", &"Nest0Mg", &"Nest1Mg", &"Nest2Mg", &"Nest3Mg"]:
 			var cover := fortification.get_cover(post_name)
 			var holder: Soldier = null
 			for garrison in _garrisons_of(hq.faction as Faction.Id):
@@ -212,11 +211,16 @@ func test_each_headquarters_is_fortified_with_a_manned_gun() -> void:
 func test_paths_lead_around_the_walls_and_through_the_gate() -> void:
 	var map := scene.get_viewport().world_3d.navigation_map
 	for hq: FieldHQ in [_player_hq(), _enemy_hq()]:
-		var inside := hq.to_global(Vector3(-11.0, 0.0, 6.0))
-		var outside_front := hq.to_global(Vector3(0.0, 0.0, -18.0))
-		var outside_back := hq.to_global(Vector3(0.0, 0.0, 15.0))
+		var inside := hq.to_global(Vector3(-17.0, 0.0, 6.0))
+		var outside_front := hq.to_global(Vector3(0.0, 0.0, -26.0))
+		var outside_back := hq.to_global(Vector3(0.0, 0.0, 26.0))
 		assert_true(_nav_gap(inside) < 0.5, "%s: der Hof ist begehbar" % hq.name)
-		assert_true(_nav_gap(hq.to_global(Vector3(-FieldHQLayout.RING.x, 0.0, 0.0))) > 0.25, "%s: auf dem Wall läuft niemand" % hq.name)
+		assert_true(_nav_gap(hq.to_global(Vector3(-FieldHQLayout.RING.x, 0.0, 10.0))) > 0.25, "%s: auf dem Wall läuft niemand" % hq.name)
+		assert_true(_nav_gap(hq.to_global(Vector3(-FieldHQLayout.WIRE.x, 0.0, 0.0))) > 0.25, "%s: durch den Draht läuft niemand" % hq.name)
+		for gun in FieldHQLayout.AT_GUN_POSITIONS:
+			var stand := hq.to_global(gun + Vector3(0.0, 0.0, 2.2))
+			var up := NavigationServer3D.map_get_path(map, outside_back, stand, true)
+			assert_true(up.size() >= 2 and up[-1].distance_to(stand) < 1.0, "%s: über die Rampe kommt man auf den Geschützstand" % hq.name)
 		var from_back := NavigationServer3D.map_get_path(map, outside_back, inside, true)
 		assert_true(from_back.size() >= 2, "%s: Weg von hinten in den Hof" % hq.name)
 		if from_back.size() >= 2:
@@ -293,7 +297,7 @@ func test_capturing_the_enemy_headquarters_ends_the_match() -> void:
 	await wait_frames(5)
 	assert_false(rules.is_over(), "alle Gegner gefallen: Die Runde läuft weiter, bis das Feldquartier fällt")
 	var manager := _setup().get_node(^"Reinforcements") as ReinforcementManager
-	manager.spawn_now(_setup().player_faction, &"rifle", hq.to_global(Vector3(0.0, 0.0, 14.0)), -hq.global_basis.z)
+	manager.spawn_now(_setup().player_faction, &"rifle", hq.to_global(Vector3(0.0, 0.0, 12.0)), -hq.global_basis.z)
 	var deadline := Time.get_ticks_msec() + 30000
 	while not rules.is_over() and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame

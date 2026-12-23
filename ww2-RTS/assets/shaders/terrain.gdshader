@@ -173,7 +173,7 @@ vec4 terrain_level(vec2 xz, float height, float dens, vec3 masks, float wall, fl
 	// Grabenwand (vierte Maske im Alpha-Kanal): feuchter, dunkler Lehm in Schichten
 	if (step(0.5, wall + edge * 0.5) > 0.5) {
 		float layers = (px_hash2(vec2(floor(height * texel_density / 3.0), 5.0)) - 0.5) * 0.16 * detail;
-		col = px_palette6(crater0, crater1, mud1, mud2, tone - 0.1 + layers, d, dither_amount);
+		col = px_palette6(crater0, crater1, mud1, mud2, tone + layers, d, dither_amount);
 		stone = 0.0;
 		stone_shadow = 0.0;
 	}

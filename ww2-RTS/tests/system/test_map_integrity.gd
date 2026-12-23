@@ -6,11 +6,11 @@ func test_navigation_ready_and_squads_spawned() -> void:
 	assert_true(nav_frames >= 0, "Wegfindung fertig (nach %d Bildern)" % nav_frames)
 	# Seit den Trupptypen (20.12.2026) ein Schützentrupp je Seite, seit den
 	# befestigten Feldquartieren (22.12.2026) dazu je Seite eine feste Besatzung
-	# aus zwei Abteilungen.
-	assert_eq(SquadRegistry.get_all().size(), 6, "6 Trupps: je Seite Starttrupp und zwei Abteilungen der Besatzung")
+	# aus mehreren Abteilungen.
+	assert_eq(SquadRegistry.get_all().size(), 2 + 2 * FieldHQLayout.SECTIONS, "je Seite Starttrupp und die Abteilungen der Besatzung")
 	assert_eq(player_squads().size(), 1, "1 Spieler-Trupp")
 	assert_eq(enemy_squads().size(), 1, "1 Trupp der KI")
-	assert_eq(garrison_squads().size(), 2 * FieldHQLayout.SECTIONS, "4 Abteilungen der Besatzung")
+	assert_eq(garrison_squads().size(), 2 * FieldHQLayout.SECTIONS, "alle Abteilungen der Besatzung")
 	for sq in player_squads() + enemy_squads():
 		assert_eq(sq.get_total_strength(), 10, "%s hat 10 Mann" % sq.get_display_name())
 	assert_eq((scene.get_node("GameSetup") as GameSetup).hq_garrison_type, &"mg", "Vorbedingung: Besatzung ist ein MG-Trupp")

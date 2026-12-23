@@ -2,6 +2,20 @@
 
 Alle Änderungen, die auf GitHub gepusht werden, neueste zuerst.
 
+## 23.12.2026: Feldquartier zur Festung ausgebaut
+
+- Das Feldquartier ist 44 × 34 m groß (vorher 27 × 18 m). Das Haus ist 24 m lang und hat zwei Seitenflügel.
+- Zwei Panzerabwehrkanonen stehen erhöht an den vorderen Ecken und drehen sich um 360°. Die Kanoniere laufen beim Drehen mit. Vorher schwenkte die einzige Kanone nur rund 30° zu jeder Seite.
+- Sechs MGs (zwei im Dach, vier am Wall) und 24 Mann Besatzung, vorher zwei MGs und 8 Mann.
+- Stacheldraht um den ganzen Sandsackring, Eingang hinten (`BarbedWire`). Soldaten kommen nicht hindurch. Panzer walzen ihn nieder, Granaten und Pioniere (Taste N) reißen Lücken.
+- Eingenommen wird das Feldquartier nur noch innerhalb des Stacheldrahts, nicht mehr im Umkreis von 20 m.
+- Hilfetext, README und Dokumentation angepasst; Tests für Grundriss, Geschütze, Draht und Wege angepasst und ergänzt.
+
+## 23.12.2026: Gräben und Hausinneres heller
+
+- Dunkle Stellen in Gräben und Häusern sind nicht mehr schwarz: Bretterwände, Balken, Schutt und Soldaten bleiben im Schatten erkennbar. Ursache war vor allem die Farbkorrektur, die dunkle Töne ganz auf Schwarz abschnitt (`post_grade.gdshader`). Neuer Regler dafür: `shadow_gain` am Knoten PostFX/Grade.
+- Mehr Umgebungslicht von unten und schwächere Eckenverdunkelung (`world_environment.tres`), hellere Grabenwände (`terrain.gdshader`) und helleres verkohltes Holz (`prop_materials.gd`).
+
 ## 23.12.2026: Licht und Shader
 
 Das Bild bekommt warmes Seitenlicht, sichtbare Schatten an Soldaten und Zäunen, einen ruhigeren Boden und ziehende Wolkenschatten. Spielregeln sind unverändert.

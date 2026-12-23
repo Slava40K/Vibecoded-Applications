@@ -179,7 +179,7 @@ func _on_order_issued(order_kind: StringName, faction: Faction.Id, position: Vec
 
 ## Baum oder Zaun fällt. Die Art wird am Szenenpfad erkannt (tree / fence).
 func _on_tree_or_fence_fallen(object: Destructible) -> void:
-	var is_fence := object.scene_file_path.to_lower().contains("fence")
+	var is_fence := object is BarbedWire or object.scene_file_path.to_lower().contains("fence")
 	_service.play_at(&"world/fence_break" if is_fence else &"world/tree_fall", object.global_position)
 
 

@@ -7,6 +7,8 @@ uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
 uniform float saturation : hint_range(0.0, 1.5) = 0.62;
 uniform float contrast : hint_range(0.5, 2.0) = 1.15;
 uniform float brightness : hint_range(0.5, 1.5) = 1.05;
+// Hellt nur dunkle Stellen auf (Gräben, Hausinneres); 1 = dunkelste Töne doppelt so hell.
+uniform float shadow_gain : hint_range(0.0, 3.0) = 1.8;
 uniform vec3 shadow_tint : source_color = vec3(0.33, 0.37, 0.39);
 uniform vec3 highlight_tint : source_color = vec3(0.6, 0.56, 0.46);
 uniform float tint_strength : hint_range(0.0, 1.0) = 0.35;
@@ -24,7 +26,9 @@ void fragment() {
 	vec3 c = texture(screen_tex, SCREEN_UV).rgb;
 	float l = dot(c, vec3(0.299, 0.587, 0.114));
 	c = mix(vec3(l), c, saturation);
-	c = (c - 0.5) * contrast + 0.5;
+	c *= 1.0 + shadow_gain * (1.0 - smoothstep(0.0, 0.35, l));
+	// Unter 0,5 als Potenzkurve: linear würde alles unter 0,065 auf Schwarz abschneiden.
+	c = mix((c - 0.5) * contrast + 0.5, 0.5 * pow(max(c, vec3(0.0)) * 2.0, vec3(contrast)), step(c, vec3(0.5)));
 	vec3 tint = mix(shadow_tint, highlight_tint, smoothstep(0.0, 0.8, l));
 	c = mix(c, c * tint * 2.0, tint_strength);
 	c *= brightness;

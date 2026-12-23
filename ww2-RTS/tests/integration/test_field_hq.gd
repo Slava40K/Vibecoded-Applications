@@ -69,7 +69,7 @@ func _reinforcements() -> ReinforcementManager:
 
 func test_headquarters_starts_safe() -> void:
 	var hq := _hq()
-	assert_eq(hq.radius, 20.0, "Einnahmebereich 20 m")
+	assert_eq(hq.radius, 20.0, "Radius für die Annäherung der KI")
 	assert_eq(hq.capture_time, 90.0, "90 s mit einem Angreifer")
 	assert_eq(hq.defender_recovery_factor, 2.0, "Verteidiger drehen doppelt so schnell zurück")
 	assert_eq(hq.empty_decay_factor, 0.5, "ohne Anwesende halbe Geschwindigkeit zurück")
@@ -82,11 +82,15 @@ func test_headquarters_starts_safe() -> void:
 	assert_eq(hq.get_attacker_faction(), SOVIET, "Angreifer ist die Gegenseite")
 
 
-func test_contains_uses_the_larger_radius() -> void:
+func test_contains_covers_everything_inside_the_wire() -> void:
 	var hq := _hq(GERMAN, Vector3(100, 0, 450))
-	assert_true(hq.contains(Vector3(100 + 19.9, 0, 450)), "knapp im Bereich")
-	assert_false(hq.contains(Vector3(100 + 20.1, 0, 450)), "knapp außerhalb")
+	hq.rotation.y = PI
+	assert_true(hq.contains(Vector3(100 + 24.9, 0, 450)), "seitlich knapp vor dem Draht")
+	assert_false(hq.contains(Vector3(100 + 25.1, 0, 450)), "seitlich im Draht")
+	assert_true(hq.contains(Vector3(100 + 24, 0, 450 + 19.9)), "auch die Ecken zählen (Geschützstände)")
+	assert_false(hq.contains(Vector3(100, 0, 450 - 20.1)), "vor der Front im Draht")
 	assert_false(hq.contains(Vector3(100, CaptureCounter.MAX_HEIGHT_DIFFERENCE + 0.1, 450)), "zu hoch")
+
 
 
 func test_set_present_takes_defenders_first_for_either_side() -> void:
@@ -287,7 +291,7 @@ func test_counts_living_soldiers_inside_the_area() -> void:
 	var hq := _hq(GERMAN, Vector3.ZERO, true)
 	lone_soldier(SOVIET, Vector3(18, 0, 0))
 	lone_soldier(SOVIET, Vector3(-6, 0, 4))
-	lone_soldier(SOVIET, Vector3(22, 0, 0))
+	lone_soldier(SOVIET, Vector3(0, 0, -23))
 	var dead := lone_soldier(SOVIET, Vector3(3, 0, 3))
 	kill(dead)
 	await wait_seconds(0.6)

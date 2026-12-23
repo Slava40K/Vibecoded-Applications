@@ -95,7 +95,8 @@ func build(units_root: Node) -> Squad:
 			_occupy(squad)
 		_garrison.append(squad)
 	if _fortification:
-		_fortification.get_at_gun().refresh_crew()
+		for gun in _fortification.get_at_guns():
+			gun.refresh_crew()
 	return _garrison[0]
 
 
@@ -128,7 +129,7 @@ func _build_fortification() -> HQFortification:
 func _muster_offset(section: int) -> Vector3:
 	if _fortification == null:
 		return Vector3.ZERO
-	var local := Vector3(-6.0 + 12.0 * float(section), 0.0, FieldHQLayout.HOUSE_HALF_WIDTH + 2.5)
+	var local := Vector3(-10.0 + 4.0 * float(section), 0.0, 11.5)
 	return _hq.global_basis * local
 
 
