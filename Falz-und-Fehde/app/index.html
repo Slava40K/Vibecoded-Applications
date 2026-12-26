@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Falz &amp; Fehde</title>
+<meta name="claude:search" content="Falz &amp; Fehde ist ein Kartenduell im Browser auf Deutsch, bei dem Wesen aus gefaltetem und geschnittenem Papier gegeneinander antreten. Man wählt eines von drei Decks und spielt rundenbasiert gegen den Computer, mit Opferbeschwörung, verdeckten Fallen, Reaktionsketten und Verschmelzung. Die Karten sehen aus wie bunte Scherenschnitte auf einer Schneidematte. Sammelkartenspiel, Trading Card Game, TCG.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ff6a4d' d='M4 3h18l6 6v20H4z'/%3E%3Cpath fill='%23fff' d='M22 3v6h6z'/%3E%3Cpath fill='%23511' d='M16 9l7 9-7 8-7-8z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<main id="start" class="screen">
+  <header class="poster">
+    <div class="poster-text">
+      <h1>Falz <span class="amp">&amp;</span> Fehde</h1>
+      <p>Ein Duell mit Wesen aus Papier. Falte sie verdeckt aufs Feld, opfere kleine für große, stelle Fallen und verschmilz, was nicht zusammengehört.</p>
+      <div class="row">
+        <button id="resume" class="btn" hidden>Duell fortsetzen</button>
+        <button id="open-rules" class="btn plain">Regeln</button>
+        <button id="open-gallery" class="btn plain">Alle Karten</button>
+      </div>
+    </div>
+    <div id="stage" aria-hidden="true"></div>
+  </header>
+  <section class="choose">
+    <h2>Womit trittst du an?</h2>
+    <div id="decks"></div>
+    <div class="row foot">
+      <label for="foe-deck">Gegner spielt</label>
+      <select id="foe-deck"></select>
+      <button id="go" class="btn primary">Duell beginnen</button>
+      <span id="record"></span>
+    </div>
+  </section>
+</main>
+
+<main id="game" class="screen" hidden>
+  <aside id="detail" aria-label="Karte im Detail"></aside>
+  <section id="board" aria-label="Spielfeld">
+    <div class="side foe">
+      <button class="plate" id="plate1"></button>
+      <div class="hand" id="hand1"></div>
+    </div>
+    <div class="grid" id="grid1"></div>
+    <div id="strip" role="status" aria-live="polite"></div>
+    <div class="grid" id="grid0"></div>
+    <div class="side me">
+      <button class="plate" id="plate0"></button>
+      <div class="hand" id="hand0"></div>
+    </div>
+    <div id="fx" aria-hidden="true"></div>
+  </section>
+  <aside id="right">
+    <div class="tools">
+      <button id="menu-btn" class="btn small plain">Menü</button>
+      <button id="log-btn" class="btn small plain">Verlauf</button>
+    </div>
+    <ol id="log" aria-label="Verlauf"></ol>
+  </aside>
+</main>
+
+<div id="popover" hidden></div>
+<dialog id="dialog"></dialog>
+
+<script src="engine.js"></script>
+<script src="cards.js"></script>
+<script src="ai.js"></script>
+<script src="art.js"></script>
+<script src="sound.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
