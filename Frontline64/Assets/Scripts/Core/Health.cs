@@ -1,6 +1,6 @@
 using System;
 
-namespace Frontkante.Core
+namespace Frontline64.Core
 {
     /// <summary>Lebenspunkte mit Erholung nach einer Pause ohne Treffer.</summary>
     public sealed class Health

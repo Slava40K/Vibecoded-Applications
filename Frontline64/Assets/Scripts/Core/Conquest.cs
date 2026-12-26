@@ -1,6 +1,6 @@
 using System;
 
-namespace Frontkante.Core
+namespace Frontline64.Core
 {
     public enum Team { Blau = 0, Rot = 1 }
 

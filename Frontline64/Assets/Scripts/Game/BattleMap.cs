@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
-using Frontkante.Core;
+using Frontline64.Core;
 
-namespace Frontkante.Game
+namespace Frontline64.Game
 {
     public sealed class Flag
     {

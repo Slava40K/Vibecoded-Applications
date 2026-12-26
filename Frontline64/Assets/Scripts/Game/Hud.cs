@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
-using Frontkante.Core;
+using Frontline64.Core;
 
-namespace Frontkante.Game
+namespace Frontline64.Game
 {
     public sealed class Hud : MonoBehaviour
     {
@@ -325,7 +325,7 @@ namespace Frontkante.Game
             float cx = w * 0.5f;
             Fill(new Rect(0, 0, w, h), new Color(0, 0, 0, 0.65f));
             var winner = Game.Tickets.Winner;
-            string title = winner == null ? "FRONTKANTE" : winner == Team.Blau ? "SIEG" : "NIEDERLAGE";
+            string title = winner == null ? "FRONTLINE 64" : winner == Team.Blau ? "SIEG" : "NIEDERLAGE";
             Label(new Rect(0, 100, w, 60), title, 46, Color.white);
             Label(new Rect(0, 170, w, 150),
                 "WASD laufen · Shift sprinten · Leertaste springen · Strg/C ducken\n"

@@ -1,8 +1,8 @@
 using System;
 using UnityEngine;
-using Frontkante.Core;
+using Frontline64.Core;
 
-namespace Frontkante.Game
+namespace Frontline64.Game
 {
     /// <summary>Trefferberechnung per Strahl und Explosionen, für Spieler und Bots gleich.</summary>
     public static class Combat

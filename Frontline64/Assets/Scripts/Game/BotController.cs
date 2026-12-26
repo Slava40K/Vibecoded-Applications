@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
-using Frontkante.Core;
+using Frontline64.Core;
 
-namespace Frontkante.Game
+namespace Frontline64.Game
 {
     /// <summary>Bot: folgt dem Truppziel, bekämpft Gegner, nutzt die Gadgets seiner Klasse und fährt Fahrzeuge.</summary>
     [RequireComponent(typeof(Soldier))]

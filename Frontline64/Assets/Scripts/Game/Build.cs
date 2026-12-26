@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace Frontkante.Game
+namespace Frontline64.Game
 {
     /// <summary>Kleine Helfer, um Low-Poly-Körper zur Laufzeit zu erzeugen.</summary>
     public static class Build

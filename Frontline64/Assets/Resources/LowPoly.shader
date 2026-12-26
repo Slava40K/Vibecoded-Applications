@@ -1,4 +1,4 @@
-Shader "Frontkante/LowPoly"
+Shader "Frontline64/LowPoly"
 {
     Properties { _Color ("Farbe", Color) = (1,1,1,1) }
     SubShader

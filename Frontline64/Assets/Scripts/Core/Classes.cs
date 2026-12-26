@@ -1,4 +1,4 @@
-namespace Frontkante.Core
+namespace Frontline64.Core
 {
     public enum ClassKind { Sturm = 0, Pionier = 1, Versorger = 2, Aufklaerer = 3 }
 

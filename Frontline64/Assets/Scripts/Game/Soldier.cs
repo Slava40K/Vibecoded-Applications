@@ -1,7 +1,7 @@
 using UnityEngine;
-using Frontkante.Core;
+using Frontline64.Core;
 
-namespace Frontkante.Game
+namespace Frontline64.Game
 {
     /// <summary>Gemeinsames für Spieler und Bots: Klasse, Leben, Waffen, Gadgets, Trefferzonen und Aussehen.</summary>
     public sealed class Soldier : MonoBehaviour

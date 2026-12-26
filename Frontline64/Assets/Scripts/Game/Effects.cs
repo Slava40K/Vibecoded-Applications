@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace Frontkante.Game
+namespace Frontline64.Game
 {
     /// <summary>Leuchtspuren, Explosionen und selbst erzeugte Klänge (keine fremden Dateien).</summary>
     public static class Effects

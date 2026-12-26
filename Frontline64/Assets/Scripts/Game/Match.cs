@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
-using Frontkante.Core;
+using Frontline64.Core;
 
-namespace Frontkante.Game
+namespace Frontline64.Game
 {
     /// <summary>Startet sich selbst in jeder Szene und führt das Conquest-Gefecht, es braucht keine Szenendatei.</summary>
     public sealed class Match : MonoBehaviour
@@ -44,7 +44,7 @@ namespace Frontkante.Game
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
         {
-            if (Instance == null) new GameObject("Frontkante").AddComponent<Match>();
+            if (Instance == null) new GameObject("Frontline 64").AddComponent<Match>();
         }
 
         void Awake()

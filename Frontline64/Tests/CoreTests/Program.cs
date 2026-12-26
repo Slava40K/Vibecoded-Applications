@@ -1,6 +1,6 @@
 using System;
 using System.Linq;
-using Frontkante.Core;
+using Frontline64.Core;
 
 int failed = 0, total = 0;
 void Check(bool ok, string what)

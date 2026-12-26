@@ -1,6 +1,6 @@
 using System;
 
-namespace Frontkante.Core
+namespace Frontline64.Core
 {
     public sealed class WeaponStats
     {
