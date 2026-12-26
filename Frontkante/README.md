@@ -1,20 +1,26 @@
 # Frontkante (Prototyp)
 
-Low-Poly-Shooter in der Ich-Perspektive mit Bots, gebaut mit Unity 6.7 LTS (C#). Läuft nur lokal. Eigene Karte, eigener Name, alle Modelle und Klänge werden zur Laufzeit erzeugt.
+Low-Poly-Shooter in der Ich-Perspektive mit 64 Teilnehmern (du und 63 Bots), gebaut mit Unity 6.7 LTS (C#). Läuft nur lokal. Eigene Karte, eigener Name, alle Modelle und Klänge werden zur Laufzeit erzeugt.
 
 ## Starten
 1. Im Unity Hub „Add“ → diesen Ordner `Frontkante` wählen und mit Unity 6.7 LTS öffnen.
 2. Oben auf **Play** drücken. Eine Szene muss nicht geöffnet werden, das Spiel baut sich selbst auf.
 3. Als eigenständige Windows-Datei: Menü **Frontkante → Windows-Version bauen**, danach `Build/Frontkante.exe`.
 
+## Spielregeln
+Conquest auf der Karte „Grenzland“ mit fünf Flaggen, je 500 Tickets. Jeder Tod kostet ein Ticket, wer weniger Flaggen hält, verliert zusätzlich laufend. Einstieg am Hauptquartier, an eigenen Flaggen, bei Truppmitgliedern oder am Einstiegsfunk.
+
+| Klasse | Waffen | Gadgets | Fähigkeit |
+|---|---|---|---|
+| Sturm | SG-4 Sturmgewehr, P-9 | Sanitätsbeutel, Defibrillator | erholt sich schneller |
+| Pionier | KR-7 Karabiner, MP-2 | Raketenwerfer, Reparaturgerät | weniger Sprengschaden |
+| Versorger | LMG-9, R-6 Revolver | Munitionskiste, Sprengladung | zwei Granaten, lädt schneller nach |
+| Aufklärer | SR-2 Präzisionsgewehr, K-45 | Einstiegsfunk, Bewegungssensor | Markierungen halten länger |
+
+Fahrzeuge je Seite: ein Kampfpanzer und zwei Geländewagen (ein Sitz, der Fahrer schießt).
+
 ## Steuerung
-WASD laufen, Shift sprinten, Leertaste springen, Strg oder C ducken, linke Maus schießen, rechte Maus zielen, R nachladen, Esc Pause.
-
-## Stand (Schritt 1 von 4)
-- Klasse **Sturm** mit Sturmgewehr, 8 gegen 8 (du und 15 Bots), Wiedereinstieg nach 5 s, Sieg bei 75 Abschüssen.
-- Testkarte: kleines Gehöft, punktsymmetrisch.
-
-Als Nächstes: (2) vier Klassen mit Gadgets und Fähigkeiten, (3) Flaggen, Tickets, Trupps und große Karte mit 64 Teilnehmern, (4) Fahrzeuge.
+WASD laufen, Shift sprinten, Leertaste springen, Strg oder C ducken, linke Maus schießen, rechte Maus zielen, R nachladen, 1 bis 4 oder Mausrad Waffen und Gadgets, G Granate, Q Gegner markieren, E Fahrzeug, Tab Wertung, Esc Pause.
 
 ## Tests
 `dotnet run --project Tests/CoreTests` prüft die Spielregeln in `Assets/Scripts/Core` (ohne Unity).

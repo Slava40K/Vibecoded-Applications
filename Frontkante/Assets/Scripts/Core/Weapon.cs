@@ -10,26 +10,15 @@ namespace Frontkante.Core
         public float RoundsPerMinute;
         public float ReloadSeconds;
         public float BodyDamage;
-        public float HeadMultiplier;
+        public float HeadMultiplier = 2f;
         public float FalloffStart;
         public float FalloffEnd;
         public float MinDamageFactor;
         public float HipSpreadDegrees;
         public float AimSpreadDegrees;
         public float RecoilDegrees;
-
-        public static WeaponStats AssaultRifle()
-        {
-            return new WeaponStats
-            {
-                Name = "SG-4 Sturmgewehr",
-                MagazineSize = 30, ReserveAmmo = 150,
-                RoundsPerMinute = 650f, ReloadSeconds = 2.3f,
-                BodyDamage = 25f, HeadMultiplier = 2f,
-                FalloffStart = 25f, FalloffEnd = 75f, MinDamageFactor = 0.6f,
-                HipSpreadDegrees = 2.4f, AimSpreadDegrees = 0.35f, RecoilDegrees = 0.55f
-            };
-        }
+        public float AimFieldOfView = 50f;
+        public bool Automatic = true;
 
         public float DamageAt(float distance, bool headshot)
         {
@@ -66,6 +55,12 @@ namespace Frontkante.Core
             reloadLeft = 0f;
         }
 
+        /// <summary>Munitionskiste: ein Magazin zurück, höchstens bis zum Startvorrat.</summary>
+        public void Resupply() => Reserve = Math.Min(Stats.ReserveAmmo, Reserve + Stats.MagazineSize);
+
+        /// <summary>Waffenwechsel bricht das Nachladen ab.</summary>
+        public void CancelReload() => Reloading = false;
+
         public void Tick(float dt)
         {
             if (cooldown > 0f) cooldown -= dt;
@@ -92,6 +87,18 @@ namespace Frontkante.Core
             Reloading = true;
             reloadLeft = Stats.ReloadSeconds;
             return true;
+        }
+    }
+
+    public static class Explosion
+    {
+        /// <summary>Voller Schaden im inneren Drittel, danach linear bis zum Rand auf null.</summary>
+        public static float Damage(float maximum, float distance, float radius)
+        {
+            if (distance >= radius) return 0f;
+            float inner = radius / 3f;
+            if (distance <= inner) return maximum;
+            return maximum * (radius - distance) / (radius - inner);
         }
     }
 }
